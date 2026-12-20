@@ -1,0 +1,18 @@
+{
+  "name": "blackline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Blackline: simulated futures trading competitions and leagues",
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

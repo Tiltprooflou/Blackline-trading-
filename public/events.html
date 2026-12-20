@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Events · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<style>
+.head h1{font-size:clamp(32px,4vw,44px);font-weight:800}
+.head p{color:var(--mute);margin:8px 0 28px;max-width:40em}
+.grp{margin-top:28px}
+.grp h2{margin-bottom:12px}
+.ev{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.evh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;padding:16px 18px;align-items:center}
+.evh h3{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.meta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.meta b{color:var(--ink);font-weight:600}
+.acts{grid-row:1/4;grid-column:2;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.blurb{margin:0;color:var(--ink)}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:12px 18px;font-weight:600;min-height:44px}
+.lbw{max-height:420px}
+.msg{font-weight:600;min-height:22px}
+@media(max-width:640px){.evh{grid-template-columns:minmax(0,1fr)}.acts{grid-row:auto;grid-column:1;justify-content:flex-start}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="band">
+  <div class="wrap">
+    <div class="head"><h1>Events</h1><p>The weekly Index Sprint is the league: members are entered automatically. Special events sit beside it, need registration and don't count for league points.</p></div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div id="list"><div class="empty">Loading…</div></div>
+  </div>
+</section>
+<footer class="foot"><span>Blackline · simulated trading only.</span><span><a href="/league">League</a> · <a href="/trade">Trade</a></span></footer>
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, esc, money, pct, cls, span, date, time, api, top } = BL;
+let D = null, first = true;
+const open = new Set(location.hash.startsWith('#c') ? [+location.hash.slice(2)] : []);
+async function load() {
+  const r = await api('/api/comps');
+  if (!r.comps) return;
+  if (first) { first = false; top(r.user, '/events'); }
+  D = r; render();
+}
+const when = (e) => e.status === 'live' ? `Ends in <b>${span(e.ends_at - Date.now())}</b>` : e.status === 'upcoming' ? `Starts <b>${date(e.starts_at)} ${time(e.starts_at)}</b>` : `Ended <b>${date(e.ends_at)}</b>`;
+function card(e) {
+  let a = '';
+  if (e.status === 'upcoming') a = D.user ? `<button class="btn${e.joined ? '' : ' solid'}" data-ev="${e.id}" data-j="${e.joined ? 1 : 0}">${e.joined ? 'Registered · withdraw' : 'Register'}</button>` : '<a class="btn solid" href="/login#join">Join to register</a>';
+  else if (e.status === 'live') a = e.joined ? '<a class="btn solid" href="/trade">Trade</a>' : D.user ? `<button class="btn solid" data-ev="${e.id}" data-j="0">Join now</button>` : '<a class="btn solid" href="/login#join">Join to compete</a>';
+  const res = e.status === 'final' ? (e.winner ? `<span>Winner <b>${esc(e.winner.handle)}</b> <span class="${cls(e.winner.ret)}">${pct(e.winner.ret)}</span></span>` : '') + (e.myRank ? `<span>Your finish <b>${e.myRank}</b></span>` : '') : '';
+  return `<article class="ev" id="c${e.id}"><div class="evh">
+    <h3>${esc(e.name)} ${e.status === 'live' ? '<span class="tag live">Live</span>' : ''}${e.kind === 'weekly' ? '<span class="tag bot">League</span>' : ''}</h3>
+    <div class="acts">${a}</div>
+    <p class="blurb">${esc(e.blurb)}</p>
+    <div class="meta"><span>${when(e)}</span><span>Contracts <b>${e.products.join(', ')}</b></span><span><b>${e.entrants}</b> entered</span><span>Start <b>${money(e.start_balance)}</b> · daily loss <b>${money(e.dll)}</b> · trailing <b>${money(e.tdd)}</b></span>${res}</div>
+    </div>${e.status !== 'upcoming' ? `<details data-id="${e.id}"${open.has(e.id) ? ' open' : ''}><summary>${e.status === 'live' ? 'Live leaderboard' : 'Final standings'}</summary><div class="tw lbw" id="lb${e.id}"><div class="empty">Loading…</div></div></details>` : ''}</article>`;
+}
+function render() {
+  const g = (s) => D.comps.filter((e) => e.status === s);
+  $('list').innerHTML = [['live', 'Live now'], ['upcoming', 'Upcoming'], ['final', 'Finished']].map(([s, n]) => g(s).length ? `<div class="grp"><h2>${n}</h2>${g(s).map(card).join('')}</div>` : '').join('');
+  for (const id of open) board(id);
+}
+async function board(id) {
+  const b = await api('/api/board/' + id), el = $('lb' + id);
+  if (!el || !b.rows) return;
+  const me = D.user?.id;
+  el.innerHTML = `<table><thead><tr><th class="r">#</th><th>Trader</th><th>Division</th><th class="r">Return</th><th class="r">Equity</th><th>Status</th></tr></thead><tbody>${b.rows.map((r) =>
+    `<tr class="${r.userId === me ? 'me' : ''}"><td class="r num">${r.rank}</td><td>${esc(r.handle)} ${r.bot ? '<span class="tag bot">bot</span>' : ''}</td><td class="mute">${esc(r.division)}</td><td class="r num ${cls(r.ret)}">${pct(r.ret)}</td><td class="r num">${money(r.equity)}</td><td>${r.status === 'active' ? '<span class="mute">Active</span>' : '<span class="tag dn">Stopped</span>'}</td></tr>`).join('')}</tbody></table>`;
+}
+$('list').addEventListener('toggle', (e) => { const d = e.target; if (!d.dataset?.id) return; const id = +d.dataset.id; if (d.open) { open.add(id); board(id); } else open.delete(id); }, true);
+$('list').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ev]'); if (!b) return;
+  b.disabled = true;
+  const r = await api(`/api/comps/${b.dataset.ev}/${b.dataset.j === '1' ? 'leave' : 'join'}`, {});
+  $('msg').textContent = r.msg || ''; $('msg').className = 'msg ' + (r.ok ? 'up' : 'dn');
+  load();
+});
+load();
+const poll = setInterval(load, 10000);
+if (open.size) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 400);
+}
+</script>
+</body>
+</html>

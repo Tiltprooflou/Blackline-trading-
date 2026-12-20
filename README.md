@@ -1,0 +1,75 @@
+# Blackline
+
+Weekly simulated futures trading competitions and leagues.
+
+- **Hub** (`/`): live leaderboard, your week, events, activity feed, your division.
+- **Terminal** (`/trade`): live candlestick chart, market/limit/stop orders with target + stop brackets, positions, orders, fills, risk meters.
+- **League** (`/league`): five divisions, 8-week seasons, weekly points, promotion and relegation.
+- **Events** (`/events`): the weekly Index Sprint (the league) plus special events you register for.
+
+Everything that decides results runs on the server: prices, fills, P&L, the daily loss limit and trailing drawdown, rankings and league points. The browser only displays them and sends orders.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 22.5 or newer.
+
+```bash
+npm install
+npm start
+```
+
+Open http://localhost:3000, click **Join free**, and you're in this week's sprint.
+
+Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that file to start over.
+
+## Settings (environment variables)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | `3000` | Port the site listens on |
+| `DB_PATH` | `data/blackline.db` | Where the database file lives. On a host, point this at a persistent disk. |
+| `BOTS` | on | 24 practice bots (labelled "bot") trade so tables aren't empty. Set `BOTS=off` to disable new bot trading. |
+
+## How it works
+
+| File | Job |
+|---|---|
+| `server/market.js` | Synthetic price engine: 4 markets, 5-second bars, 4 steps a second. Swap this for a real or replayed data feed later. |
+| `server/engine.js` | Accounts, orders, fills, brackets (OCO), fees, risk rules, milestones. |
+| `server/comps.js` | Seasons, weekly competitions, special events, settlement, league points, promotion/relegation, leaderboards. |
+| `server/auth.js` | Email + password accounts (scrypt hashes), session cookies, login rate limiting. |
+| `server/bots.js` | Practice bots that trade through the same engine. |
+| `server/index.js` | Web server, JSON API, WebSocket price/account stream. |
+| `public/` | The pages: hub, terminal, league, events, login. Plain HTML/CSS/JS, no build step. |
+
+### Competition rules (defaults in `server/contracts.js`)
+
+- $50,000 simulated start. Fees per contract per side: $2.25 E-mini, $0.62 micro.
+- Daily loss limit $2,000 (day resets 00:00 UTC). Trailing drawdown $2,500 below peak equity, stops trailing at the starting balance.
+- Breaking a rule closes positions and stops the account. Restarting is allowed and counted.
+- Weekly Index Sprint runs Monday 00:00 to Monday 00:00 UTC. Every member is entered automatically.
+- Points by finish inside your division: 25, 20, 16, 13, 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
+- After 8 weeks: top 3 of each division move up, bottom 3 move down (divisions with 6+ traders).
+
+Contract specs (tick size, $/tick, max size) follow CME micro and E-mini futures. Prices are simulated; margin is not modelled.
+
+## Putting it online
+
+It's one Node process with one database file, so any host that runs Node with a persistent disk works (Render, Railway, Fly.io, a small VPS):
+
+**Render (set up in this repo):** in Render, choose New > Blueprint and pick this repository. `render.yaml` creates the web service, a 1 GB disk at `/var/data` and `DB_PATH=/var/data/blackline.db`. The disk needs a paid instance (Starter); on the free plan the database would be wiped on every restart.
+
+**Any other host:** it's one Node process with one database file.
+
+1. Push this folder to a GitHub repository.
+2. Create a web service from it: build command `npm install`, start command `npm start`.
+3. Attach a persistent disk and set `DB_PATH` to a file on it (for example `/data/blackline.db`).
+4. Put it behind HTTPS (hosts do this for you). Point your domain at it.
+
+## Before a public launch
+
+- Password reset and email verification.
+- Terms of use and a privacy policy. If you ever add entry fees or cash prizes, get legal advice first: contest and gambling rules vary by country and state.
+- Turn bots off once there are enough real traders, or keep them clearly labelled.
+- Decide on market data: keep synthetic prices, replay historical data, or license a live feed (exchange data fees apply).
+- Backups of the database file.

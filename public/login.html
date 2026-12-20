@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Log in · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<style>
+.auth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:clamp(24px,5vw,72px);align-items:start}
+.auth h1{font-size:clamp(32px,4vw,44px);font-weight:800}
+.auth .lead{color:var(--mute);font-size:17px;max-width:30em}
+.perks{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:14px}
+.perks li{border-top:1px solid var(--line);padding-top:12px}
+.perks b{display:block}
+.box{border:1px solid var(--line);border-radius:12px;padding:22px;display:grid;gap:14px;background:var(--bg)}
+.seg{display:grid;grid-template-columns:1fr 1fr}
+label{display:grid;gap:6px;font-weight:600;font-size:14px}
+label small{color:var(--mute);font-weight:400}
+input{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:46px;width:100%}
+.err{color:var(--dn);font-weight:600;min-height:22px;margin:0}
+.btn.solid{min-height:48px;font-size:16px}
+@media(max-width:800px){.auth{grid-template-columns:minmax(0,1fr)}.perks{display:none}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="band">
+  <div class="wrap auth">
+    <div>
+      <h1 id="h">Join the league</h1>
+      <p class="lead">One free account gets you into every weekly Index Sprint, the special events and the league tables.</p>
+      <ul class="perks">
+        <li><b>Entered automatically</b>You're placed in this week's sprint and the Bronze division as soon as you sign up.</li>
+        <li><b>Same rules for everyone</b>$50,000 simulated account, $2,000 daily loss limit, $2,500 trailing drawdown.</li>
+        <li><b>Nothing to pay</b>No real money is traded. Prices come from a simulated market, not a live feed.</li>
+      </ul>
+    </div>
+    <form class="box" id="f" novalidate>
+      <div class="seg" role="group" aria-label="Choose"><button type="button" data-m="join" aria-pressed="true">Create account</button><button type="button" data-m="login" aria-pressed="false">Log in</button></div>
+      <label for="email">Email<input id="email" type="email" autocomplete="email" required></label>
+      <label for="handle" id="hl">Trader name <small>shown on leaderboards: 3–20 letters, numbers, dots or underscores</small><input id="handle" autocomplete="username" maxlength="20"></label>
+      <label for="pw">Password <small id="pwh">at least 8 characters</small><input id="pw" type="password" autocomplete="new-password" required></label>
+      <p class="err" id="err" aria-live="polite"></p>
+      <button class="btn solid" id="go" type="submit">Create account</button>
+    </form>
+  </div>
+</section>
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, api, top } = BL;
+let mode = 'login';
+const next = new URLSearchParams(location.search).get('next');
+const dest = next && /^\/[a-z]*$/.test(next) ? next : '/';
+function set(m) {
+  mode = m;
+  document.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === m));
+  const j = m === 'join';
+  $('h').textContent = j ? 'Join the league' : 'Welcome back';
+  $('hl').hidden = !j;
+  $('pwh').hidden = !j;
+  $('pw').autocomplete = j ? 'new-password' : 'current-password';
+  $('go').textContent = j ? 'Create account' : 'Log in';
+  $('err').textContent = '';
+}
+set(location.hash === '#join' ? 'join' : 'login');
+document.querySelector('.seg').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) set(b.dataset.m); });
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('go').disabled = true;
+  const body = { email: $('email').value, password: $('pw').value };
+  if (mode === 'join') body.handle = $('handle').value;
+  const r = await api(mode === 'join' ? '/api/signup' : '/api/login', body);
+  $('go').disabled = false;
+  if (r.ok) location.href = dest;
+  else $('err').textContent = r.msg || 'Something went wrong.';
+});
+api('/api/me').then((r) => { top(r.user, ''); if (r.user) location.href = dest; });
+}
+</script>
+</body>
+</html>

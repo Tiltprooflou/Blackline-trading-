@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terminal · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<style>
+body{font-size:14px}
+.compsel{font:600 14px Inter,sans-serif;background:#1b1e24;color:#fff;border:1px solid #3a3e46;border-radius:8px;min-height:40px;padding:0 10px;max-width:260px}
+.cmp{display:flex;flex-direction:column;font-size:13px;color:#a2a8b2}
+.cmp b{color:#fff;font-weight:600;font-size:14px}
+.term{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;height:clamp(480px,calc(100svh - 150px),720px);border-bottom:1px solid var(--line)}
+.watch{border-right:1px solid var(--line);overflow:auto;background:var(--pan)}
+.wi{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:9px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;width:100%;cursor:pointer;min-height:56px}
+.wi:hover,.wi[aria-pressed=true]{background:var(--hl)}
+.wi[aria-pressed=true] .s{color:var(--acc)}
+.wi .s{font-weight:700}
+.wi .n{grid-column:1/-1;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wi .p{text-align:right;font-weight:600}
+.chart{display:flex;flex-direction:column}
+.cbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.cbar h1{font-size:24px;font-weight:800}
+.cbar h1 small{font:500 13px Inter,sans-serif;color:var(--mute);letter-spacing:0;margin-left:6px}
+.cbar .last{font:800 24px/1.1 Archivo,sans-serif}
+.cbar .sp{flex:1}
+.fig{position:relative;flex:1;min-height:300px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.ohlc{position:absolute;left:10px;top:8px;font-size:13px;color:var(--mute);pointer-events:none;background:color-mix(in srgb,var(--bg) 82%,transparent);padding:2px 6px;border-radius:4px}
+.ohlc b{color:var(--ink);font-weight:600}
+.zoom{position:absolute;left:10px;bottom:34px;display:flex;gap:6px}
+.zoom button{width:40px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:18px;font-weight:600}
+.conn{position:absolute;right:90px;top:8px;font-size:13px;color:var(--dn);font-weight:600}
+.ticket{border-left:1px solid var(--line);padding:14px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.ticket>*{flex:none}
+.bs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bs button{border:0;border-radius:8px;color:#fff;font-weight:700;font-size:15px;padding:8px;min-height:60px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
+.bs button span{font-weight:500;font-size:13px;opacity:.92}
+.bs .buy{background:#0a8a5b}.bs .sell{background:#cf2e3b}
+.bs button:hover{filter:brightness(1.08)}.bs button:disabled{opacity:.4;cursor:not-allowed}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:4px}
+input[type=number]{font:16px Inter,sans-serif;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;font-variant-numeric:tabular-nums}
+input[type=number]:disabled{opacity:.45}
+.qty{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+.qty button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;cursor:pointer;font-weight:600}
+.qty input{text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chk{display:flex;align-items:center;gap:8px;font-weight:600;min-height:32px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.risk{font-size:13px;color:var(--mute)}
+.msg{font-size:13px;min-height:20px;font-weight:500}
+.box{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.kv{display:flex;justify-content:space-between;gap:8px}
+.kv span:first-child{color:var(--mute)}
+.meter{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.meter i.warn{background:var(--dn)}
+.ban{background:#cf2e3b;color:#fff;border-radius:8px;padding:10px 12px;font-weight:600}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 .btn{flex:1;padding:0 10px}
+.lower{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.panel+.panel{border-left:1px solid var(--line)}
+.tabs{display:flex;gap:2px;padding:4px 10px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;color:var(--mute);font-weight:600;font-size:14px;padding:10px 12px;min-height:44px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.tw{max-height:380px}
+th{position:sticky;top:0}
+.cap{padding:10px 14px 4px;font-size:13px;color:var(--mute)}
+.none{padding:clamp(40px,8vw,96px) max(4vw,16px);max-width:640px}
+.none h1{font-size:36px;font-weight:800;margin-bottom:12px}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+@media(max-width:1020px){.term{grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:auto auto;height:auto}.watch{grid-column:1/-1;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.wi{flex:none;width:158px;border-bottom:0;border-right:1px solid var(--line)}.chart{height:clamp(440px,60vh,620px)}.lower{grid-template-columns:minmax(0,1fr)}.panel+.panel{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:640px){.term{grid-template-columns:minmax(0,1fr)}.ticket{border-left:0;border-top:1px solid var(--line)}.chart{height:440px}.cbar .sp{display:none}.slot .kpi b{font-size:16px}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+<div id="app">
+<main class="term">
+  <nav class="watch" id="watch" aria-label="Contracts"></nav>
+  <section class="chart">
+    <div class="cbar">
+      <h1 id="cSym">–<small id="cName"></small></h1>
+      <span class="last num" id="cLast">–</span>
+      <span class="num" id="cChg"></span>
+      <span class="sp"></span>
+      <div class="seg" id="tfs" role="group" aria-label="Timeframe"><button data-tf="0">5s</button><button data-tf="1">15s</button><button data-tf="2">1m</button></div>
+      <div class="seg"><button id="sma" aria-pressed="true">SMA 20</button></div>
+    </div>
+    <div class="fig" id="fig">
+      <canvas id="cv" aria-label="Live candlestick chart"></canvas>
+      <div class="ohlc num" id="ohlc"></div>
+      <div class="conn" id="conn" aria-live="polite"></div>
+      <div class="zoom"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button></div>
+    </div>
+  </section>
+  <aside class="ticket" aria-label="Order ticket">
+    <div class="ban" id="ban" hidden></div>
+    <div class="seg" id="types" role="group" aria-label="Order type" style="display:grid;grid-template-columns:repeat(3,1fr)"><button data-ty="MKT">Market</button><button data-ty="LMT">Limit</button><button data-ty="STP">Stop</button></div>
+    <div><div class="lbl"><label for="qty">Contracts</label><span id="maxq"></span></div>
+      <div class="qty"><button id="qm" aria-label="Fewer">−</button><input type="number" id="qty" min="1" step="1" value="1"><button id="qp" aria-label="More">+</button></div></div>
+    <div><div class="lbl"><label for="px">Price</label><span id="tickinfo"></span></div><input type="number" id="px"></div>
+    <label class="chk"><input type="checkbox" id="br" checked> Attach bracket (target + stop)</label>
+    <div class="two">
+      <div><div class="lbl"><label for="tp">Target, ticks</label></div><input type="number" id="tp" min="1" step="1" value="16"></div>
+      <div><div class="lbl"><label for="sl">Stop, ticks</label></div><input type="number" id="sl" min="1" step="1" value="8"></div>
+    </div>
+    <div class="risk" id="risk"></div>
+    <div class="bs"><button class="sell" id="sell">Sell<span id="sellp" class="num"></span></button><button class="buy" id="buy">Buy<span id="buyp" class="num"></span></button></div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="box">
+      <div class="kv"><span>Position</span><b id="tPos" class="num">Flat</b></div>
+      <div class="row2"><button class="btn" id="flat">Flatten contract</button><button class="btn" id="cxl">Cancel orders</button></div>
+    </div>
+    <div class="box">
+      <div class="kv"><span>Balance</span><span id="aBal" class="num"></span></div>
+      <div class="kv"><span>Open P&amp;L</span><span id="aOpen" class="num"></span></div>
+      <div><div class="lbl"><span>Room before daily loss limit</span><span id="rDay" class="num"></span></div><div class="meter"><i id="mDay"></i></div></div>
+      <div><div class="lbl"><span>Room above drawdown floor</span><span id="rDD" class="num"></span></div><div class="meter"><i id="mDD"></i></div></div>
+      <div class="risk" id="rulesTxt"></div>
+      <button class="btn" id="reset">Restart account</button>
+    </div>
+  </aside>
+</main>
+<section class="lower">
+  <div class="panel">
+    <div class="tabs" role="tablist" data-g="t1"><button role="tab" data-t="pos">Positions</button><button role="tab" data-t="ord">Orders</button><button role="tab" data-t="fil">Fills</button></div>
+    <div id="p1"></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" role="tablist" data-g="t2"><button role="tab" data-t="lb">Leaderboard</button><button role="tab" data-t="lg">My division</button></div>
+    <div id="p2"></div>
+  </div>
+</section>
+</div>
+<footer class="foot"><span>Simulated prices and fills. Contract sizes, tick values and fees follow CME specs; margin is not modelled.</span><span><a href="/events">Events</a> · <a href="/league">League</a></span></footer>
+<div hidden><i id="k-ink" style="color:var(--ink)"></i><i id="k-mute" style="color:var(--mute)"></i><i id="k-line" style="color:var(--line)"></i><i id="k-up" style="color:var(--up)"></i><i id="k-dn" style="color:var(--dn)"></i><i id="k-bg" style="color:var(--bg)"></i><i id="k-acc" style="color:var(--acc)"></i></div>
+<script src="/js/site.js"></script>
+<script src="/js/trade.js"></script>
+</body>
+</html>

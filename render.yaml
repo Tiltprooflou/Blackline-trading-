@@ -1,0 +1,20 @@
+# One-click setup for Render (render.com): New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: blackline
+    runtime: node
+    plan: starter            # a paid plan is needed for a persistent disk
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: DB_PATH
+        value: /var/data/blackline.db
+      - key: BOTS
+        value: "on"
+    disk:
+      name: blackline-data
+      mountPath: /var/data
+      sizeGB: 1
