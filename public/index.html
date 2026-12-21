@@ -3,214 +3,359 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blackline</title>
-<meta name="description" content="Weekly simulated futures trading competitions and leagues. Start with $50,000, trade the same rules as everyone, climb five divisions.">
+<title>Blackline Trading Coalition</title>
+<meta name="description" content="Blackline Trading Coalition: learn the Blackline model, trade weekly futures competitions, keep a trading journal and track your funded accounts, all in one house.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/site.css">
 <style>
-.hero{background:#0b0c0e;color:#f2f3f5;padding-top:clamp(28px,4vw,56px)}
-.hg{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:start}
-.hero h1{font-size:clamp(36px,5vw,52px);font-weight:800;color:#fff}
-.hero p{color:#b4bac4;font-size:17px;max-width:34em;margin:16px 0 24px}
-.cta{display:flex;gap:10px;flex-wrap:wrap}
-.cta a{min-height:48px;padding:0 20px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;border:1px solid #3a3e46;color:#fff}
-.cta a.main{background:#fff;color:#0b0c0e;border-color:#fff}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px;border-top:1px solid #2a2d33;padding-top:18px}
-.facts b{display:block;font:800 26px/1.1 Archivo,sans-serif;color:#fff}
-.facts span{color:#a2a8b2;font-size:14px}
-.lb{background:#121419;border:1px solid #262a31;border-radius:12px;padding:18px 18px 10px}
-.lbh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}
-.lbh h2{font-size:21px;color:#fff}
-.lbh .cd{margin-left:auto;color:#a2a8b2;font-size:14px}
-.lbr{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,38%) 76px;gap:10px;align-items:center;padding:7px 6px;border-top:1px solid #23262d;font-size:14px}
-.lbr.me{background:#161b30;border-radius:6px}
-.lbr .h{display:flex;align-items:center;color:#eceef2;font-weight:600}
-.lbr .hn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mtag{flex:none}
-.lbr .rk{color:#8f95a0;text-align:right}
-.lbr .v{text-align:right;font-weight:700}
-.lbr .v.up{color:#35d390}.lbr .v.dn{color:#ff7682}
-.bar{position:relative;height:12px}
-.bar::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#3a3e46}
-.bar i{position:absolute;top:0;height:100%;border-radius:2px}
-.bar i.up{background:#27c47f}.bar i.dn{background:#f45b68}
-.gap{color:#8f95a0;text-align:center;padding:2px;font-size:13px}
-.lbf{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#8f95a0;font-size:13px;padding:10px 6px 4px}
-.lbf a{color:#fff}
-.mtag{font-size:12px;color:#8f95a0;border:1px solid #3a3e46;border-radius:99px;padding:0 6px;margin-left:6px;font-weight:500}
-.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
-.col h2{margin-bottom:14px}
-.big{font:800 52px/1 Archivo,sans-serif;letter-spacing:-.02em}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:16px 0}
-.stats span{display:block;color:var(--mute);font-size:13px}
-.stats b{font:700 19px/1.2 Archivo,sans-serif}
-.steps{margin:0;padding-left:20px;display:grid;gap:10px}
-.ev{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
-.ev:first-of-type{border-top:0;padding-top:0}
-.ev .n{font-weight:700}
-.ev .d{grid-column:1;color:var(--mute);font-size:14px}
-.ev .a{grid-row:1/3;grid-column:2}
-.feed{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}
-.feed li{border-top:1px solid var(--line);padding:9px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
-.feed li:first-child{border-top:0;padding-top:0}
-.feed time{color:var(--mute);font-size:13px;white-space:nowrap}
-.feed .k-breach{color:var(--dn)}.feed .k-result,.feed .k-division{font-weight:700}
-.alt{background:var(--pan);border-top:1px solid var(--line)}
-.lg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
-.lgh{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:12px}
-.lgh a{margin-left:auto;font-weight:600}
-.card{background:var(--bg);border:1px solid var(--line);border-radius:12px}
-.rules{padding:20px}
-.rules ul{margin:10px 0 0;padding-left:18px;display:grid;gap:8px}
-@media(max-width:960px){.hg,.lg{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g3 .col:last-child{grid-column:1/-1}}
-@media(max-width:640px){.g3{grid-template-columns:minmax(0,1fr)}.lbr{grid-template-columns:24px minmax(0,1fr) minmax(0,30%) 68px;gap:8px}.facts b{font-size:21px}}
+
+:root{color-scheme:dark;--bg:#0b0c10;--deep:#07080b;--panel:#14161c;--line:#2a2e38;--ink:#f2f3f5;--mute:#a7adb9;--acc:#4f7dff;--up:#2fbf86;--dn:#ff5d6c;--lit:#f3e6c9}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,system-ui,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.hero{padding-top:clamp(20px,3vw,40px);background:linear-gradient(#0f131d,var(--bg) 70%)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.intro h1{font-size:clamp(36px,5vw,52px);font-weight:800}
+.intro p{color:var(--mute);max-width:52ch;margin:12px 0 0}
+.pulse-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:16px;font-size:15px}
+.pulse-row strong{font:800 20px/1 Archivo,sans-serif}
+.pulse-row button{background:#1d2230;border:1px solid var(--line);border-radius:999px;padding:0 12px;min-height:36px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.pulse-row button::before,.now b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--dn);animation:blink 1.6s infinite}
+.pulse-row button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sample{font-size:13px;color:var(--mute);margin-top:8px}
+#house{width:100%;height:auto;display:block;margin-top:10px}
+.fl{cursor:pointer;outline:none}
+.fl .room{fill:#1a1e27;stroke:transparent;stroke-width:3;transition:fill .2s}
+.fl:hover .room,.fl:focus-visible .room{fill:#212634}
+.fl.on .room{fill:#232b3d;stroke:var(--acc)}
+.fl .lbl{font:700 24px Archivo,sans-serif;fill:var(--ink)}
+.fl .glow{fill:none;stroke:var(--dn);stroke-width:3;opacity:0}
+.fl.live .glow{animation:glow 2.4s infinite}
+.fl .cnt{font:600 21px Inter,sans-serif;fill:var(--ink)}
+.fl .ldot{fill:var(--dn);animation:blink 1.6s infinite}
+.fl .badge[hidden]{display:none}
+.fl .you{display:none}.fl.mine .you{display:inline}
+#mydesk rect.mon{stroke:#3a4152}
+#mydesk.mine rect.mon{stroke:var(--acc);stroke-width:2}
+#car{transition:transform .6s cubic-bezier(.5,0,.2,1)}
+@keyframes blink{50%{opacity:.25}}
+@keyframes glow{50%{opacity:.9}}
+.side{position:sticky;top:76px}
+.picker{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.picker button{flex:none;font:600 15px Inter,sans-serif;color:var(--mute);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer}
+.picker button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.picker button:focus-visible,a.btn:focus-visible,.hseg button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.hcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.4vw,28px);margin-top:12px}
+.hcard .lvl{color:var(--mute);font-size:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hcard h2{font-size:clamp(28px,3.4vw,38px);font-weight:800;margin-top:4px}
+.hcard .htag{margin:8px 0 0;font-size:17px}
+.status{display:inline-flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;background:#1d2230;border-radius:999px;padding:6px 12px}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.now{margin-top:16px;padding:12px 14px;border-radius:10px;background:rgba(255,93,108,.1);border:1px solid rgba(255,93,108,.35)}
+.now b{display:flex;align-items:center;gap:8px;font-size:14px;color:#ff9aa4}
+.extra{margin-top:18px}
+.extra h3,.cols h3{font-size:15px;font-family:Inter,sans-serif;font-weight:600;color:var(--mute);margin-bottom:8px}
+.board{list-style:none;margin:0;padding:0}
+.board li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.board li.me{color:#fff;background:rgba(79,125,255,.14);border-radius:8px;padding-inline:8px;margin-inline:-8px;border-color:transparent}
+.board .r{font:800 17px Archivo,sans-serif}
+.board .v{color:var(--mute);font-size:15px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.duo b{display:block;font:800 34px/1 Archivo,sans-serif}
+.duo span{color:var(--mute);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:20px}
+.cols ul{margin:0;padding-left:18px}
+.cols li{margin:4px 0}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;margin:20px 10px 0 0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none}
+.sec-h{font-size:clamp(30px,4vw,44px);font-weight:800}
+.sec-p{color:var(--mute);margin:10px 0 0;max-width:62ch}
+.hseg{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:12px;width:fit-content;max-width:100%}
+.hseg button{background:none;border:0;border-radius:8px;padding:0 14px;min-height:44px;cursor:pointer;color:var(--mute);font-weight:600;font-size:15px}
+.hseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.desk-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);margin-top:28px;align-items:start}
+.ladder{list-style:none;margin:0;padding:0 0 0 26px;border-left:3px solid var(--line);position:relative}
+.ladder li{position:relative;padding:0 0 22px}
+.ladder li:last-child{padding-bottom:0}
+.ladder li::before{content:"";position:absolute;left:-36px;top:3px;width:17px;height:17px;border-radius:50%;background:var(--bg);border:3px solid var(--line)}
+.ladder li.done::before{background:var(--ink);border-color:var(--ink)}
+.ladder li.cur::before{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 5px rgba(79,125,255,.25)}
+.ladder button{all:unset;cursor:pointer;display:block}
+.ladder button:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+.ladder b{font:800 20px/1.1 Archivo,sans-serif}
+.ladder .fl-n{color:var(--mute);font-size:14px;margin-left:8px}
+.ladder li.lock b{color:var(--mute)}
+.ladder p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.ladder li.cur p{color:var(--ink)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden;max-width:280px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .5s}
+#desk{width:100%;height:auto;display:block;background:linear-gradient(#141926,#0f121a);border:1px solid var(--line);border-radius:14px}
+#desk .ghost{fill:none;stroke:#4a5163;stroke-dasharray:6 5;stroke-width:2}
+.hstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px;border-top:1px solid var(--line)}
+.hstats div{padding:14px 14px 0 0;border-right:1px solid var(--line);margin-right:14px}
+.hstats div:last-child{border:0;margin:0}
+.hstats b{display:block;font:800 clamp(24px,2.6vw,32px)/1.05 Archivo,sans-serif}
+.hstats span{display:block;color:var(--mute);font-size:14px;margin-top:6px}
+.items{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;list-style:none}
+.items li{font-size:14px;padding:6px 12px;border-radius:999px;background:#1d2230}
+.items li.off{background:none;border:1px dashed #4a5163;color:var(--mute)}
+.rules{background:var(--ink);color:var(--deep)}
+.rules .sec-p{color:#3b404b}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;border-top:1px solid #c9ccd3}
+.figs div{padding:18px 18px 4px 0;border-right:1px solid #c9ccd3;margin-right:18px}
+.figs div:last-child{border:0}
+.figs b{display:block;font:800 clamp(40px,6vw,72px)/1 Archivo,sans-serif;letter-spacing:-.02em}
+.figs div:first-child b{color:var(--acc)}
+.figs span{display:block;margin-top:10px;font-size:16px;max-width:26ch}
+.note{font-size:14px;color:#4a505c;margin-top:24px}
+@media(max-width:900px){.hero-grid,.desk-grid{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media(max-width:600px){.hstats,.figs{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.hstats div:nth-child(2),.figs div:nth-child(2){border-right:0;margin-right:0}}
+@media(prefers-reduced-motion:reduce){#car,.fl .room,.bar i{transition:none}.fl.live .glow{animation:none;opacity:.7}.ldot,.pulse-row button::before,.now b::before{animation:none!important}}
+
+.hero-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hero-cta a{min-height:46px;padding:0 18px;border-radius:10px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;border:1px solid var(--line);color:var(--ink)}
+.hero-cta a.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.board li .bt{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:6px}
+.empty-n{color:var(--mute);font-size:15px;margin:0}
 </style>
 </head>
 <body>
 <header class="top" id="top"></header>
+<header class="band hero" id="tower">
+  <div class="wrap hero-grid">
+    <div class="intro">
+      <h1>Blackline House</h1>
+      <p>Home of the Blackline Trading Coalition. Every part of the firm lives under one roof: learn the model in the Academy, compete in the League arena, trade live with the team, and track your journal and funded accounts in the Vault. Tap a floor to walk in.</p>
+      <div class="hero-cta" id="cta"></div>
+      <div class="pulse-row" id="pulse"></div>
+      <svg id="house" viewBox="96 20 480 800" role="group" aria-label="Cutaway of the Blackline tower, one floor per part of the coalition"></svg>
+    </div>
+    <aside class="side" aria-live="polite">
+      <div class="picker" id="picker" role="toolbar" aria-label="Floors"></div>
+      <div class="hcard" id="room"></div>
+    </aside>
+  </div>
+</header>
 
-<section class="band hero">
-  <div class="wrap hg">
-    <div>
-      <h1>Trade futures. Compete every week.</h1>
-      <p>Blackline runs weekly futures trading competitions on simulated accounts. Everyone starts with $50,000 and the same risk rules, and every finish earns league points that move you up through five divisions.</p>
-      <div class="cta" id="cta"><a class="main" href="/login#join">Join free</a><a href="/login">Log in</a></div>
-      <div class="facts">
-        <div><b>$50,000</b><span>simulated start, every event</span></div>
-        <div><b>6</b><span>CME index, oil and gold futures</span></div>
-        <div><b>5</b><span>divisions, 8-week seasons</span></div>
+<section class="band" id="desk-sec">
+  <div class="wrap">
+    <h2 class="sec-h" id="desk-h">Your desk fills in as you climb</h2>
+    <p class="sec-p" id="desk-p"></p>
+    <div class="hseg" id="seg" role="group" aria-label="Preview a member at" hidden></div>
+    <div class="desk-grid">
+      <ol class="ladder" id="ladder"></ol>
+      <div>
+        <svg id="desk" viewBox="0 0 560 300" role="img" aria-label="Your desk"></svg>
+        <ul class="items" id="items"></ul>
+        <div class="hstats" id="stats"></div>
       </div>
     </div>
-    <div class="lb" id="board" aria-live="off"><div class="lbh"><h2>Live leaderboard</h2></div><div class="gap">Loading…</div></div>
+    <p class="sample" id="desk-note"></p>
   </div>
 </section>
 
-<section class="band">
-  <div class="wrap g3">
-    <div class="col" id="you"></div>
-    <div class="col"><h2>Events</h2><div id="events"></div><p><a href="/events">All events</a></p></div>
-    <div class="col"><h2>Activity</h2><ul class="feed" id="feed"></ul></div>
-  </div>
-</section>
-
-<section class="band alt">
-  <div class="wrap lg">
-    <div>
-      <div class="lgh"><h2 id="lgTitle">League</h2><span class="mute" id="lgSub"></span><a href="/league">Full league table</a></div>
-      <div class="card tw" id="league"></div>
+<section class="band rules" id="rules">
+  <div class="wrap">
+    <h2 class="sec-h">The house stands on four rules</h2>
+    <p class="sec-p">They sit in the foundation, so every floor above inherits them. The journal counts a day as on the rules when it has 1 or 2 trades, all on plan.</p>
+    <div class="figs">
+      <div><b>1%</b><span>Risk per trade, sized from the stop</span></div>
+      <div><b>2R · 3R</b><span>Half off at 2R with the stop to breakeven, the rest at 3R</span></div>
+      <div><b>2</b><span>Trades a day at most</span></div>
+      <div><b>15:55</b><span>Flat by this time, Eastern</span></div>
     </div>
-    <div class="card rules">
-      <h3>How scoring works</h3>
-      <ul>
-        <li>Each week's Index Sprint runs Monday to Monday (UTC). League members are entered automatically.</li>
-        <li>You're ranked inside your division by account equity. 1st earns 25 points, then 20, 16, 13 and down to 1 point for 14th.</li>
-        <li>Break a rule and your account stops: a $2,000 loss in one day, or falling $2,500 below your highest equity. You can restart, but resets are counted.</li>
-        <li>After 8 weeks the top 3 in each division move up and the bottom 3 move down.</li>
-      </ul>
-    </div>
+    <p class="note">No auto-execution anywhere in the house: the scanners call setups, the trader decides.</p>
   </div>
 </section>
 
-<footer class="foot"><span>Blackline · simulated trading for competition and practice. No real money is traded and prices are not live market data.</span><span><a href="/events">Events</a> · <a href="/league">League</a></span></footer>
-
+<footer class="foot"><span>Blackline Trading Coalition · education and simulated trading, not financial advice.</span><span><a href="/hub">Hub</a> · <a href="/learn">Learn</a> · <a href="/journal">Journal</a> · <a href="/progress">Progress</a></span></footer>
 <script src="/js/site.js"></script>
 <script>
 {
-const { $, esc, money, smoney, pct, cls, span, date, ago, api, top } = BL;
-let D = null;
-
-function board() {
-  const L = D.live;
-  if (!L) { $('board').innerHTML = '<div class="lbh"><h2>No sprint is live</h2></div><div class="gap">The next week starts Monday 00:00 UTC.</div>'; return; }
-  const rows = [...L.top];
-  const extra = L.you && !rows.some((r) => r.userId === L.you.userId) ? L.you : null;
-  const max = Math.max(0.5, ...rows.concat(extra || []).map((r) => Math.abs(r.ret)));
-  const row = (r) => {
-    const w = Math.min(50, Math.abs(r.ret) / max * 50), c = cls(r.ret) || 'up';
-    const me = D.user && r.userId === D.user.id;
-    return `<div class="lbr${me ? ' me' : ''}"><span class="rk num">${r.rank}</span><span class="h"><span class="hn">${esc(r.handle)}</span>${r.bot ? '<span class="mtag">bot</span>' : ''}${r.status === 'breached' ? '<span class="mtag">stopped</span>' : ''}</span>
-      <span class="bar"><i class="${c}" style="left:${r.ret >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span><span class="v num ${cls(r.ret)}">${pct(r.ret)}</span></div>`;
-  };
-  $('board').innerHTML = `<div class="lbh"><h2>${esc(L.name)}</h2><span class="tag live">Live</span><span class="cd num" id="cd">ends in ${span(L.ends_at - Date.now())}</span></div>
-    ${rows.map(row).join('')}${extra ? '<div class="gap">…</div>' + row(extra) : ''}
-    <div class="lbf"><span>${L.entrants} traders · ranked by return on $50,000</span><a href="/events#c${L.id}">Full leaderboard</a></div>`;
+const { esc, money, pct, span, api, top } = BL;
+const $ = (id) => document.getElementById(id);
+const F = [
+ {id:'studio',lvl:'Roof',name:'Mindset studio',tag:'Tiltproof mindset, on camera.',status:'Launching soon',
+  who:['Kai, the mindset coach','The Blackline Trading channel'],
+  does:['Daily Shorts across 7 weekly pillars: Tilt Trigger, Tiltproof Rule, Setup Breakdown, Prop Firm Mind, Live Scenario, Myth vs Truth, Sunday Reset','The Staying tiltproof lesson in the Academy'],
+  links:[['Staying tiltproof lesson','/learn']]},
+ {id:'trading-floor',lvl:'Floor 6',name:'Trading floor',tag:'Run like a real firm, with live trading taught by the team.',status:'Reached at Trade live',
+  who:['The CIO and the Blackline team','Wire, the news desk','Vega, Sable, Ridge and Aurum, analysts on MNQ, MES, MYM and MGC','Contra, the red-team pre-mortem','Warden, the risk desk','Black Box, post-mortems'],
+  does:['The desks brief, the CIO makes the call','Every loss goes to Black Box and comes back as a rulebook rule','Members who reach Trade live get a desk here'],
+  links:[['Your progress','/progress']]},
+ {id:'arena',lvl:'Floor 5',name:'League arena',tag:'Weekly sprints, five divisions, promotion every season.',status:'Open',
+  who:['Every member, on a $50,000 simulated account','Practice bots, clearly labelled'],
+  does:['Simulated futures terminal with live charts','The weekly Index Sprint and special events','League points, promotion and relegation'],
+  links:[['Open the terminal','/trade'],['League table','/league']]},
+ {id:'lab',lvl:'Floor 4',name:'Research lab',tag:'Where the Blackline tools are built.',status:'In testing',
+  who:['BLACKLINE AI Market Scanner','iFVG Scanner','CRT · iFVG','ORB Odds','Balance Retest · POC + DRT 50','Order Flow · Structure · FVG · VP'],
+  does:['One all-in-one indicator, sized for a phone','Scans NQ, ES, YM and GC and alerts, never trades','Each tool is compiled and forward-tested before members get it'],
+  links:[]},
+ {id:'academy',lvl:'Floor 3',name:'Academy',tag:'The Blackline model, taught step by step.',status:'Open',
+  who:['The Blackline team','Members working through the 12 core lessons'],
+  does:['Foundations and the house rules','Liquidity sweeps and the DRT dealing range','FVG and iFVG entries, volume profile, trade management','Mindset and passing an evaluation'],
+  links:[['Start learning','/learn']]},
+ {id:'vault',lvl:'Floor 2',name:'The vault',tag:'Journal and funded capital tracking.',status:'Open',
+  who:['Every member’s trade journal','Members’ evaluations and funded accounts'],
+  does:['Log each trade with its setup, plan and mindset','Import closed trades from the simulator','Track evaluations, funded accounts and payouts'],
+  links:[['Journal','/journal'],['Funded tracker','/funded']]},
+ {id:'lobby',lvl:'Ground',name:'Lobby',tag:'Where every member starts.',status:'Open',
+  who:['New members','Viewers coming in from the channel'],
+  does:['Create profitable traders, change lives, and make people feel part of something','Set up your account, journal and simulator in one step'],
+  links:[]},
+ {id:'foundation',lvl:'Basement',name:'Risk foundation',tag:'The rules every floor stands on.',status:'Enforced by Warden',
+  who:['Warden, the risk desk'],
+  does:['Four rules hold the house up: risk, targets, trade count and the close','Scanners call setups, the trader decides'],
+  links:[['See the house rules','#rules']]}
+];
+const ITEMS=[['Trade journal',1],['League screen',2],['League trophy',2],['Second screen and nameplate',3],['Seat on the trading floor',3],['Third screen and funded plaque',4]];
+const P=[
+ {k:'new',name:'New member',lv:1,prog:33,progT:'4 of 12 lessons',streak:'2 days',rank:'Not entered',funded:'Not started'},
+ {k:'league',name:'League trader',lv:2,prog:65,progT:'18 of 20 trades · 2 of 4 sprints',streak:'11 days',rank:'#7 of 42',funded:'Not started'},
+ {k:'floor',name:'Floor trader',lv:3,prog:63,progT:'19 of 30 days on the rules',streak:'26 days',rank:'#2 of 42',funded:'Evaluation, 54% to target'},
+ {k:'funded',name:'Funded trader',lv:4,prog:100,progT:'Top floor reached',streak:'58 days',rank:'#1 of 42',funded:'Funded'}];
+const LADDER_FLOORS=['lobby','academy','arena','trading-floor','vault'];
+let D=null,cur='arena',preview=P[1];
+const X=120,W=360,T=150,H=80,G=T+7*H;
+const cnd=(x,y,n)=>Array.from({length:n},(_,i)=>{const u=(i*7+x)%3!==0,h=6+((i*5+x)%9),c=u?'#2fbf86':'#ff5d6c';return `<line x1="${x+4+i*6}" y1="${y+8-h/2-2}" x2="${x+4+i*6}" y2="${y+8+h/2+2}" stroke="${c}"/><rect x="${x+2+i*6}" y="${y+8-h/2}" width="4" height="${h}" fill="${c}"/>`}).join('');
+const screen=(x,y,w,h,c='')=>`<rect class="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#0c0f15" stroke="#3a4152"/>`;
+const desk=(x,w)=>`<rect x="${x}" y="66" width="${w}" height="4" fill="#4a5163"/><rect x="${x+3}" y="70" width="3" height="9" fill="#3a4050"/><rect x="${x+w-6}" y="70" width="3" height="9" fill="#3a4050"/>`;
+const chair=x=>`<rect x="${x}" y="58" width="12" height="12" rx="3" fill="#30374a"/><rect x="${x+5}" y="70" width="2" height="8" fill="#30374a"/>`;
+const inside={
+ studio:()=>`<circle cx="60" cy="54" r="15" fill="none" stroke="#f3e6c9" stroke-width="4"/><rect x="98" y="44" width="30" height="18" rx="3" fill="#3a4152"/><circle cx="132" cy="53" r="6" fill="#1a1e27" stroke="#3a4152" stroke-width="3"/><path d="M113 62 L100 79 M113 62 L126 79 M113 62 V79" stroke="#5a6275" stroke-width="2"/>${screen(170,38,120,36)}<path d="M222 46 L242 56 L222 66Z" fill="#ff5d6c"/>${chair(312)}`,
+ 'trading-floor':()=>[0,1,2,3].map(i=>{const x=14+i*60,s=screen(x,40,46,22,'mon')+cnd(x+3,43,7)+desk(x-2,52);return i===3?`<g id="mydesk">${s}</g>`:s}).join('')+`<rect x="262" y="38" width="84" height="40" fill="rgba(79,125,255,.12)" stroke="#4f7dff" stroke-opacity=".6"/>${screen(276,44,30,18)}${desk(272,46)}${chair(318)}`,
+ arena:()=>`${screen(14,38,160,38)}`+[0.9,0.72,0.55,0.38].map((p,i)=>`<rect x="22" y="${43+i*8}" width="${p*140}" height="5" rx="2" fill="${i?'#c9cfdb':'#4f7dff'}"/>`).join('')+[0,1].map(r=>Array.from({length:8},(_,i)=>`<rect x="${196+i*19+r*8}" y="${50+r*14}" width="14" height="10" rx="3" fill="${(i+r)%3?'#3a4256':'#4f7dff'}"/>`).join('')).join(''),
+ lab:()=>[0,1,2].map(i=>{const x=14+i*66;return screen(x,40,56,26)+`<polyline points="${x+4},${60-i*2} ${x+16},${52} ${x+26},${56} ${x+38},${45+i*2} ${x+52},${48}" fill="none" stroke="#f3e6c9" stroke-width="1.6"/>`}).join('')+desk(12,190)+`<rect x="226" y="38" width="120" height="36" rx="2" fill="#e9ecf2"/><rect x="238" y="46" width="38" height="11" fill="rgba(47,191,134,.45)"/><rect x="290" y="54" width="40" height="11" fill="rgba(255,93,108,.45)"/><line x1="232" y1="68" x2="340" y2="42" stroke="#4f7dff" stroke-width="1.5"/>`,
+ academy:()=>`${screen(14,38,110,36)}${cnd(20,46,16)}<rect x="138" y="54" width="16" height="24" fill="#4a5163"/><rect x="134" y="50" width="24" height="5" fill="#5a6275"/>`+[0,1,2,3,4,5,6,7].map(i=>chair(176+i*21)).join(''),
+ vault:()=>Array.from({length:3},(_,r)=>`<rect x="14" y="${48+r*10}" width="170" height="2" fill="#4a5163"/>`+Array.from({length:22},(_,i)=>`<rect x="${16+i*7.6}" y="${40+r*10}" width="5" height="8" fill="${['#4f7dff','#c9cfdb','#5a6275','#f3e6c9'][(i*3+r)%4]}"/>`).join('')).join('')+`<circle cx="292" cy="57" r="20" fill="#3a4152" stroke="#8b93a5" stroke-width="3"/><circle cx="292" cy="57" r="6" fill="#c9cfdb"/>`+[0,60,120].map(a=>`<line x1="278" y1="57" x2="306" y2="57" stroke="#c9cfdb" stroke-width="2" transform="rotate(${a} 292 57)"/>`).join('')+`<rect x="318" y="53" width="10" height="8" fill="#8b93a5"/>`,
+ lobby:()=>`<rect x="20" y="42" width="40" height="22" fill="#f2f3f5"/><rect x="20" y="51" width="40" height="4" fill="#1a1e27"/><rect x="88" y="60" width="80" height="18" fill="#4a5163"/><rect x="88" y="58" width="80" height="3" fill="#8b93a5"/><rect x="196" y="38" width="70" height="42" fill="rgba(243,230,201,.25)" stroke="#8b93a5"/><line x1="231" y1="38" x2="231" y2="80" stroke="#8b93a5"/><rect x="290" y="52" width="8" height="26" rx="4" fill="#2fbf86"/><circle cx="294" cy="48" r="9" fill="#2fbf86"/><rect x="322" y="56" width="8" height="22" rx="4" fill="#2fbf86"/><circle cx="326" cy="52" r="8" fill="#2fbf86"/>`,
+ foundation:()=>[0,1,2,3,4].map(i=>`<rect x="${20+i*76}" y="38" width="16" height="40" fill="#4a5163"/><rect x="${20+i*76}" y="38" width="5" height="40" fill="#5d6578"/>`).join('')+`<rect x="0" y="74" width="360" height="6" fill="#2a2f3a"/>`
+};
+const sky=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0d15"/><stop offset="1" stop-color="#1b2234"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fb3e8" stop-opacity=".35"/><stop offset="1" stop-color="#9fb3e8" stop-opacity=".1"/></linearGradient></defs>
+<rect width="640" height="${G}" fill="url(#sk)"/><circle cx="538" cy="72" r="18" fill="#e9e3d3"/><circle cx="546" cy="67" r="16" fill="#0d111b"/>
+${[[60,420,60],[0,470,110],[520,440,70],[560,380,60]].map(([x,y,w])=>`<rect x="${x}" y="${y}" width="${w}" height="${G-y}" fill="#232b3f"/>`).join('')}
+${[[60,560,60],[540,540,90],[500,600,50]].map(([x,y,w])=>`<rect x="${x}" y="${y}" width="${w}" height="${G-y}" fill="#171d2b"/>`+Array.from({length:Math.floor((G-y-20)/22)},(_,r)=>Array.from({length:Math.floor(w/16)},(_,c)=>(r*3+c*5+x)%4?'':`<rect x="${x+6+c*16}" y="${y+12+r*22}" width="6" height="8" fill="#f3e6c9" opacity=".6"/>`).join('')).join('')).join('')}
+<rect y="${G}" width="640" height="${830-G}" fill="#0e1016"/><rect y="${G}" width="640" height="3" fill="#f2f3f5"/>
+<polygon points="${X+W},${G} ${X+W+60},${G} ${X+W+36},${G+14} ${X+W},${G+14}" fill="#000" opacity=".35"/>`;
+const shell=`<polygon points="${X+W},${T-34} ${X+W+36},${T-48} ${X+W+36},${G-14} ${X+W},${G}" fill="#10131b"/>
+<polygon points="${X},${T-34} ${X+W},${T-34} ${X+W+36},${T-48} ${X+36},${T-48}" fill="#3a4152"/>
+<rect x="${X}" y="${T-34}" width="${W}" height="34" fill="#232838"/>
+<rect x="${X+96}" y="${T-80}" width="168" height="38" rx="3" fill="#f2f3f5"/><text x="${X+180}" y="${T-54}" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="22" fill="#0b0c10">BLACKLINE</text>
+<rect x="${X+112}" y="${T-42}" width="4" height="8" fill="#5a6275"/><rect x="${X+244}" y="${T-42}" width="4" height="8" fill="#5a6275"/>
+<line x1="${X+40}" y1="${T-34}" x2="${X+40}" y2="${T-100}" stroke="#5a6275" stroke-width="3"/><circle cx="${X+40}" cy="${T-102}" r="4" fill="#ff5d6c"/>
+<rect x="${X+W+50}" y="${T-6}" width="26" height="${G-T+6}" fill="url(#gl)" stroke="#5a6275"/>
+<g id="car"><rect x="${X+W+53}" y="${T+22}" width="20" height="30" rx="2" fill="#f3e6c9"/><rect x="${X+W+56}" y="${T+26}" width="14" height="10" fill="#4f7dff"/></g>`;
+function drawDesk(lv){
+ const g=(on,s,ghost)=>on?s:ghost;
+ const mon=(x,c)=>`<rect x="${x}" y="96" width="120" height="74" rx="5" fill="#0c0f15" stroke="${c}" stroke-width="3"/>${cnd(x+8,118,18)}<rect x="${x+54}" y="170" width="12" height="20" fill="#4a5163"/><rect x="${x+36}" y="188" width="48" height="6" rx="2" fill="#5a6275"/>`;
+ const ghostMon=x=>`<rect class="ghost" x="${x}" y="96" width="120" height="74" rx="5"/>`;
+ $('desk').innerHTML=`<rect x="0" y="250" width="560" height="50" fill="#0b0d13"/>
+ ${g(lv>=4,`<rect x="214" y="22" width="132" height="50" rx="4" fill="#4f7dff"/><text x="280" y="54" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="22" fill="#fff">FUNDED</text>`,`<rect class="ghost" x="214" y="22" width="132" height="50" rx="4"/>`)}
+ ${g(lv>=2,mon(220,'#4f7dff'),ghostMon(220))}
+ ${g(lv>=3,mon(80,'#3a4152'),ghostMon(80))}
+ ${g(lv>=4,mon(360,'#3a4152'),ghostMon(360))}
+ <rect x="40" y="194" width="480" height="14" rx="3" fill="#5a6275"/><rect x="40" y="194" width="480" height="4" rx="2" fill="#8b93a5"/>
+ <rect x="62" y="208" width="10" height="44" fill="#3a4050"/><rect x="488" y="208" width="10" height="44" fill="#3a4050"/>
+ <polygon points="70,262 506,262 520,272 56,272" fill="#000" opacity=".35"/>
+ ${g(lv>=1,`<rect x="96" y="178" width="70" height="16" rx="2" fill="#f3e6c9"/><rect x="96" y="178" width="8" height="16" fill="#4f7dff"/><line x1="112" y1="186" x2="158" y2="186" stroke="#8b7f63" stroke-width="2"/><rect x="180" y="170" width="16" height="24" rx="3" fill="#c9cfdb"/><path d="M196 176 q9 6 0 12" fill="none" stroke="#c9cfdb" stroke-width="3"/>`,'')}
+ ${g(lv>=2,`<path d="M424 162 h26 v8 q0 14 -13 16 q-13 -2 -13 -16z" fill="#f3e6c9"/><rect x="433" y="184" width="8" height="6" fill="#f3e6c9"/><rect x="424" y="189" width="26" height="5" rx="1" fill="#c9b98f"/>`,`<rect class="ghost" x="420" y="160" width="34" height="34" rx="4"/>`)}
+ ${g(lv>=3,`<polygon points="240,174 340,174 346,194 234,194" fill="#2a2f3a"/><text x="290" y="190" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="15" fill="#f2f3f5">YOU</text>`,'')}`;
 }
-
-function you() {
-  const m = D.mine;
-  if (!D.user) {
-    $('you').innerHTML = `<h2>How it works</h2><ol class="steps">
-      <li><b>Create a free account.</b> You join the current week's Index Sprint and start in the Bronze division.</li>
-      <li><b>Trade the terminal.</b> Market, limit and stop orders on six futures contracts, with targets and stops attached.</li>
-      <li><b>Stay inside the rules.</b> A daily loss limit and a trailing drawdown, the same for everyone.</li>
-      <li><b>Climb.</b> Weekly finishes earn points, and seasons decide promotion.</li></ol>
-      <p><a class="btn solid" href="/login#join">Join free</a></p>`;
-    return;
-  }
-  if (!m) { $('you').innerHTML = `<h2>Your week</h2><p class="mute">You aren't in a live sprint right now. The next one starts Monday 00:00 UTC.</p>`; return; }
-  $('you').innerHTML = `<h2>Your week</h2>
-    <div class="big num">#${m.rank}<span class="mute" style="font-size:20px;font-weight:600"> of ${m.of}</span></div>
-    <div class="stats">
-      <div><span>Equity</span><b class="num">${money(m.equity)}</b></div>
-      <div><span>Return</span><b class="num ${cls(m.ret)}">${pct(m.ret)}</b></div>
-      <div><span>Today</span><b class="num ${cls(m.today)}">${smoney(m.today)}</b></div>
-      <div><span>Closed trades</span><b class="num">${m.trades}</b></div>
-    </div>
-    ${m.status === 'breached' ? `<p class="dn"><b>Account stopped:</b> ${esc(m.why)} reached. Restart it from the terminal.</p>` : ''}
-    <a class="btn solid" href="/trade">Open the terminal</a>`;
+const svg=$('house');
+svg.innerHTML=sky+shell+F.map((f,i)=>{const y=T+i*H;
+ return `<g class="fl" data-id="${f.id}" tabindex="0" role="button" aria-label="${esc(f.name)}" transform="translate(${X} ${y})"><rect class="room" width="${W}" height="${H}"/><rect width="${W}" height="10" fill="#f3e6c9" opacity=".06"/>${inside[f.id]()}<rect y="${H-4}" width="${W}" height="4" fill="${i===6?'#f2f3f5':'#3c4252'}"/><rect class="glow" x="1.5" y="1.5" width="${W-3}" height="${H-3}"/><text class="lbl" x="14" y="28">${esc(f.name)}</text><g class="badge" hidden><rect x="${W-166}" y="7" width="158" height="27" rx="13.5" fill="#0c0f15" stroke="#3a4152"/><circle class="ldot" cx="${W-152}" cy="20.5" r="5" visibility="hidden"/><text class="cnt" x="${W-16}" y="28" text-anchor="end"></text></g><g class="you"><rect x="${W-64}" y="44" width="54" height="28" rx="14" fill="#4f7dff" stroke="#0b0c10" stroke-width="2"/><text x="${W-37}" y="65" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="19" fill="#fff">You</text></g></g>`}).join('');
+$('picker').innerHTML=F.map(f=>`<button type="button" data-id="${f.id}" aria-pressed="false">${esc(f.name)}</button>`).join('');
+const car=$('car');
+const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
+const onFloor=id=>D?.onFloor?.[id]||0;
+const isLive=id=>D?.live?.some(l=>l.floor===id);
+function extra(f){
+ if(!D)return '';
+ if(f.id==='arena'){
+  if(!D.sprint)return '';
+  const s=D.sprint,rows=s.top.map(r=>`<li class="${D.me&&r.handle===D.me.handle?'me':''}"><span class="r">${r.rank}</span><span>${esc(r.handle)}${r.bot?'<span class="bt">bot</span>':''}</span><span class="v ${r.ret>=0?'':'dn'}">${pct(r.ret)}</span></li>`);
+  const mr=D.me?.sprintRank;
+  if(mr&&mr.rank>3)rows.push(`<li class="me"><span class="r">${mr.rank}</span><span>You</span><span class="v">of ${mr.of}</span></li>`);
+  return `<div class="extra"><h3>${esc(s.name)} · ends in ${span(s.endsAt-Date.now())}</h3><ol class="board">${rows.join('')}</ol></div>`;
+ }
+ if(f.id==='vault'){const v=D.vault;return `<div class="extra duo"><div><b>${v.journaledWeek}</b><span>Trades journaled this week</span></div><div><b>${money(v.fundedCap).replace('.00','')}</b><span>Funded capital tracked${v.paidOut?` · ${money(v.paidOut).replace('.00','')} paid out`:''}</span></div></div>`;}
+ if(f.id==='trading-floor'){const lv=deskLevel();return `<div class="extra duo"><div><b>${onFloor(f.id)}</b><span>Members trading at this level</span></div><div><b>${D.me?(lv>=3?'Yours':'Locked'):'Join'}</b><span>${D.me?(lv>=3?'Your desk is the one lit in blue':'Your desk unlocks at Trade live'):'Every member can earn a desk here'}</span></div></div>`;}
+ if(['lobby','academy'].includes(f.id))return `<div class="extra duo"><div><b>${onFloor(f.id)}</b><span>Members on this floor</span></div><div><b>${D.here?.[f.id]||0}</b><span>Here in the last 10 minutes</span></div></div>`;
+ return '';
 }
-
-function events() {
-  $('events').innerHTML = D.events.length ? D.events.map((e) => {
-    const when = e.status === 'live' ? `<span class="tag live">Live</span> ends ${date(e.ends_at)}` : e.status === 'upcoming' ? `Starts ${date(e.starts_at)}` : e.winner ? `Won by ${esc(e.winner.handle)}, ${pct(e.winner.ret)}` : 'Final';
-    let a = '';
-    if (e.status === 'upcoming') a = D.user ? `<button class="x${e.joined ? ' on' : ''}" data-ev="${e.id}" data-j="${e.joined ? 1 : 0}">${e.joined ? 'Registered' : 'Register'}</button>` : `<a class="x" href="/login#join" style="display:inline-flex;align-items:center;text-decoration:none">Register</a>`;
-    else if (e.status === 'live' && e.joined) a = '<a class="x" href="/trade" style="display:inline-flex;align-items:center;text-decoration:none">Trade</a>';
-    else if (e.status === 'final' && e.myRank) a = `<span class="mute">You: ${e.myRank}</span>`;
-    return `<div class="ev"><span class="n">${esc(e.name)}</span><span class="a">${a}</span><span class="d">${when} · ${e.products.join(', ')} · ${e.entrants} in</span></div>`;
-  }).join('') : '<p class="mute">No events scheduled.</p>';
+function show(id,scroll){
+ const i=F.findIndex(f=>f.id===id);if(i<0)return;const f=F[i];cur=id;
+ const links=f.id==='lobby'?(D?.me?[['Your progress','/progress']]:[['Join free','/login#join'],['Log in','/login']]):f.links;
+ $('room').innerHTML=`<div class="lvl"><span>${esc(f.lvl)}</span>${LADDER_FLOORS.includes(f.id)&&D?`<span>${onFloor(f.id)} member${onFloor(f.id)===1?'':'s'} on this floor</span>`:''}</div><h2>${esc(f.name)}</h2><p class="htag">${esc(f.tag)}</p><span class="status">${esc(isLive(f.id)?'Live now':f.status)}</span>
+ ${extra(f)}
+ <div class="cols"><div><h3>In the room</h3><ul>${li(f.who)}</ul></div><div><h3>What happens here</h3><ul>${li(f.does)}</ul></div></div>
+ ${links.map(([t,u],k)=>`<a class="btn${k?' alt':''}" href="${esc(u)}">${esc(t)}</a>`).join('')}`;
+ svg.querySelectorAll('.fl').forEach(g=>g.classList.toggle('on',g.dataset.id===id));
+ document.querySelectorAll('#picker button').forEach(b=>{const on=b.dataset.id===id;b.setAttribute('aria-pressed',on);if(on&&scroll!==false)b.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})});
+ car.style.transform=`translateY(${i*H}px)`;
+ try{history.replaceState(null,'','#'+id)}catch(e){}
+ if(scroll==='top'&&window.innerWidth<900)$('room').scrollIntoView({behavior:'smooth',block:'start'});
 }
-
-function feed() {
-  $('feed').innerHTML = D.feed.map((f) => `<li><span class="k-${esc(f.kind)}">${esc(f.text)}</span><time datetime="${new Date(f.t).toISOString()}">${ago(f.t)}</time></li>`).join('') || '<li class="mute">Nothing yet.</li>';
+function deskLevel(){if(!D?.me)return preview.lv;const c=D.me.current;return c>=5?4:Math.max(1,Math.min(c,3));}
+function towerBadges(){
+ svg.querySelectorAll('.fl').forEach(g=>{
+  const id=g.dataset.id,n=onFloor(id),b=g.querySelector('.badge'),live=isLive(id);
+  g.classList.toggle('live',!!live);
+  if(LADDER_FLOORS.includes(id)){b.removeAttribute('hidden');g.querySelector('.cnt').textContent=`${n} member${n===1?'':'s'}`;g.querySelector('.ldot').setAttribute('visibility',live?'visible':'hidden');}
+ });
+ $('pulse').innerHTML=D?`<strong>${D.members}</strong> member${D.members===1?'':'s'} · <strong>${D.online}</strong> online now${D.live.length?' · Live:'+D.live.map(l=>`<button type="button" data-id="${l.floor}">${esc(F.find(f=>f.id===l.floor).name)}</button>`).join(''):''}`:'';
 }
-
-function league() {
-  const L = D.league;
-  if (!L) return;
-  $('lgTitle').textContent = `${L.divisionName} division`;
-  $('lgSub').textContent = `${L.season.name}, week ${L.season.week} of ${L.season.weeks}`;
-  const rows = L.rows.slice(0, 10);
-  const me = D.user && L.rows.find((r) => r.userId === D.user.id);
-  if (me && !rows.includes(me)) rows.push(me);
-  $('league').innerHTML = `<table><thead><tr><th class="r">#</th><th>Trader</th><th class="r">Banked</th><th class="r">This week</th><th class="r">Total</th><th>Zone</th></tr></thead><tbody>${rows.map((r) =>
-    `<tr class="${D.user && r.userId === D.user.id ? 'me' : ''}"><td class="r num">${r.rank}</td><td>${esc(r.handle)} ${r.bot ? '<span class="tag bot">bot</span>' : ''}</td><td class="r num">${r.banked}</td><td class="r num">${r.live ?? '–'}</td><td class="r num"><b>${r.total}</b></td><td>${r.zone === 'up' ? '<span class="tag up">Promotion</span>' : r.zone === 'down' ? '<span class="tag dn">Relegation</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+function renderDesk(){
+ const me=D?.me;
+ $('seg').hidden=!!me;
+ if(me){
+  const c=me.current,st=me.stages;
+  $('desk-h').textContent=c>=5?'Your desk is complete':`Your desk: ${st[Math.min(c,4)].floor} floor`;
+  $('desk-p').textContent='Your desk earns screens, a trophy, a nameplate and a seat on the trading floor as you hit each milestone. Everything here comes from what you track on the site.';
+  $('ladder').innerHTML=st.map((x,i)=>{const s=x.done?'done':i===c?'cur':'lock';return `<li class="${s}"><button type="button" data-id="${LADDER_FLOORS[i]}"><b>${esc(x.n)}</b><span class="fl-n">${esc(x.floor)}</span><p>${esc(x.text)}</p>${s==='cur'?`<div class="bar" aria-label="${x.pct}% done"><i style="width:${x.pct}%"></i></div>`:''}</button></li>`}).join('');
+  const ev=me.evaluation;
+  const stats=[[`${me.streak} day${me.streak===1?'':'s'}`,'Journal streak'],[me.sprintRank?`#${me.sprintRank.rank} of ${me.sprintRank.of}`:'No trades yet','Sprint rank'],[c>=5?'Done':`${st[c].pct}%`,'This floor'],[me.cap?money(me.cap).replace('.00',''):ev?`${ev.pct}% to target`:'Not started','Funded']];
+  $('stats').innerHTML=stats.map(([v,l])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('desk-note').innerHTML='<a href="/progress">See your next steps</a>';
+ } else {
+  const p=preview;
+  $('desk-h').textContent='Your desk fills in as you climb';
+  $('desk-p').textContent='Every member gets a desk. It starts as a notebook in the Academy and earns screens, a trophy, a nameplate and a seat on the trading floor as you hit each milestone. Preview how it grows:';
+  $('seg').innerHTML=P.map(x=>`<button type="button" data-k="${x.k}" aria-pressed="${x.k===p.k}">${x.name}</button>`).join('');
+  const goals=(D?.stages||[]).map(s=>s.goal);
+  $('ladder').innerHTML=['Join','Learn','Compete','Trade live','Get funded'].map((n,i)=>{const s=i<p.lv?'done':i===p.lv?'cur':'lock';return `<li class="${s}"><button type="button" data-id="${LADDER_FLOORS[i]}"><b>${n}</b><span class="fl-n">${esc(F.find(f=>f.id===LADDER_FLOORS[i]).name)}</span><p>${esc(goals[i]||'')}</p>${s==='cur'?`<div class="bar"><i style="width:${p.prog}%"></i></div><p>${esc(p.progT)}</p>`:''}</button></li>`}).join('');
+  $('stats').innerHTML=[[p.streak,'Journal streak'],[p.rank,'Sprint rank'],[p.prog+'%','This floor'],[p.funded,'Funded']].map(([v,l])=>`<div><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('desk-note').innerHTML='Example members, to show how a desk grows. <a href="/login#join">Join free</a> to start yours.';
+ }
+ const lv=deskLevel();
+ drawDesk(lv);
+ $('items').innerHTML=ITEMS.map(([t,l])=>`<li class="${lv>=l?'':'off'}">${esc(t)}</li>`).join('');
+ const mine=me?LADDER_FLOORS[Math.min(me.current,4)]:LADDER_FLOORS[preview.lv];
+ svg.querySelectorAll('.fl').forEach(g=>g.classList.toggle('mine',g.dataset.id===mine));
+ $('mydesk')?.classList.toggle('mine',lv>=3);
 }
-
-async function load() {
-  const d = await api('/api/summary');
-  if (!d || !d.feed) return;
-  const first = !D;
-  D = d;
-  if (first) {
-    top(D.user, '/');
-    if (D.user) $('cta').innerHTML = '<a class="main" href="/trade">Open the terminal</a><a href="/league">Your league</a>';
-  }
-  board(); you(); events(); feed(); league();
+async function load(first){
+ const r=await api('/api/house');
+ if(!r||r.members==null)return;
+ D=r;
+ if(first){top(r.user,'/');$('cta').innerHTML=r.user?'<a class="main" href="/progress">My progress</a><a href="/trade">Open the terminal</a>':'<a class="main" href="/login#join">Join the coalition</a><a href="/login">Log in</a>';}
+ towerBadges();renderDesk();show(cur,false);
 }
-
-$('events').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-ev]');
-  if (!b) return;
-  b.disabled = true;
-  await api(`/api/comps/${b.dataset.ev}/${b.dataset.j === '1' ? 'leave' : 'join'}`, {});
-  load();
-});
-
-load();
-const poll = setInterval(load, 5000);
-const tick = setInterval(() => { const c = $('cd'); if (c && D?.live) c.textContent = 'ends in ' + span(D.live.ends_at - Date.now()); }, 1000);
+svg.addEventListener('click',e=>{const g=e.target.closest('.fl');if(g)show(g.dataset.id,'top')});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('.fl');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(g.dataset.id,'top')}});
+$('picker').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.id)});
+$('pulse').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.id,'top')});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){preview=P.find(p=>p.k===b.dataset.k);renderDesk();}});
+$('ladder').addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(b.dataset.id);$('tower').scrollIntoView({behavior:'smooth'})}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(F.some(f=>f.id===h))show(h,false)});
+const h=location.hash.slice(1);cur=F.some(f=>f.id===h)?h:'arena';
+show(cur,false);renderDesk();load(true);
+setInterval(()=>{if(!document.hidden)load()},20000);
 }
 </script>
 </body>

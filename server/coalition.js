@@ -359,3 +359,65 @@ export function coachView() {
     return { handle: u.handle, stage: STAGES[Math.min(p.current, STAGES.length - 1)].n, stageIdx: p.current, lessons: p.lessons, j7, adh, cap: p.cap, paid: p.paid, last, flags };
   }).sort((a, b) => b.flags.length - a.flags.length || a.stageIdx - b.stageIdx);
 }
+
+// ---- Blackline House: live numbers for the front page ---------------------------------
+// Presence: which floor each logged-in member was last active on, from the API they used.
+const FLOOR_OF = [
+  [/^\/(learn|lessons)/, 'academy'],
+  [/^\/(journal|funded)/, 'vault'],
+  [/^\/(terminal|order|cancel|flatten|reset|account|league|comps|board|summary)/, 'arena'],
+  [/^\/(progress|coach|house|me)/, 'lobby'],
+];
+const where = new Map(); // userId -> { floor, t }
+export function markPresence(userId, path) {
+  const hit = FLOOR_OF.find(([re]) => re.test(path));
+  if (hit) where.set(userId, { floor: hit[1], t: Date.now() });
+}
+const HERE_MS = 10 * 60e3;
+const STAGE_FLOOR = { join: 'lobby', learn: 'academy', compete: 'arena', live: 'trading-floor', funded: 'vault' };
+
+let cache = null;
+function houseShared() {
+  if (cache && Date.now() - cache.t < 15e3) return cache.v;
+  const now = Date.now();
+  const here = {};
+  for (const [, w] of where) if (now - w.t < HERE_MS) here[w.floor] = (here[w.floor] || 0) + 1;
+  const users = all('SELECT id FROM users WHERE is_bot = 0');
+  const onFloor = {};
+  for (const u of users) {
+    const c = progressOf(u.id).current;
+    const f = STAGE_FLOOR[STAGES[Math.min(c, STAGES.length - 1)].id];
+    onFloor[f] = (onFloor[f] || 0) + 1;
+  }
+  const live = comps.liveWeekly();
+  const board = live ? comps.leaderboard(live.id) : null;
+  const f = fundedView(0).coalition;
+  const v = {
+    members: users.length,
+    online: Object.values(here).reduce((s, n) => s + n, 0),
+    here, onFloor,
+    sprint: board ? { name: board.comp.name, endsAt: board.comp.ends_at, of: board.rows.length, top: board.rows.slice(0, 3).map((r) => ({ rank: r.rank, handle: r.handle, bot: !!r.bot, ret: r.ret })), rows: board.rows.map((r) => ({ userId: r.userId, rank: r.rank, ret: r.ret })) } : null,
+    vault: { journaledWeek: get('SELECT COUNT(*) AS n FROM journal WHERE day > ?', today(now - 7 * 864e5)).n, fundedCap: f.cap, fundedMembers: f.members, paidOut: f.paid },
+    live: board ? [{ floor: 'arena', text: `${board.comp.name} is live` }] : [],
+    stages: STAGES.map((s) => ({ ...s, floorId: STAGE_FLOOR[s.id] })),
+  };
+  cache = { t: now, v };
+  return v;
+}
+
+export function houseView(user) {
+  const s = houseShared();
+  const { rows, ...sprint } = s.sprint || {};
+  let me = null;
+  if (user) {
+    const p = progressOf(user.id);
+    const r = rows?.find((x) => x.userId === user.id);
+    me = {
+      handle: user.handle, current: p.current,
+      stages: p.stages.map(({ n, floor, done, pct, text }) => ({ n, floor, done, pct, text })),
+      streak: p.journal.streak, sprintRank: r ? { rank: r.rank, of: rows.length } : null,
+      cap: p.cap, evaluation: p.evaluation ? { firm: p.evaluation.firm, pct: Math.round(Math.max(0, Math.min(100, ((p.evaluation.bal - p.evaluation.size) / p.evaluation.target) * 100))) } : null,
+    };
+  }
+  return { ...s, sprint: s.sprint ? sprint : null, me };
+}

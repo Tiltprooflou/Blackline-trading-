@@ -29,7 +29,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api', (req, res, next) => {
   if (req.method === 'POST' && !req.is('application/json')) return res.status(415).json({ ok: false, msg: 'Send JSON.' });
   req.user = userFromCookie(req.headers.cookie);
-  if (req.user) co.touchUser(req.user.id);
+  if (req.user) { co.touchUser(req.user.id); co.markPresence(req.user.id, req.path); }
   next();
 });
 const needUser = (req, res, next) => (req.user ? next() : res.status(401).json({ ok: false, msg: 'Log in first.' }));
@@ -162,6 +162,7 @@ app.post('/api/funded', needUser, (req, res) => res.json(co.addAccount(req.user.
 app.post('/api/funded/:id', needUser, (req, res) => res.json(co.updateAccount(req.user, idOf(req), req.body)));
 app.post('/api/funded/:id/delete', needUser, (req, res) => res.json(co.deleteAccount(req.user.id, idOf(req))));
 
+app.get('/api/house', (req, res) => res.json({ user: me(req.user), ...co.houseView(req.user) }));
 app.get('/api/progress', needUser, (req, res) => res.json({ user: me(req.user), ...co.progressView(req.user) }));
 app.get('/api/coach', needUser, (req, res) => {
   if (!co.isCoach(req.user)) return res.status(403).json({ ok: false, msg: 'Coaches only.' });

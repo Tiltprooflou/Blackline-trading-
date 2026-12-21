@@ -2,7 +2,8 @@
 
 Weekly simulated futures trading competitions and leagues.
 
-- **Hub** (`/`): live leaderboard, your week, events, activity feed, your division.
+- **House** (`/`): the front page. A cutaway of Blackline House with live member counts per floor, who's online, the current sprint's top 3 and your rank, vault totals, and your own desk and ladder.
+- **Hub** (`/hub`): live leaderboard, your week, events, activity feed, your division.
 - **Terminal** (`/trade`): live candlestick chart, market/limit/stop orders with target + stop brackets, positions, orders, fills, risk meters.
 - **League** (`/league`): five divisions, 8-week seasons, weekly points, promotion and relegation.
 - **Events** (`/events`): the weekly Index Sprint (the league) plus special events you register for.

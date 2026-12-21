@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackline</title>
+<meta name="description" content="Weekly simulated futures trading competitions and leagues. Start with $50,000, trade the same rules as everyone, climb five divisions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<style>
+.hero{background:#0b0c0e;color:#f2f3f5;padding-top:clamp(28px,4vw,56px)}
+.hg{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:start}
+.hero h1{font-size:clamp(36px,5vw,52px);font-weight:800;color:#fff}
+.hero p{color:#b4bac4;font-size:17px;max-width:34em;margin:16px 0 24px}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.cta a{min-height:48px;padding:0 20px;border-radius:8px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;border:1px solid #3a3e46;color:#fff}
+.cta a.main{background:#fff;color:#0b0c0e;border-color:#fff}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px;border-top:1px solid #2a2d33;padding-top:18px}
+.facts b{display:block;font:800 26px/1.1 Archivo,sans-serif;color:#fff}
+.facts span{color:#a2a8b2;font-size:14px}
+.lb{background:#121419;border:1px solid #262a31;border-radius:12px;padding:18px 18px 10px}
+.lbh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}
+.lbh h2{font-size:21px;color:#fff}
+.lbh .cd{margin-left:auto;color:#a2a8b2;font-size:14px}
+.lbr{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,38%) 76px;gap:10px;align-items:center;padding:7px 6px;border-top:1px solid #23262d;font-size:14px}
+.lbr.me{background:#161b30;border-radius:6px}
+.lbr .h{display:flex;align-items:center;color:#eceef2;font-weight:600}
+.lbr .hn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtag{flex:none}
+.lbr .rk{color:#8f95a0;text-align:right}
+.lbr .v{text-align:right;font-weight:700}
+.lbr .v.up{color:#35d390}.lbr .v.dn{color:#ff7682}
+.bar{position:relative;height:12px}
+.bar::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:#3a3e46}
+.bar i{position:absolute;top:0;height:100%;border-radius:2px}
+.bar i.up{background:#27c47f}.bar i.dn{background:#f45b68}
+.gap{color:#8f95a0;text-align:center;padding:2px;font-size:13px}
+.lbf{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#8f95a0;font-size:13px;padding:10px 6px 4px}
+.lbf a{color:#fff}
+.mtag{font-size:12px;color:#8f95a0;border:1px solid #3a3e46;border-radius:99px;padding:0 6px;margin-left:6px;font-weight:500}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.col h2{margin-bottom:14px}
+.big{font:800 52px/1 Archivo,sans-serif;letter-spacing:-.02em}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:16px 0}
+.stats span{display:block;color:var(--mute);font-size:13px}
+.stats b{font:700 19px/1.2 Archivo,sans-serif}
+.steps{margin:0;padding-left:20px;display:grid;gap:10px}
+.ev{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.ev:first-of-type{border-top:0;padding-top:0}
+.ev .n{font-weight:700}
+.ev .d{grid-column:1;color:var(--mute);font-size:14px}
+.ev .a{grid-row:1/3;grid-column:2}
+.feed{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}
+.feed li{border-top:1px solid var(--line);padding:9px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.feed li:first-child{border-top:0;padding-top:0}
+.feed time{color:var(--mute);font-size:13px;white-space:nowrap}
+.feed .k-breach{color:var(--dn)}.feed .k-result,.feed .k-division{font-weight:700}
+.alt{background:var(--pan);border-top:1px solid var(--line)}
+.lg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.lgh{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:12px}
+.lgh a{margin-left:auto;font-weight:600}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.rules{padding:20px}
+.rules ul{margin:10px 0 0;padding-left:18px;display:grid;gap:8px}
+@media(max-width:960px){.hg,.lg{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g3 .col:last-child{grid-column:1/-1}}
+@media(max-width:640px){.g3{grid-template-columns:minmax(0,1fr)}.lbr{grid-template-columns:24px minmax(0,1fr) minmax(0,30%) 68px;gap:8px}.facts b{font-size:21px}}
+</style>
+</head>
+<body>
+<header class="top" id="top"></header>
+
+<section class="band hero">
+  <div class="wrap hg">
+    <div>
+      <h1>Trade futures. Compete every week.</h1>
+      <p>Blackline runs weekly futures trading competitions on simulated accounts. Everyone starts with $50,000 and the same risk rules, and every finish earns league points that move you up through five divisions.</p>
+      <div class="cta" id="cta"><a class="main" href="/login#join">Join free</a><a href="/login">Log in</a></div>
+      <div class="facts">
+        <div><b>$50,000</b><span>simulated start, every event</span></div>
+        <div><b>6</b><span>CME index, oil and gold futures</span></div>
+        <div><b>5</b><span>divisions, 8-week seasons</span></div>
+      </div>
+    </div>
+    <div class="lb" id="board" aria-live="off"><div class="lbh"><h2>Live leaderboard</h2></div><div class="gap">Loading…</div></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap g3">
+    <div class="col" id="you"></div>
+    <div class="col"><h2>Events</h2><div id="events"></div><p><a href="/events">All events</a></p></div>
+    <div class="col"><h2>Activity</h2><ul class="feed" id="feed"></ul></div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap lg">
+    <div>
+      <div class="lgh"><h2 id="lgTitle">League</h2><span class="mute" id="lgSub"></span><a href="/league">Full league table</a></div>
+      <div class="card tw" id="league"></div>
+    </div>
+    <div class="card rules">
+      <h3>How scoring works</h3>
+      <ul>
+        <li>Each week's Index Sprint runs Monday to Monday (UTC). League members are entered automatically.</li>
+        <li>You're ranked inside your division by account equity. 1st earns 25 points, then 20, 16, 13 and down to 1 point for 14th.</li>
+        <li>Break a rule and your account stops: a $2,000 loss in one day, or falling $2,500 below your highest equity. You can restart, but resets are counted.</li>
+        <li>After 8 weeks the top 3 in each division move up and the bottom 3 move down.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="foot"><span>Blackline · simulated trading for competition and practice. No real money is traded and prices are not live market data.</span><span><a href="/events">Events</a> · <a href="/league">League</a></span></footer>
+
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, esc, money, smoney, pct, cls, span, date, ago, api, top } = BL;
+let D = null;
+
+function board() {
+  const L = D.live;
+  if (!L) { $('board').innerHTML = '<div class="lbh"><h2>No sprint is live</h2></div><div class="gap">The next week starts Monday 00:00 UTC.</div>'; return; }
+  const rows = [...L.top];
+  const extra = L.you && !rows.some((r) => r.userId === L.you.userId) ? L.you : null;
+  const max = Math.max(0.5, ...rows.concat(extra || []).map((r) => Math.abs(r.ret)));
+  const row = (r) => {
+    const w = Math.min(50, Math.abs(r.ret) / max * 50), c = cls(r.ret) || 'up';
+    const me = D.user && r.userId === D.user.id;
+    return `<div class="lbr${me ? ' me' : ''}"><span class="rk num">${r.rank}</span><span class="h"><span class="hn">${esc(r.handle)}</span>${r.bot ? '<span class="mtag">bot</span>' : ''}${r.status === 'breached' ? '<span class="mtag">stopped</span>' : ''}</span>
+      <span class="bar"><i class="${c}" style="left:${r.ret >= 0 ? 50 : 50 - w}%;width:${w}%"></i></span><span class="v num ${cls(r.ret)}">${pct(r.ret)}</span></div>`;
+  };
+  $('board').innerHTML = `<div class="lbh"><h2>${esc(L.name)}</h2><span class="tag live">Live</span><span class="cd num" id="cd">ends in ${span(L.ends_at - Date.now())}</span></div>
+    ${rows.map(row).join('')}${extra ? '<div class="gap">…</div>' + row(extra) : ''}
+    <div class="lbf"><span>${L.entrants} traders · ranked by return on $50,000</span><a href="/events#c${L.id}">Full leaderboard</a></div>`;
+}
+
+function you() {
+  const m = D.mine;
+  if (!D.user) {
+    $('you').innerHTML = `<h2>How it works</h2><ol class="steps">
+      <li><b>Create a free account.</b> You join the current week's Index Sprint and start in the Bronze division.</li>
+      <li><b>Trade the terminal.</b> Market, limit and stop orders on six futures contracts, with targets and stops attached.</li>
+      <li><b>Stay inside the rules.</b> A daily loss limit and a trailing drawdown, the same for everyone.</li>
+      <li><b>Climb.</b> Weekly finishes earn points, and seasons decide promotion.</li></ol>
+      <p><a class="btn solid" href="/login#join">Join free</a></p>`;
+    return;
+  }
+  if (!m) { $('you').innerHTML = `<h2>Your week</h2><p class="mute">You aren't in a live sprint right now. The next one starts Monday 00:00 UTC.</p>`; return; }
+  $('you').innerHTML = `<h2>Your week</h2>
+    <div class="big num">#${m.rank}<span class="mute" style="font-size:20px;font-weight:600"> of ${m.of}</span></div>
+    <div class="stats">
+      <div><span>Equity</span><b class="num">${money(m.equity)}</b></div>
+      <div><span>Return</span><b class="num ${cls(m.ret)}">${pct(m.ret)}</b></div>
+      <div><span>Today</span><b class="num ${cls(m.today)}">${smoney(m.today)}</b></div>
+      <div><span>Closed trades</span><b class="num">${m.trades}</b></div>
+    </div>
+    ${m.status === 'breached' ? `<p class="dn"><b>Account stopped:</b> ${esc(m.why)} reached. Restart it from the terminal.</p>` : ''}
+    <a class="btn solid" href="/trade">Open the terminal</a>`;
+}
+
+function events() {
+  $('events').innerHTML = D.events.length ? D.events.map((e) => {
+    const when = e.status === 'live' ? `<span class="tag live">Live</span> ends ${date(e.ends_at)}` : e.status === 'upcoming' ? `Starts ${date(e.starts_at)}` : e.winner ? `Won by ${esc(e.winner.handle)}, ${pct(e.winner.ret)}` : 'Final';
+    let a = '';
+    if (e.status === 'upcoming') a = D.user ? `<button class="x${e.joined ? ' on' : ''}" data-ev="${e.id}" data-j="${e.joined ? 1 : 0}">${e.joined ? 'Registered' : 'Register'}</button>` : `<a class="x" href="/login#join" style="display:inline-flex;align-items:center;text-decoration:none">Register</a>`;
+    else if (e.status === 'live' && e.joined) a = '<a class="x" href="/trade" style="display:inline-flex;align-items:center;text-decoration:none">Trade</a>';
+    else if (e.status === 'final' && e.myRank) a = `<span class="mute">You: ${e.myRank}</span>`;
+    return `<div class="ev"><span class="n">${esc(e.name)}</span><span class="a">${a}</span><span class="d">${when} · ${e.products.join(', ')} · ${e.entrants} in</span></div>`;
+  }).join('') : '<p class="mute">No events scheduled.</p>';
+}
+
+function feed() {
+  $('feed').innerHTML = D.feed.map((f) => `<li><span class="k-${esc(f.kind)}">${esc(f.text)}</span><time datetime="${new Date(f.t).toISOString()}">${ago(f.t)}</time></li>`).join('') || '<li class="mute">Nothing yet.</li>';
+}
+
+function league() {
+  const L = D.league;
+  if (!L) return;
+  $('lgTitle').textContent = `${L.divisionName} division`;
+  $('lgSub').textContent = `${L.season.name}, week ${L.season.week} of ${L.season.weeks}`;
+  const rows = L.rows.slice(0, 10);
+  const me = D.user && L.rows.find((r) => r.userId === D.user.id);
+  if (me && !rows.includes(me)) rows.push(me);
+  $('league').innerHTML = `<table><thead><tr><th class="r">#</th><th>Trader</th><th class="r">Banked</th><th class="r">This week</th><th class="r">Total</th><th>Zone</th></tr></thead><tbody>${rows.map((r) =>
+    `<tr class="${D.user && r.userId === D.user.id ? 'me' : ''}"><td class="r num">${r.rank}</td><td>${esc(r.handle)} ${r.bot ? '<span class="tag bot">bot</span>' : ''}</td><td class="r num">${r.banked}</td><td class="r num">${r.live ?? '–'}</td><td class="r num"><b>${r.total}</b></td><td>${r.zone === 'up' ? '<span class="tag up">Promotion</span>' : r.zone === 'down' ? '<span class="tag dn">Relegation</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+}
+
+async function load() {
+  const d = await api('/api/summary');
+  if (!d || !d.feed) return;
+  const first = !D;
+  D = d;
+  if (first) {
+    top(D.user, '/hub');
+    if (D.user) $('cta').innerHTML = '<a class="main" href="/trade">Open the terminal</a><a href="/league">Your league</a>';
+  }
+  board(); you(); events(); feed(); league();
+}
+
+$('events').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-ev]');
+  if (!b) return;
+  b.disabled = true;
+  await api(`/api/comps/${b.dataset.ev}/${b.dataset.j === '1' ? 'leave' : 'join'}`, {});
+  load();
+});
+
+load();
+const poll = setInterval(load, 5000);
+const tick = setInterval(() => { const c = $('cd'); if (c && D?.live) c.textContent = 'ends in ' + span(D.live.ends_at - Date.now()); }, 1000);
+}
+</script>
+</body>
+</html>

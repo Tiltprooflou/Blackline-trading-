@@ -27,7 +27,7 @@ window.BL = (() => {
     return j;
   }
   const logo = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="5" fill="#fff"/><path d="M5 16.5 L10 11.5 L14 14.5 L21 7" stroke="#0b0c0e" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="5" y="19.5" width="16" height="2.5" fill="#0b0c0e"/></svg>';
-  const PAGES = [['/', 'Hub'], ['/trade', 'Trade'], ['/league', 'League'], ['/events', 'Events'], ['/learn', 'Learn'], ['/journal', 'Journal'], ['/funded', 'Funded'], ['/progress', 'Progress']];
+  const PAGES = [['/', 'House'], ['/hub', 'Hub'], ['/trade', 'Trade'], ['/league', 'League'], ['/events', 'Events'], ['/learn', 'Learn'], ['/journal', 'Journal'], ['/funded', 'Funded'], ['/progress', 'Progress']];
 
   // Renders the header. `slot` is page-specific HTML placed before the account area.
   function top(user, active, slot = '') {
