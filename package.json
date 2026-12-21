@@ -5,8 +5,8 @@
   "description": "Blackline: simulated futures trading competitions and leagues",
   "type": "module",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server/index.js",
-    "dev": "node --watch --disable-warning=ExperimentalWarning server/index.js"
+    "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --watch --experimental-sqlite --disable-warning=ExperimentalWarning server/index.js"
   },
   "engines": {
     "node": ">=22.5"
