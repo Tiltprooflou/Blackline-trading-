@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Progress · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/coalition.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="band">
+  <div class="wrap" id="main">
+    <div class="head"><div><h1 id="pt">Your progress</h1><p id="psub">Your climb through Blackline House, from the lobby to the vault. Everything here comes from what you track on the site: lessons, journal, competitions and funded accounts.</p></div><button class="btn" id="coach" hidden></button></div>
+    <div id="pbody"><div class="card empty">Loading…</div></div>
+  </div>
+</section>
+<footer class="foot"><span>Blackline Trading Coalition</span><span><a href="/journal">Journal</a> · <a href="/learn">Learn</a> · <a href="/funded">Funded</a></span></footer>
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, esc, money, smoney, cls, pct, ago, api, top } = BL;
+const check = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const m0 = (n) => money(n).replace('.00', '');
+let p = null, coachMode = false, coachData = null;
+function mine() {
+  const g = p.goals, s = p.journal, ev = p.evaluation;
+  const steps = [
+    [p.lessons >= g.lessons, p.lessons >= g.lessons ? 'All core lessons complete' : `Finish the core lessons (${g.lessons - p.lessons} left)`, '/learn'],
+    [p.toReview === 0, p.toReview ? `Review ${p.toReview} imported trade${p.toReview === 1 ? '' : 's'}: add the setup and whether you followed your plan` : 'Every journaled trade is reviewed', '/journal'],
+    [p.adh20 != null && p.adh20 >= 80, `Follow your plan on 80% of trades (last 20: ${p.adh20 == null ? '–' : p.adh20 + '%'})`, '/journal'],
+    [p.sprints >= g.sprints, p.sprint ? `Trade this week's sprint: you're #${p.sprint.rank} of ${p.sprint.of} (${p.sprints} of ${g.sprints} sprints traded)` : `Trade in ${g.sprints} weekly sprints (${p.sprints} so far)`, '/trade'],
+    [s.rulesDays >= g.rulesDays, `Trade on the house rules: 1 or 2 trades a day, all on plan (${s.rulesDays} of ${g.rulesDays} days)`, '/journal'],
+    [p.cap > 0, p.cap ? 'Funded: keep your buffer above the drawdown floor' : ev ? `Pass your ${esc(ev.firm)} evaluation (${money(Math.max(0, ev.target - (ev.bal - ev.size)))} to target)` : 'Log your first prop-firm evaluation in the funded tracker', '/funded'],
+  ];
+  return `<ol class="hpath">${p.stages.map((x, i) => `<li class="${x.done ? 'done' : i === p.current ? 'now' : ''}"><span class="dot">${x.done ? check : i + 1}</span><b>${esc(x.n)}</b><span class="fl">${esc(x.floor)}</span><span>${esc(x.text)}</span>${!x.done ? `<div class="meter"><i style="width:${x.pct}%"></i></div>` : ''}</li>`).join('')}</ol>
+    <div class="pgrid"><div class="card pad"><h2>Next steps</h2><ul class="next">${steps.map(([ok, t, h]) => `<li class="${ok ? 'ok' : ''}"><span class="ck${ok ? ' on' : ''}">${ok ? check : ''}</span><a href="${h}">${t}</a></li>`).join('')}</ul></div>
+    <div class="card pad"><h2>Snapshot</h2><div class="kpis k2">
+      <div><span>Lessons</span><b class="num">${p.lessons} of ${p.total}</b></div><div><span>Journal streak</span><b class="num">${s.streak} day${s.streak === 1 ? '' : 's'}</b></div>
+      <div><span>Plan followed</span><b class="num ${s.adh != null && s.adh < 70 ? 'dn' : ''}">${s.adh == null ? '–' : Math.round(s.adh) + '%'}</b></div><div><span>Journal P&amp;L</span><b class="num ${cls(s.net)}">${smoney(s.net)}</b></div>
+      <div><span>Sprint</span><b class="num">${p.sprint ? `#${p.sprint.rank} of ${p.sprint.of}` : '–'}</b></div><div><span>Division</span><b>${esc(p.division)}${p.leagueRank ? ` <span class="mute num" style="font:500 14px Inter,sans-serif">#${p.leagueRank.rank}</span>` : ''}</b></div>
+      <div><span>Funded capital</span><b class="num">${m0(p.cap)}</b></div><div><span>Paid out</span><b class="num ${p.paid ? 'up' : ''}">${money(p.paid)}</b></div></div></div></div>`;
+}
+function coach() {
+  const M = coachData.members;
+  return `<p class="mute" style="margin-top:0">Every member who has an account. Flags suggest who to check in with this week.</p>
+    <div class="card tw"><table><thead><tr><th>Member</th><th>Stage</th><th class="r">Lessons</th><th class="r">Journal, 7 days</th><th class="r">Plan followed</th><th class="r">Funded</th><th class="r">Paid out</th><th class="r">Last active</th><th>Check in</th></tr></thead><tbody>${M.map((m) =>
+      `<tr><td>${esc(m.handle)}</td><td>${esc(m.stage)}</td><td class="r num">${m.lessons} of ${p.total}</td><td class="r num">${m.j7}</td><td class="r num ${m.adh != null && m.adh < 60 ? 'dn' : ''}">${m.adh == null ? '–' : m.adh + '%'}</td><td class="r num">${m0(m.cap)}</td><td class="r num">${m0(m.paid)}</td><td class="r num">${ago(m.last)}</td><td>${m.flags.map((f) => `<span class="tag dn">${esc(f)}</span>`).join(' ') || '<span class="mute">On track</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function render() {
+  $('pt').textContent = coachMode ? 'Coach view' : p.current < p.stages.length ? `You're on the ${p.stages[p.current].floor} floor` : 'You made it to the vault';
+  $('psub').hidden = coachMode;
+  $('coach').textContent = coachMode ? 'Back to my progress' : 'Coach view';
+  $('pbody').innerHTML = coachMode ? coach() : mine();
+}
+async function load() {
+  const r = await api('/api/progress');
+  if (r.needLogin) {
+    top(null, '/progress');
+    $('main').innerHTML = '<div class="gate"><h1>Your progress</h1><p>Five floors from the lobby to the vault: learn the model, compete, trade on the house rules, and get funded. Your progress is built from what you track on the site.</p><div class="row2"><a class="btn solid" href="/login#join">Join free</a><a class="btn" href="/login">Log in</a></div></div>';
+    return;
+  }
+  if (!r.stages) return;
+  if (!p) { top(r.user, '/progress'); $('coach').hidden = !r.user.coach; }
+  p = r; render();
+}
+$('coach').onclick = async () => {
+  if (!coachMode && !coachData) { const r = await api('/api/coach'); if (!r.members) return; coachData = r; }
+  coachMode = !coachMode; render();
+};
+load();
+}
+</script>
+</body>
+</html>

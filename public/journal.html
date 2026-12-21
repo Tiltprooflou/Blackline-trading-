@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/coalition.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="band">
+  <div class="wrap" id="main">
+    <div class="head">
+      <div><h1 id="jt">Journal</h1><p id="jsub">Log every trade the same day. Your stats, your progress and your coach's view update as you go.</p></div>
+      <div class="row2"><button class="btn" type="button" id="jimp">Import simulator trades</button><button class="btn solid" type="button" id="jgo">Log a trade</button></div>
+    </div>
+    <p class="msg" id="jmsg" aria-live="polite"></p>
+    <div class="kpis" id="jk"></div>
+    <div class="jgrid">
+      <div class="card pad"><h3>Equity curve</h3><div class="jfig" id="jfig"><svg id="jeq" role="img" aria-label="Cumulative journal P&amp;L"></svg></div></div>
+      <div class="card pad"><h3>By setup</h3><div id="jsetup"></div><h3 style="margin-top:18px">By mindset</h3><div id="jemo"></div></div>
+    </div>
+    <div class="card pad" style="margin-top:20px"><h3>Last five weeks</h3><div class="cal" id="jcal"></div></div>
+    <form class="card pad jform" id="jform" novalidate>
+      <div class="th"><h3 id="ftitle">Log a trade</h3><button class="x" type="button" id="jcancel" hidden>Cancel edit</button></div>
+      <div class="fgrid">
+        <label for="jd">Date<input type="date" id="jd"></label>
+        <label for="js">Contract<select id="js"></select></label>
+        <label for="jside">Side<select id="jside"><option value="1">Long</option><option value="-1">Short</option></select></label>
+        <label for="jq">Contracts<input type="number" id="jq" min="1" value="1" inputmode="numeric"></label>
+        <label for="jen">Entry<input type="number" id="jen" step="any" inputmode="decimal"></label>
+        <label for="jex">Exit<input type="number" id="jex" step="any" inputmode="decimal"></label>
+        <label for="jsu">Setup<select id="jsu"></select></label>
+        <label for="jp">Followed my plan?<select id="jp"><option value="1">Yes</option><option value="0">No</option></select></label>
+        <label for="je">Mindset<select id="je"></select></label>
+      </div>
+      <fieldset class="mis" id="jmis"><legend>Mistakes, if any</legend></fieldset>
+      <label for="jn">Notes<textarea id="jn" rows="2" maxlength="1000" placeholder="What did you see, and what would you do again?"></textarea></label>
+      <div class="row2" style="align-items:center;justify-content:space-between"><span class="num mute" id="jprev"></span><button class="btn solid" type="submit" id="jsave">Save trade</button></div>
+    </form>
+    <div class="card" style="margin-top:20px"><div class="th pad"><h3>Trade log</h3><span class="mute" id="jcount"></span></div><div class="tw" id="jlog"></div></div>
+  </div>
+</section>
+<footer class="foot"><span>Blackline Trading Coalition · your journal is private to you and your coaches.</span><span><a href="/progress">Your progress</a></span></footer>
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, esc, f2, money, smoney, cls, api, top } = BL;
+let d = null, editId = null, ro = null;
+const C = (s) => d.contracts.find((c) => c.s === s);
+const fp = (c, v) => Number(v).toFixed(c.tick === 0.1 ? 1 : 2);
+const pnl = (c, side, q, en, ex) => (ex - en) * side * q * (c.tv / c.tick) - c.comm * 2 * q;
+const short = (day) => new Date(day + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const dayNum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+const numDay = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+const wk = (s) => { const w = new Date(dayNum(s) * 864e5).getUTCDay(); return w > 0 && w < 6; };
+const opts = (a, v) => a.map((x) => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+const say = (t, c = '') => { $('jmsg').textContent = t; $('jmsg').className = 'msg ' + c; };
+
+function render() {
+  const L = d.list, s = d.stats;
+  const both = s.planY && s.offN;
+  $('jt').textContent = both ? `Following your plan is worth ${smoney(s.perPlan - s.perOff)} a trade` : 'Journal';
+  $('jsub').textContent = both ? `Trades where you followed your plan averaged ${smoney(s.perPlan)}. Trades where you didn't averaged ${smoney(s.perOff)}.` : 'Log every trade the same day. Your stats, your progress and your coach’s view update as you go.';
+  $('jk').innerHTML = [
+    ['Net P&L', smoney(s.net), cls(s.net)], ['Win rate', s.n ? Math.round(s.win) + '%' : '–'], ['Profit factor', s.pf == null ? '–' : f2(s.pf)],
+    ['Avg win / loss', s.n ? `${money(s.avgW)} / ${money(-s.avgL)}` : '–'], ['Plan followed', s.adh == null ? '–' : Math.round(s.adh) + '%', s.adh != null && s.adh < 70 ? 'dn' : ''],
+    ['Streak · rules days', `${s.streak}d · ${s.rulesDays}`],
+  ].map(([a, b, c]) => `<div><span>${a}</span><b class="num ${c || ''}">${b}</b></div>`).join('');
+  const bars = (obj) => {
+    const rows = Object.entries(obj).sort((a, b) => b[1].p - a[1].p), mx = Math.max(1, ...rows.map(([, v]) => Math.abs(v.p)));
+    return rows.length ? rows.map(([n, v]) => `<div class="hb"><span class="hn2">${esc(n)}<span class="mute"> · ${v.n}</span></span><span class="hbar"><i class="${v.p >= 0 ? 'up' : 'dn'}" style="left:${v.p >= 0 ? 50 : 50 - Math.abs(v.p) / mx * 50}%;width:${Math.abs(v.p) / mx * 50}%"></i></span><b class="num ${cls(v.p)}">${smoney(v.p)}</b></div>`).join('') : '<p class="mute">No trades yet.</p>';
+  };
+  $('jsetup').innerHTML = bars(s.setup); $('jemo').innerHTML = bars(s.emo);
+  let n = dayNum(d.today); while (!wk(numDay(n))) n--;
+  const days = []; while (days.length < 25) { if (wk(numDay(n))) days.unshift(numDay(n)); n--; }
+  const mx = Math.max(1, ...days.map((x) => Math.abs(s.day[x] || 0)));
+  $('jcal').innerHTML = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((w) => `<span class="cw">${w}</span>`).join('') + days.map((x) => { const p = s.day[x];
+    const bg = p == null ? '' : `background:color-mix(in srgb,var(--${p >= 0 ? 'up' : 'dn'}) ${12 + Math.abs(p) / mx * 50}%,var(--bg))`;
+    return `<span class="cd2" style="${bg}"><span class="mute">${short(x)}</span><b class="num">${p == null ? '' : smoney(p).replace('.00', '')}</b></span>`; }).join('');
+  const review = L.filter((e) => e.plan == null).length;
+  $('jcount').textContent = `${L.length} trade${L.length === 1 ? '' : 's'}${review ? ` · ${review} to review` : ''}`;
+  $('jlog').innerHTML = L.length ? `<table><thead><tr><th>Date</th><th>Contract</th><th>Side</th><th class="r">Qty</th><th class="r">Entry</th><th class="r">Exit</th><th class="r">P&amp;L</th><th>Setup</th><th>Plan</th><th>Mindset</th><th>Notes</th><th></th></tr></thead><tbody>${L.slice(0, 300).map((e) => { const c = C(e.sym) || { tick: 0.25 };
+    return `<tr class="${e.plan == null ? 'rev' : ''}"><td class="num">${short(e.day)}</td><td><b>${esc(e.sym)}</b>${e.src === 'sim' ? ' <span class="tag bot">sim</span>' : ''}</td><td class="${e.side > 0 ? 'up' : 'dn'}">${e.side > 0 ? 'Long' : 'Short'}</td><td class="r num">${e.qty}</td><td class="r num">${fp(c, e.entry)}</td><td class="r num">${fp(c, e.exit)}</td><td class="r num ${cls(e.pnl)}">${smoney(e.pnl)}</td><td>${esc(e.setup)}</td><td>${e.plan == null ? '<span class="tag acc">Review</span>' : e.plan ? 'Yes' : '<span class="dn">No</span>'}</td><td>${esc(e.emo || '–')}${e.mistakes.length ? `<span class="mute"> · ${esc(e.mistakes.join(', '))}</span>` : ''}</td><td class="note2">${esc(e.notes)}</td><td><div class="row2" style="flex-wrap:nowrap"><button class="x" data-edit="${e.id}">Edit</button><button class="x" data-del="${e.id}">Delete</button></div></td></tr>`; }).join('')}</tbody></table>`
+    : '<div class="empty">No trades logged yet. Log one above, or close a trade in the terminal and import it.</div>';
+  draw();
+}
+function draw() {
+  const svg = $('jeq'); if (!svg || !d) return;
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+  const L = [...d.list].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.id - b.id));
+  let cum = 0; const pts = [0, ...L.map((e) => (cum += e.pnl))];
+  if (pts.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--mute)" font-size="14">Your equity curve starts with your first trade.</text>`; return; }
+  const lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), padL = W < 520 ? 8 : 76, padR = 16, padT = 14, padB = 14;
+  const X = (i) => padL + i / (pts.length - 1) * (W - padL - padR), Y = (v) => padT + (hi - v) / (hi - lo || 1) * (H - padT - padB);
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(''), last = pts[pts.length - 1], col = last >= 0 ? 'var(--up)' : 'var(--dn)';
+  const lab = (v, t) => `<text x="${padL - 8}" y="${Y(v)}" text-anchor="end" dominant-baseline="middle" fill="var(--mute)" font-size="13">${t}</text>`;
+  svg.innerHTML = `<line x1="${padL}" x2="${W - padR}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-dasharray="4 4"/>
+    ${W >= 520 ? lab(hi, smoney(hi)) + (hi && lo ? lab(0, '$0') : '') + (lo < 0 ? lab(lo, smoney(lo)) : '') : ''}
+    <path d="${line}L${X(pts.length - 1)},${Y(0)}L${X(0)},${Y(0)}Z" fill="${col}" opacity=".12"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${X(pts.length - 1)}" cy="${Y(last)}" r="4.5" fill="${col}"/>`;
+}
+function preview() {
+  const c = C($('js').value), en = +$('jen').value, ex = +$('jex').value, q = Math.max(1, Math.round(+$('jq').value) || 1);
+  $('jprev').textContent = en && ex ? `P&L after fees: ${smoney(pnl(c, +$('jside').value, q, en, ex))}` : `Fees $${f2(c.comm * 2)} per contract round trip`;
+  $('jen').step = $('jex').step = c.tick;
+}
+function resetForm() {
+  editId = null; $('ftitle').textContent = 'Log a trade'; $('jsave').textContent = 'Save trade'; $('jcancel').hidden = true;
+  $('jd').value = d.today; $('jen').value = $('jex').value = $('jn').value = ''; $('jq').value = 1; $('jp').value = '1';
+  d.mistakes.forEach((_, i) => ($('jm' + i).checked = false)); preview();
+}
+function editTrade(e) {
+  editId = e.id; $('ftitle').textContent = `Edit trade · ${short(e.day)} ${e.sym}`; $('jsave').textContent = 'Update trade'; $('jcancel').hidden = false;
+  $('jd').value = e.day; $('js').value = e.sym; $('jside').value = String(e.side); $('jq').value = e.qty; $('jen').value = e.entry; $('jex').value = e.exit;
+  $('jsu').value = e.setup; $('jp').value = e.plan === false ? '0' : '1'; $('je').value = e.emo || d.emo[0]; $('jn').value = e.notes;
+  d.mistakes.forEach((m, i) => ($('jm' + i).checked = e.mistakes.includes(m)));
+  preview(); $('jform').scrollIntoView({ behavior: 'smooth' });
+}
+async function load(first) {
+  const r = await api('/api/journal');
+  if (r.needLogin) {
+    top(null, '/journal');
+    $('main').innerHTML = '<div class="gate"><h1>Your trading journal</h1><p>Log every trade with its setup, whether you followed your plan and how you felt. The journal shows what actually makes and loses you money, and moves you up the Blackline floors.</p><div class="row2"><a class="btn solid" href="/login#join">Join free</a><a class="btn" href="/login">Log in</a></div></div>';
+    return;
+  }
+  if (!r.list) return say(r.msg || 'Could not load the journal.', 'dn');
+  d = r;
+  if (first) {
+    top(r.user, '/journal');
+    $('js').innerHTML = d.contracts.map((c) => `<option value="${esc(c.s)}"${c.s === 'MES' ? ' selected' : ''}>${esc(c.s)} · ${esc(c.n)}</option>`).join('');
+    $('jsu').innerHTML = opts(d.setups); $('je').innerHTML = opts(d.emo);
+    $('jmis').insertAdjacentHTML('beforeend', d.mistakes.map((m, i) => `<label class="chk"><input type="checkbox" value="${esc(m)}" id="jm${i}"> ${esc(m)}</label>`).join(''));
+    resetForm();
+    ro = new ResizeObserver(draw); ro.observe($('jfig'));
+  }
+  render();
+}
+['js', 'jside', 'jq', 'jen', 'jex'].forEach((id) => $(id).addEventListener('input', preview));
+$('jgo').onclick = () => { $('jform').scrollIntoView({ behavior: 'smooth' }); $('jen').focus({ preventScroll: true }); };
+$('jcancel').onclick = resetForm;
+$('jform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { day: $('jd').value, sym: $('js').value, side: +$('jside').value, qty: +$('jq').value, entry: +$('jen').value, exit: +$('jex').value,
+    setup: $('jsu').value, plan: $('jp').value === '1', emo: $('je').value, mistakes: d.mistakes.filter((_, i) => $('jm' + i).checked), notes: $('jn').value };
+  $('jsave').disabled = true;
+  const r = await api(editId ? `/api/journal/${editId}` : '/api/journal', body);
+  $('jsave').disabled = false;
+  say(r.msg || 'Saved.', r.ok ? 'up' : 'dn');
+  if (r.ok) { resetForm(); await load(); }
+});
+$('jimp').onclick = async () => { $('jimp').disabled = true; const r = await api('/api/journal/import', {}); $('jimp').disabled = false; say(r.msg, r.ok && r.n ? 'up' : ''); if (r.ok) load(); };
+$('jlog').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+  if (ed) editTrade(d.list.find((x) => x.id === +ed.dataset.edit));
+  if (del) {
+    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Sure?'; setTimeout(() => { del.dataset.sure = ''; del.textContent = 'Delete'; }, 3000); return; }
+    const r = await api(`/api/journal/${del.dataset.del}/delete`, {}); say(r.msg, r.ok ? '' : 'dn'); if (r.ok) { if (editId === +del.dataset.del) resetForm(); load(); }
+  }
+});
+load(true);
+}
+</script>
+</body>
+</html>

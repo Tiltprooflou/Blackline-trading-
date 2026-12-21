@@ -57,4 +57,4 @@ tr.me td{background:var(--hl);font-weight:700}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .foot{border-top:1px solid var(--line);padding:20px max(4vw,16px) 28px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
 .foot a{color:var(--mute)}
-@media(max-width:640px){td,th{padding:7px 8px}table{font-size:13px}.slot{margin-left:0;width:100%;justify-content:space-between}}
+@media(max-width:640px){td,th{padding:7px 8px}table{font-size:13px}.slot{margin-left:0;width:100%;justify-content:space-between}.nav{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}.nav a{flex:none}}

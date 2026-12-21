@@ -6,6 +6,10 @@ Weekly simulated futures trading competitions and leagues.
 - **Terminal** (`/trade`): live candlestick chart, market/limit/stop orders with target + stop brackets, positions, orders, fills, risk meters.
 - **League** (`/league`): five divisions, 8-week seasons, weekly points, promotion and relegation.
 - **Events** (`/events`): the weekly Index Sprint (the league) plus special events you register for.
+- **Learn** (`/learn`): the 12 core lessons (foundations and house rules, the Blackline model, mindset and funding) with per-member progress, plus the live room schedule and link.
+- **Journal** (`/journal`): log trades with setup, plan followed, mindset and mistakes; import closed simulator trades; equity curve, results by setup and mindset, 5-week calendar.
+- **Funded** (`/funded`): prop-firm evaluations, funded accounts, balances and payouts, plus coalition totals.
+- **Progress** (`/progress`): the five floors of Blackline House (Join → Learn → Compete → Trade live → Get funded), next steps and a snapshot. Coaches also get a coach view of every member.
 
 Everything that decides results runs on the server: prices, fills, P&L, the daily loss limit and trailing drawdown, rankings and league points. The browser only displays them and sends orders.
 
@@ -29,6 +33,8 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `PORT` | `3000` | Port the site listens on |
 | `DB_PATH` | `data/blackline.db` | Where the database file lives. On a host, point this at a persistent disk. |
 | `BOTS` | on | 24 practice bots (labelled "bot") trade so tables aren't empty. Set `BOTS=off` to disable new bot trading. |
+| `COACH_EMAILS` | none | Comma-separated emails of accounts that get the coach view on `/progress`. |
+| `LIVE_ROOM_URL` | none | `https://` link the "Join the live room" button opens for logged-in members. |
 
 ## How it works
 
@@ -38,6 +44,7 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `server/engine.js` | Accounts, orders, fills, brackets (OCO), fees, risk rules, milestones. |
 | `server/comps.js` | Seasons, weekly competitions, special events, settlement, league points, promotion/relegation, leaderboards. |
 | `server/auth.js` | Email + password accounts (scrypt hashes), session cookies, login rate limiting. |
+| `server/coalition.js` | Lessons, journal, funded tracker, progress floors and coach view. Lesson text, the live schedule, setups and the floor thresholds (`GOALS`) are edited here. |
 | `server/bots.js` | Practice bots that trade through the same engine. |
 | `server/index.js` | Web server, JSON API, WebSocket price/account stream. |
 | `public/` | The pages: hub, terminal, league, events, login. Plain HTML/CSS/JS, no build step. |

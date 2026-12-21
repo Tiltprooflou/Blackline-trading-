@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/coalition.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="band">
+  <div class="wrap">
+    <div class="head">
+      <div><h1>Learn the Blackline model</h1><p>Twelve core lessons in three tracks: the foundations and house rules, the model itself (liquidity, the dealing range, FVG and iFVG entries, volume profile), and the mindset and process that get you funded. Finish all twelve to move up from the Academy.</p></div>
+      <div class="lprog" id="lprog"></div>
+    </div>
+    <div class="lgrid">
+      <div id="tracks"><div class="card empty">Loading…</div></div>
+      <aside class="side">
+        <div class="card pad"><h3>Live room</h3><div id="sched"></div><div id="room"></div></div>
+        <div class="card pad"><h3>Practise it</h3><p class="mute" style="margin:0 0 12px">Every lesson in the model track can be practised in the simulator, then logged in your journal with its setup so you can see which ones work for you.</p><div class="row2"><a class="btn" href="/trade">Open the terminal</a><a class="btn" href="/journal">Journal</a></div></div>
+      </aside>
+    </div>
+  </div>
+</section>
+<footer class="foot"><span>Blackline Trading Coalition · education, not financial advice. Simulated trading only.</span><span><a href="/progress">Your progress</a></span></footer>
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, esc, api, top } = BL;
+const check = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let d = null;
+const open = new Set();
+function render() {
+  const done = new Set(d.done), user = d.user;
+  $('lprog').innerHTML = user
+    ? `<b class="num">${done.size} of ${d.total}</b> lessons done<div class="meter"><i style="width:${done.size / d.total * 100}%"></i></div>`
+    : '<a class="btn solid" href="/login#join">Join to track your progress</a>';
+  $('tracks').innerHTML = d.tracks.map((t) => {
+    const k = t.l.filter((x) => done.has(x[0])).length;
+    return `<section class="trk card"><div class="th"><h2>${esc(t.n)}</h2><span class="mute num">${k} of ${t.l.length} done</span></div><div class="meter"><i style="width:${k / t.l.length * 100}%"></i></div>
+      ${t.l.map(([id, n, min, txt], i) => { const on = done.has(id);
+        return `<details class="les" data-id="${id}"${open.has(id) ? ' open' : ''}><summary><span class="ck${on ? ' on' : ''}">${on ? check : i + 1}</span><span class="lt">${esc(n)}</span><span class="mute num">${min} min</span></summary>
+          <div class="lbody"><p>${esc(txt)}</p>${user ? `<button class="btn${on ? '' : ' solid'}" data-les="${id}" data-on="${on ? 1 : 0}">${on ? 'Mark as not done' : 'Mark complete'}</button>` : '<a class="btn" href="/login#join">Join to track lessons</a>'}</div></details>`; }).join('')}</section>`;
+  }).join('');
+  $('sched').innerHTML = d.live.length
+    ? `<ul class="sched">${d.live.map(([dd, t, n, x]) => `<li><span class="when num">${esc(dd)}<b>${esc(t)}</b></span><span><b>${esc(n)}</b><span class="mute">${esc(x)}</span></span></li>`).join('')}</ul>`
+    : '<p class="mute" style="margin:0 0 12px">The team posts the live trading schedule here.</p>';
+  $('room').innerHTML = !user ? '<a class="btn" href="/login">Log in to join the live room</a>'
+    : d.liveRoom ? `<a class="btn solid" style="width:100%" href="${esc(d.liveRoom)}" target="_blank" rel="noopener">Join the live room</a>`
+    : '<p class="mute" style="margin:0">The live room link appears here before each session.</p>';
+}
+async function load() {
+  const r = await api('/api/learn');
+  if (!r.tracks) return;
+  if (!d) top(r.user, '/learn');
+  d = r; render();
+}
+$('tracks').addEventListener('toggle', (e) => { const x = e.target; if (x.dataset?.id) x.open ? open.add(x.dataset.id) : open.delete(x.dataset.id); }, true);
+$('tracks').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-les]');
+  if (!b) return;
+  b.disabled = true;
+  const r = await api('/api/lessons', { lesson: b.dataset.les, done: b.dataset.on !== '1' });
+  if (r.needLogin) return (location.href = '/login');
+  if (r.ok) { d.done = r.done; render(); } else b.disabled = false;
+});
+load();
+}
+</script>
+</body>
+</html>

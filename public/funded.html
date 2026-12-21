@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Funded · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/coalition.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<section class="band">
+  <div class="wrap" id="main">
+    <div class="head"><div><h1>Funded tracker</h1><p>Every prop-firm evaluation, funded account and payout in one place. Your coaches see the same view, and your results count toward the coalition totals.</p></div></div>
+    <p class="msg" id="fmsg" aria-live="polite"></p>
+    <div class="kpis" id="fk"></div>
+    <div class="fgrid2">
+      <div>
+        <div class="th"><h2>Your accounts</h2></div>
+        <div id="facc"></div>
+        <form class="card pad jform" id="fform" novalidate><h3>Add an account</h3>
+          <div class="fgrid">
+            <label for="ff">Prop firm<input id="ff" maxlength="60" placeholder="Firm name" autocomplete="off"></label>
+            <label for="fs">Account size ($)<input type="number" id="fs" value="50000" min="1000" inputmode="numeric"></label>
+            <label for="fp">Phase<select id="fp"><option>Evaluation</option><option>Funded</option></select></label>
+            <label for="ft">Profit target ($)<input type="number" id="ft" value="3000" min="0" inputmode="numeric"></label>
+            <label for="fd">Max drawdown ($)<input type="number" id="fd" value="2000" min="0" inputmode="numeric"></label>
+          </div>
+          <div class="row2" style="justify-content:flex-end"><button class="btn solid" type="submit" id="fadd">Add account</button></div>
+        </form>
+      </div>
+      <aside class="card pad" id="fboard"></aside>
+    </div>
+  </div>
+</section>
+<footer class="foot"><span>Blackline Trading Coalition · numbers are what members log here.</span><span><a href="/progress">Your progress</a></span></footer>
+<script src="/js/site.js"></script>
+<script>
+{
+const { $, esc, money, smoney, cls, date, api, top } = BL;
+let d = null;
+const m0 = (n) => money(n).replace('.00', '');
+const say = (t, c = '') => { $('fmsg').textContent = t; $('fmsg').className = 'msg ' + c; };
+function acct(x) {
+  const pnl = x.bal - x.size, toT = Math.max(0, x.target - pnl), floor = x.size - x.dd, room = Math.max(0, x.bal - floor), paid = x.payouts.reduce((s, p) => s + p.amt, 0);
+  const pct = x.target ? Math.min(100, Math.max(0, pnl / x.target * 100)) : 0;
+  const st = x.status === 'Active' ? (x.phase === 'Funded' ? '<span class="tag up">Funded</span>' : '<span class="tag acc">Evaluation</span>') : x.status === 'Passed' ? '<span class="tag up">Passed</span>' : x.status === 'Closed' ? '<span class="tag bot">Closed</span>' : '<span class="tag dn">Failed</span>';
+  return `<article class="card acct"><div class="ah"><div><b>${esc(x.firm)} · ${m0(x.size)}</b><span class="mute"> ${x.phase === 'Funded' ? 'funded' : 'started'} ${date(x.start)}</span></div>${st}</div>
+    <div class="am"><div><span>Balance</span><b class="num">${money(x.bal)}</b></div><div><span>P&amp;L</span><b class="num ${cls(pnl)}">${smoney(pnl)}</b></div><div><span>${x.phase === 'Funded' ? 'Paid out' : 'To target'}</span><b class="num">${x.phase === 'Funded' ? money(paid) : money(toT)}</b></div></div>
+    ${x.phase === 'Evaluation' ? `<div class="lbl2"><span>Progress to the ${m0(x.target)} target</span><span class="num">${Math.round(pct)}%</span></div><div class="meter"><i style="width:${pct}%"></i></div>` : ''}
+    <div class="lbl2"><span>Room above the drawdown floor (${m0(floor)})</span><span class="num">${money(room)}</span></div><div class="meter"><i class="${room < x.dd * 0.25 ? 'warn' : ''}" style="width:${Math.min(100, room / x.dd * 100)}%"></i></div>
+    ${x.status === 'Active' ? `<div class="aform"><label>Balance ($)<input type="number" inputmode="decimal" id="bal${x.id}" value="${x.bal}"></label><button class="x" data-a="balance" data-id="${x.id}">Save balance</button>
+      ${x.phase === 'Funded' ? `<label>Payout ($)<input type="number" inputmode="decimal" id="pay${x.id}" placeholder="0"></label><button class="x" data-a="payout" data-id="${x.id}">Log payout</button><button class="x" data-a="close" data-id="${x.id}">Close account</button>`
+        : `<button class="x" data-a="pass" data-id="${x.id}">Mark passed</button>`}<button class="x" data-a="fail" data-id="${x.id}">Mark failed</button></div>`
+      : `<div class="aform"><button class="x" data-del="${x.id}">Delete</button></div>`}
+    ${x.payouts.length ? `<p class="mute" style="margin:4px 0 0;font-size:14px">Payouts: ${x.payouts.map((p) => `${money(p.amt)} on ${date(p.t)}`).join(', ')}</p>` : ''}</article>`;
+}
+function render() {
+  const m = d.mine, c = d.coalition;
+  $('fk').innerHTML = [['Funded capital', m0(m.cap)], ['In evaluation', m0(m.evalSize)], ['Total paid out', money(m.paid), m.paid ? 'up' : ''],
+    ['Evaluation pass rate', m.finished ? `${Math.round(m.passed / m.finished * 100)}% (${m.passed} of ${m.finished})` : '–']].map(([a, b, k]) => `<div><span>${a}</span><b class="num ${k || ''}">${b}</b></div>`).join('');
+  $('facc').innerHTML = d.accounts.length ? d.accounts.map(acct).join('') : '<div class="card empty">No accounts yet. Add your first evaluation below. When you pass it, mark it passed and your funded account is added for you.</div>';
+  $('fboard').innerHTML = `<h2>The coalition</h2><div class="kpis k2"><div><span>Funded capital</span><b class="num">${m0(c.cap)}</b></div><div><span>Paid out</span><b class="num ${c.paid ? 'up' : ''}">${m0(c.paid)}</b></div></div>
+    <p class="mute" style="margin:0">${c.members ? `${c.members} member${c.members === 1 ? ' is' : 's are'} trading a funded account right now.` : 'No member has logged a funded account yet. Yours could be the first.'} Totals come from what members log here; individual accounts are only visible to the member and coaches.</p>`;
+}
+async function load(first) {
+  const r = await api('/api/funded');
+  if (r.needLogin) {
+    top(null, '/funded');
+    $('main').innerHTML = '<div class="gate"><h1>Funded tracker</h1><p>Track every evaluation, funded account and payout in one place, and see how the whole coalition is doing.</p><div class="row2"><a class="btn solid" href="/login#join">Join free</a><a class="btn" href="/login">Log in</a></div></div>';
+    return;
+  }
+  if (!r.accounts) return say(r.msg || 'Could not load your accounts.', 'dn');
+  if (first) top(r.user, '/funded');
+  d = r; render();
+}
+$('fp').addEventListener('change', () => { $('ft').disabled = $('fp').value === 'Funded'; });
+$('fform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('fadd').disabled = true;
+  const r = await api('/api/funded', { firm: $('ff').value, size: +$('fs').value, phase: $('fp').value, target: +$('ft').value, dd: +$('fd').value });
+  $('fadd').disabled = false;
+  say(r.msg, r.ok ? 'up' : 'dn');
+  if (r.ok) { $('ff').value = ''; load(); }
+});
+$('facc').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'), del = e.target.closest('[data-del]');
+  if (del) {
+    if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'Sure?'; return; }
+    const r = await api(`/api/funded/${del.dataset.del}/delete`, {}); say(r.msg, r.ok ? '' : 'dn'); if (r.ok) load(); return;
+  }
+  if (!b) return;
+  const id = b.dataset.id, a = b.dataset.a;
+  if ((a === 'fail' || a === 'close' || a === 'pass') && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; return; }
+  const body = { action: a };
+  if (a === 'balance') body.bal = +$('bal' + id).value;
+  if (a === 'payout') body.amt = +$('pay' + id).value;
+  b.disabled = true;
+  const r = await api(`/api/funded/${id}`, body);
+  say(r.msg, r.ok ? 'up' : 'dn');
+  if (r.ok) load(); else b.disabled = false;
+});
+load(true);
+}
+</script>
+</body>
+</html>

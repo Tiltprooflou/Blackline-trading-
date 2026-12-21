@@ -3,12 +3,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { get, all, insert } from './db.js';
-import { CONTRACTS, MARKETS, DIVISIONS, RULES } from './contracts.js';
+import { CONTRACTS, MARKETS, DIVISIONS, RULES, tickOf } from './contracts.js';
 import { initMarkets, stepAll, persistPrices, tickMessage, mk, TICK, BAR } from './market.js';
 import * as engine from './engine.js';
 import * as comps from './comps.js';
 import * as bots from './bots.js';
 import { post, feed } from './activity.js';
+import * as co from './coalition.js';
 import { hashPassword, checkPassword, userFromCookie, startSession, endSession, limited } from './auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -28,10 +29,12 @@ app.use(express.json({ limit: '10kb' }));
 app.use('/api', (req, res, next) => {
   if (req.method === 'POST' && !req.is('application/json')) return res.status(415).json({ ok: false, msg: 'Send JSON.' });
   req.user = userFromCookie(req.headers.cookie);
+  if (req.user) co.touchUser(req.user.id);
   next();
 });
 const needUser = (req, res, next) => (req.user ? next() : res.status(401).json({ ok: false, msg: 'Log in first.' }));
-const me = (u) => (u ? { id: u.id, handle: u.handle, division: u.division, divisionName: DIVISIONS[u.division] } : null);
+const me = (u) => (u ? { id: u.id, handle: u.handle, division: u.division, divisionName: DIVISIONS[u.division], coach: co.isCoach(u) } : null);
+const idOf = (req) => Number(req.params.id) || 0;
 
 // ---- accounts -----------------------------------------------------------------
 app.get('/api/me', (req, res) => res.json({ user: me(req.user) }));
@@ -133,6 +136,37 @@ app.post('/api/order', needUser, (req, res) => { const a = accFor(req, res); if 
 app.post('/api/cancel', needUser, (req, res) => { const a = accFor(req, res); if (a) done(a, engine.cancelOrders(a, req.body), res); });
 app.post('/api/flatten', needUser, (req, res) => { const a = accFor(req, res); if (a) done(a, engine.flatten(a, String(req.body.sym)), res); });
 app.post('/api/reset', needUser, (req, res) => { const a = accFor(req, res); if (a) done(a, engine.resetAccount(a), res); });
+
+// ---- coalition: learn, journal, funded, progress ---------------------------------------
+app.get('/api/learn', (req, res) => res.json({
+  user: me(req.user), tracks: co.TRACKS, total: co.TOTAL, live: co.LIVE,
+  liveRoom: req.user ? co.liveRoomUrl() : null, done: req.user ? co.lessonsDone(req.user.id) : [],
+}));
+app.post('/api/lessons', needUser, (req, res) => res.json(co.setLesson(req.user.id, String(req.body.lesson || ''), !!req.body.done)));
+
+app.get('/api/journal', needUser, (req, res) => {
+  const list = co.journalList(req.user.id);
+  res.json({
+    user: me(req.user), list, stats: co.journalStats(list), today: co.today(),
+    setups: co.SETUPS, emo: co.EMO, mistakes: co.MISTAKES,
+    contracts: CONTRACTS.map((c) => ({ s: c.s, n: c.n, tick: tickOf(c), tv: c.tv, comm: c.comm })),
+  });
+});
+app.post('/api/journal', needUser, (req, res) => res.json(co.saveTrade(req.user.id, req.body)));
+app.post('/api/journal/import', needUser, (req, res) => res.json(co.importSim(req.user.id)));
+app.post('/api/journal/:id', needUser, (req, res) => res.json(co.saveTrade(req.user.id, req.body, idOf(req))));
+app.post('/api/journal/:id/delete', needUser, (req, res) => res.json(co.deleteTrade(req.user.id, idOf(req))));
+
+app.get('/api/funded', needUser, (req, res) => res.json({ user: me(req.user), ...co.fundedView(req.user.id) }));
+app.post('/api/funded', needUser, (req, res) => res.json(co.addAccount(req.user.id, req.body)));
+app.post('/api/funded/:id', needUser, (req, res) => res.json(co.updateAccount(req.user, idOf(req), req.body)));
+app.post('/api/funded/:id/delete', needUser, (req, res) => res.json(co.deleteAccount(req.user.id, idOf(req))));
+
+app.get('/api/progress', needUser, (req, res) => res.json({ user: me(req.user), ...co.progressView(req.user) }));
+app.get('/api/coach', needUser, (req, res) => {
+  if (!co.isCoach(req.user)) return res.status(403).json({ ok: false, msg: 'Coaches only.' });
+  res.json({ user: me(req.user), members: co.coachView(), stages: co.STAGES });
+});
 
 app.use('/api', (req, res) => res.status(404).json({ ok: false, msg: 'Not found.' }));
 app.use(express.static(path.join(process.cwd(), 'public'), { extensions: ['html'] }));
