@@ -35,7 +35,7 @@ window.BL = (() => {
       ? `<div class="who"><span><b>${esc(user.handle)}</b> · ${esc(user.divisionName)}</span><button id="logout">Log out</button></div>`
       : `<div class="who"><a class="btnl" href="/login">Log in</a><a class="btnl join" href="/login#join">Join free</a></div>`;
     $('top').innerHTML = `<a class="brand" href="/">${logo}Blackline</a>
-      <nav class="nav" aria-label="Main">${PAGES.map(([h, n]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
+      <nav class="nav" aria-label="Main">${(user?.onyx ? [...PAGES, ['/onyx', 'Onyx']] : PAGES).map(([h, n]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
       <div class="slot"><div class="slot" id="slot" style="margin:0">${slot}</div>${who}</div>`;
     const lo = $('logout');
     if (lo) lo.onclick = async () => { await api('/api/logout', {}); location.href = '/'; };

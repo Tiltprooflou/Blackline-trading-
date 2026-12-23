@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Onyx · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/coalition.css">
+<link rel="stylesheet" href="/css/onyx.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<main class="onyx" id="main" hidden>
+  <section class="chat" aria-label="Conversation">
+    <div class="ohead"><h1>Onyx</h1><div class="row2"><button class="x" id="speak" type="button" aria-pressed="false">Read aloud</button><button class="x" id="clear" type="button">Clear chat</button></div></div>
+    <p class="setup" id="setup" hidden></p>
+    <div class="log" id="log"></div>
+    <p class="ostat" id="stat" role="status"></p>
+    <form class="ask" id="ask">
+      <textarea id="text" rows="1" maxlength="4000" aria-label="Message Onyx" placeholder="Ask Onyx anything"></textarea>
+      <button class="btn" id="mic" type="button" aria-pressed="false">Talk</button>
+      <button class="btn solid" id="send" type="submit">Send</button>
+    </form>
+  </section>
+  <aside class="panels">
+    <section><h2>Tasks</h2><ul id="tasks"></ul></section>
+    <section><h2>Notes</h2><ul id="notes"></ul></section>
+    <section><h2>Memory</h2><ul id="memory"></ul></section>
+  </aside>
+</main>
+<script src="/js/site.js"></script>
+<script src="/js/onyx.js"></script>
+</body>
+</html>

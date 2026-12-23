@@ -14,6 +14,13 @@ services:
         value: /var/data/blackline.db
       - key: BOTS
         value: "on"
+      # Onyx, the owner's private assistant. Render asks for these values; never commit them.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ONYX_MODEL
+        sync: false
+      - key: ONYX_OWNER_EMAILS
+        sync: false
     disk:
       name: blackline-data
       mountPath: /var/data

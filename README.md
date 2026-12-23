@@ -11,6 +11,7 @@ Weekly simulated futures trading competitions and leagues.
 - **Journal** (`/journal`): log trades with setup, plan followed, mindset and mistakes; import closed simulator trades; equity curve, results by setup and mindset, 5-week calendar.
 - **Funded** (`/funded`): prop-firm evaluations, funded accounts, balances and payouts, plus coalition totals.
 - **Progress** (`/progress`): the five floors of Blackline House (Join → Learn → Compete → Trade live → Get funded), next steps and a snapshot. Coaches also get a coach view of every member.
+- **Onyx** (`/onyx`): the owner's private assistant, by text or voice. Reviews your journal and funded accounts, keeps tasks and notes, and remembers what you tell it. Only accounts in `ONYX_OWNER_EMAILS` can use it.
 
 Everything that decides results runs on the server: prices, fills, P&L, the daily loss limit and trailing drawdown, rankings and league points. The browser only displays them and sends orders.
 
@@ -36,6 +37,9 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `BOTS` | on | 24 practice bots (labelled "bot") trade so tables aren't empty. Set `BOTS=off` to disable new bot trading. |
 | `COACH_EMAILS` | none | Comma-separated emails of accounts that get the coach view on `/progress`. |
 | `LIVE_ROOM_URL` | none | `https://` link the "Join the live room" button opens for logged-in members. |
+| `ONYX_OWNER_EMAILS` | none | Comma-separated emails of accounts that can use Onyx. Empty means nobody. Sign up with the email **before** you list it here: signup doesn't verify emails. |
+| `ANTHROPIC_API_KEY` | none | Claude API key for Onyx. Usage is billed to that account. Keep it out of the repository. |
+| `ONYX_MODEL` | none | Claude model ID Onyx uses (a current Opus or Sonnet). |
 
 ## How it works
 
@@ -46,6 +50,7 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `server/comps.js` | Seasons, weekly competitions, special events, settlement, league points, promotion/relegation, leaderboards. |
 | `server/auth.js` | Email + password accounts (scrypt hashes), session cookies, login rate limiting. |
 | `server/coalition.js` | Lessons, journal, funded tracker, progress floors and coach view. Lesson text, the live schedule, setups and the floor thresholds (`GOALS`) are edited here. |
+| `server/onyx.js` | Onyx: access check, tools, personality (`SYSTEM`), hourly message limit and the chat loop. It has no access to orders and cannot delete anything itself. |
 | `server/bots.js` | Practice bots that trade through the same engine. |
 | `server/index.js` | Web server, JSON API, WebSocket price/account stream. |
 | `public/` | The pages: hub, terminal, league, events, login. Plain HTML/CSS/JS, no build step. |
@@ -81,3 +86,4 @@ It's one Node process with one database file, so any host that runs Node with a 
 - Turn bots off once there are enough real traders, or keep them clearly labelled.
 - Decide on market data: keep synthetic prices, replay historical data, or license a live feed (exchange data fees apply).
 - Backups of the database file.
+- Onyx sends your messages, memories and the journal, account, task or note data it looks up to the Claude API. Voice input uses the browser's own speech service.

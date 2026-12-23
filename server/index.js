@@ -10,6 +10,7 @@ import * as comps from './comps.js';
 import * as bots from './bots.js';
 import { post, feed } from './activity.js';
 import * as co from './coalition.js';
+import * as onyx from './onyx.js';
 import { hashPassword, checkPassword, userFromCookie, startSession, endSession, limited } from './auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -33,7 +34,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 const needUser = (req, res, next) => (req.user ? next() : res.status(401).json({ ok: false, msg: 'Log in first.' }));
-const me = (u) => (u ? { id: u.id, handle: u.handle, division: u.division, divisionName: DIVISIONS[u.division], coach: co.isCoach(u) } : null);
+const me = (u) => (u ? { id: u.id, handle: u.handle, division: u.division, divisionName: DIVISIONS[u.division], coach: co.isCoach(u), onyx: onyx.isOwner(u) } : null);
 const idOf = (req) => Number(req.params.id) || 0;
 
 // ---- accounts -----------------------------------------------------------------
@@ -168,6 +169,13 @@ app.get('/api/coach', needUser, (req, res) => {
   if (!co.isCoach(req.user)) return res.status(403).json({ ok: false, msg: 'Coaches only.' });
   res.json({ user: me(req.user), members: co.coachView(), stages: co.STAGES });
 });
+
+// ---- Onyx: the owner's private assistant -------------------------------------------------
+const needOwner = (req, res, next) => (onyx.isOwner(req.user) ? next() : res.status(403).json({ ok: false, msg: 'Onyx is private.' }));
+app.get('/api/onyx', needUser, needOwner, (req, res) => res.json({ user: me(req.user), ...onyx.view(req.user) }));
+app.post('/api/onyx/chat', needUser, needOwner, onyx.chat);
+app.post('/api/onyx/task/:id', needUser, needOwner, (req, res) => res.json(onyx.setTask(req.user.id, idOf(req), !!req.body.done)));
+app.post('/api/onyx/delete', needUser, needOwner, (req, res) => res.json(onyx.remove(req.user.id, String(req.body.what || ''), Number(req.body.id) || 0)));
 
 app.use('/api', (req, res) => res.status(404).json({ ok: false, msg: 'Not found.' }));
 app.use(express.static(path.join(process.cwd(), 'public'), { extensions: ['html'] }));
