@@ -5,6 +5,7 @@ Weekly simulated futures trading competitions and leagues.
 - **House** (`/`): the front page. A cutaway of Blackline House with live member counts per floor, who's online, the current sprint's top 3 and your rank, vault totals, and your own desk and ladder.
 - **Hub** (`/hub`): live leaderboard, your week, events, activity feed, your division.
 - **Terminal** (`/trade`): live candlestick chart, market/limit/stop orders with target + stop brackets, positions, orders, fills, risk meters.
+- **Flow** (`/flow`): order-flow workstation. Liquidity heatmap, footprint, depth, volume profile, delta, tape, replay, alerts and click-to-trade on the simulated markets; live Bitcoin, Ether and Solana order books from Coinbase; and a command line (`ES FLOW`, `AAPL DES`, `MON`, `HELP`) for company, movers, yield and news screens.
 - **League** (`/league`): five divisions, 8-week seasons, weekly points, promotion and relegation.
 - **Events** (`/events`): the weekly Index Sprint (the league) plus special events you register for.
 - **Learn** (`/learn`): the 12 core lessons (foundations and house rules, the Blackline model, mindset and funding) with per-member progress, plus the live room schedule and link.
@@ -25,6 +26,8 @@ npm start
 
 Open http://localhost:3000, click **Join free**, and you're in this week's sprint.
 
+Run the tests with `npm test`.
+
 Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that file to start over.
 
 ## Settings (environment variables)
@@ -36,12 +39,16 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `BOTS` | on | 24 practice bots (labelled "bot") trade so tables aren't empty. Set `BOTS=off` to disable new bot trading. |
 | `COACH_EMAILS` | none | Comma-separated emails of accounts that get the coach view on `/progress`. |
 | `LIVE_ROOM_URL` | none | `https://` link the "Join the live room" button opens for logged-in members. |
+| `FMP_API_KEY` | none | Financial Modeling Prep key for the company, movers, yields and news screens on `/flow`. Without it those screens say they are not connected; everything else works. Check that your plan allows showing the data to your members. |
 
 ## How it works
 
 | File | Job |
 |---|---|
 | `server/market.js` | Synthetic price engine: 4 markets, 5-second bars, 4 steps a second. Swap this for a real or replayed data feed later. |
+| `server/book.js` | Simulated order book and trade prints, built around each price step. Depth never influences price. |
+| `server/desk.js` | Cached, members-only proxy for the research screens. |
+| `public/js/flow/` | Flow page: `core.js` (storage, alert detectors, command parser), `feeds.js` (server and Coinbase feeds), `chart.js` (canvas), `screens.js`, `app.js`. |
 | `server/engine.js` | Accounts, orders, fills, brackets (OCO), fees, risk rules, milestones. |
 | `server/comps.js` | Seasons, weekly competitions, special events, settlement, league points, promotion/relegation, leaderboards. |
 | `server/auth.js` | Email + password accounts (scrypt hashes), session cookies, login rate limiting. |

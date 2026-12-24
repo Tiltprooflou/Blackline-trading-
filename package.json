@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --test test/*.test.js",
     "dev": "node --watch --experimental-sqlite --disable-warning=ExperimentalWarning server/index.js"
   },
   "engines": {

@@ -4,12 +4,13 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { get, all, insert } from './db.js';
 import { CONTRACTS, MARKETS, DIVISIONS, RULES, tickOf } from './contracts.js';
-import { initMarkets, stepAll, persistPrices, tickMessage, mk, TICK, BAR } from './market.js';
+import { initMarkets, stepAll, persistPrices, tickMessage, flowSnapshot, flowMessage, mk, TICK, BAR } from './market.js';
 import * as engine from './engine.js';
 import * as comps from './comps.js';
 import * as bots from './bots.js';
 import { post, feed } from './activity.js';
 import * as co from './coalition.js';
+import { deskView } from './desk.js';
 import { hashPassword, checkPassword, userFromCookie, startSession, endSession, limited } from './auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -137,6 +138,13 @@ app.post('/api/cancel', needUser, (req, res) => { const a = accFor(req, res); if
 app.post('/api/flatten', needUser, (req, res) => { const a = accFor(req, res); if (a) done(a, engine.flatten(a, String(req.body.sym)), res); });
 app.post('/api/reset', needUser, (req, res) => { const a = accFor(req, res); if (a) done(a, engine.resetAccount(a), res); });
 
+// ---- flow: research screens -----------------------------------------------------------
+app.get('/api/desk/:fn', needUser, async (req, res) => {
+  if (limited('d' + req.user.id, 240)) return res.status(429).json({ ok: false, msg: 'Too many lookups. Try again in a few minutes.' });
+  const [status, body] = await deskView(req.params.fn.toUpperCase(), String(req.query.sym || '').toUpperCase());
+  res.status(status).json(body);
+});
+
 // ---- coalition: learn, journal, funded, progress ---------------------------------------
 app.get('/api/learn', (req, res) => res.json({
   user: me(req.user), tracks: co.TRACKS, total: co.TOTAL, live: co.LIVE,
@@ -184,6 +192,11 @@ wss.on('connection', (ws, req) => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (m.sub && mk[m.sub]) ws.send(JSON.stringify({ k: 'bars', m: m.sub, bars: mk[m.sub].bars.slice(-1440) }));
+    if ('flow' in m) { // which market's order flow this page shows, or null for none
+      ws.flow = typeof m.flow === 'string' && Object.hasOwn(mk, m.flow) ? m.flow : null;
+      const now = Date.now();
+      if (ws.flow && now - (ws.flowAt || 0) > 300) { ws.flowAt = now; ws.send(flowSnapshot(ws.flow)); }
+    }
     if (m.comp && ws.user) {
       const a = myEntry(Number(m.comp), ws.user.id);
       ws.entryId = a ? a.id : null;
@@ -207,6 +220,12 @@ setInterval(() => {
   engine.flushChanges();
   const msg = tickMessage();
   for (const ws of wss.clients) if (ws.readyState === 1) ws.send(msg);
+  const flow = {};
+  for (const ws of wss.clients) {
+    // A page that cannot keep up skips book updates; the next one is complete anyway.
+    if (!ws.flow || ws.readyState !== 1 || ws.bufferedAmount > 1e6) continue;
+    ws.send(flow[ws.flow] ||= flowMessage(ws.flow));
+  }
 }, TICK);
 setInterval(() => { bots.act(); engine.flushChanges(); }, 1500);
 setInterval(() => { comps.schedule(); engine.flushChanges(); }, 5000);

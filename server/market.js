@@ -3,6 +3,7 @@
 // the rest of the app only reads `mk[m].last` and `mk[m].bars`.
 import { MARKETS, dayKey } from './contracts.js';
 import { kvGet, kvSet } from './db.js';
+import { createBook } from './book.js';
 
 export const BAR = 5000; // base bar: 5 seconds
 export const TICK = 250; // engine step: 4 times a second
@@ -33,7 +34,12 @@ function step(m, k, t) {
   b.h = Math.max(b.h, k.last);
   b.l = Math.min(b.l, k.last);
   b.c = k.last;
-  b.v += 1 + Math.floor(rnd() * rnd() * 40);
+  let vol = 1 + Math.floor(rnd() * rnd() * 40);
+  if (k.book) { // live: the prints on the tape add up to the bar's volume
+    k.prints = k.book.step(Math.round(k.last / d.tick), vol, t);
+    vol = k.prints.reduce((s, p) => s + p[1], 0);
+  }
+  b.v += vol;
 }
 
 export function initMarkets() {
@@ -54,6 +60,7 @@ export function initMarkets() {
     k.last = start;
     k.day = saved[m]?.day === dayKey() ? saved[m].day : dayKey();
     k.ref = saved[m]?.day === dayKey() ? saved[m].ref : start; // "today" change counts from first start of the day
+    k.book = createBook(m, Math.round(k.last / MARKETS[m].tick), rnd);
     mk[m] = k;
   }
 }
@@ -80,4 +87,12 @@ export const tickMessage = () => {
     q[m] = [k.last, k.ref, b.t, b.o, b.h, b.l, b.c, b.v];
   }
   return JSON.stringify({ k: 't', t: Date.now(), q });
+};
+
+// Order flow: `flowSnapshot` is the last five minutes, sent once when someone opens a
+// market on the Flow page; `flowMessage` is the current book and the newest prints.
+export const flowSnapshot = (m) => JSON.stringify({ k: 'fs', m, tick: MARKETS[m].tick, cols: mk[m].book.hist, trades: mk[m].book.trades });
+export const flowMessage = (m) => {
+  const { book, prints } = mk[m];
+  return JSON.stringify({ k: 'f', m, t: Date.now(), b: book.last, lo: book.lo, s: book.sizes(), tr: prints || [] });
 };

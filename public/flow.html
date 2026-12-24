@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/flow.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<main id="app">
+  <h1 class="sr">Flow: order flow and research terminal</h1>
+  <form class="cmd" id="cmd" autocomplete="off">
+    <label for="q">Command</label>
+    <input id="q" list="cmds" spellcheck="false" autocapitalize="characters" placeholder="ES FLOW, BTC, AAPL FA, HELP" aria-describedby="cmdErr">
+    <datalist id="cmds"></datalist>
+    <button class="x" type="submit">Go</button>
+    <span id="cmdErr" role="status"></span>
+    <nav id="fns" aria-label="Screens"></nav>
+  </form>
+
+  <section id="flow" hidden>
+    <div class="bar">
+      <div class="seg" id="mkts" role="group" aria-label="Market"></div>
+      <div class="px"><b id="last" class="num">–</b><span id="src"></span></div>
+      <dl class="stats">
+        <div><dt>Spread</dt><dd id="sSpread" class="num">–</dd></div>
+        <div title="Share of resting size on the bid, ten levels each side"><dt>Bid share</dt><dd id="sImb" class="num">–</dd></div>
+        <div title="Buy volume minus sell volume"><dt>Delta, 1 min</dt><dd id="sDelta" class="num">–</dd></div>
+        <div><dt>Trades, 1 min</dt><dd id="sRate" class="num">–</dd></div>
+      </dl>
+    </div>
+    <div class="tools">
+      <div class="seg" id="mode" role="group" aria-label="Chart type"><button data-m="heat" aria-pressed="true">Heatmap</button><button data-m="foot" aria-pressed="false">Footprint</button></div>
+      <div class="seg" id="spans" role="group" aria-label="Time shown"><button data-s="30">30s</button><button data-s="120">2m</button><button data-s="300">5m</button><button data-s="900">15m</button><button data-s="1800">30m</button></div>
+      <div class="seg" role="group" aria-label="Price zoom"><button id="zin" aria-label="Zoom in on price">+</button><button id="zout" aria-label="Zoom out on price">−</button></div>
+      <label class="rng" id="ctL">Contrast<input type="range" id="contrast" min="0" max="1" step="0.05"></label>
+      <label class="rng" id="bbL">Hide small trades<input type="range" id="bubble" min="0" max="0.8" step="0.05"></label>
+      <button class="x" id="follow" aria-pressed="true">Follow price</button>
+      <div class="replay"><button class="x" id="back">Back 30s</button><button class="x" id="play">Replay</button>
+        <select id="speed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
+        <button class="x" id="live" disabled>Live</button></div>
+    </div>
+    <div class="work">
+      <div class="fig">
+        <canvas id="cv" tabindex="0" role="img" aria-label="Order-flow chart. The alerts and tape beside it list the same data as text."></canvas>
+        <div class="legend" aria-hidden="true"><span id="lgHeat"><i class="heat"></i>Resting size</span><span><i class="b"></i>Buyers</span><span><i class="s"></i>Sellers</span><span id="lgVwap"><i class="v"></i>VWAP</span><span id="lgPoc" hidden><i class="p"></i>Busiest price in bar</span></div>
+        <div id="state" role="status"></div>
+        <div id="tip" hidden></div>
+      </div>
+      <aside>
+        <section id="ticket"></section>
+        <section class="list"><h2>Alerts</h2><p class="note">What just happened in the book. Not trade signals.</p><ol id="alerts"></ol></section>
+        <section class="list"><h2>Tape</h2><ol id="tape"></ol></section>
+      </aside>
+    </div>
+    <p class="note foot2" id="about"></p>
+  </section>
+
+  <section id="screen" hidden></section>
+</main>
+<script src="/js/site.js"></script>
+<script type="module" src="/js/flow/app.js"></script>
+</body>
+</html>
