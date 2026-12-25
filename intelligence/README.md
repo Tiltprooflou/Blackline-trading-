@@ -65,6 +65,19 @@ blackline os restart TITAN            # put a parked agent back to work
 
 [docs/SCHEDULE.md](docs/SCHEDULE.md) lists every job and permission. **Without a licensed bar source, the agents that read the market have nothing to read** and say so. The calendar, readiness, limits, journal and review jobs work today.
 
+## Talk to the bots
+
+The **Workspace** page gives each of the thirteen its own desk. Tap a question, or write one. In the room called Everyone, start with a name ("GHOST, how is volume?") or ask everybody to check in.
+
+- **Before a trade,** FORTRESS's desk has a form: market, side, entry, stop, target. It says whether the trade is inside your limits and how many contracts. "I took this trade" marks it, and you log the result on the Floor.
+- **Questions about the desk's own data** are answered at once by code, for free.
+- **Harder work** waits on that bot's desk, for example "compare a stop of 0.40 and 0.75 ATR". Open Claude Code in this folder and type `/blackline-work`. It answers each request with that bot's subagent and files the answer in the workspace.
+- **Notes for every bot** hold your standing wishes, such as "only MNQ this week". Only answers by Claude use them. FORTRESS does not enforce them.
+
+Every answer says whether code or Claude wrote it, and marks numbers that are not in the desk's own data. The same from a terminal: `blackline bots`, `blackline bots ask GHOST "how is volume?"`.
+
+To have Claude answer inside the page without Claude Code, set `enabled: true` in `config/agents.yaml` and under `chat` in `config/os.yaml`. That costs money, with a daily cap of 20 answers or about $1.
+
 ## A trading day
 
 | When (ET) | Do | Command |
@@ -73,7 +86,7 @@ blackline os restart TITAN            # put a parked agent back to work
 | Before the session | Review the day's events at the official sources | the button on the Floor page, or `blackline calendar confirm` |
 | Before the session | Check yourself | the form on the Agents page, or `blackline readiness ...` |
 | 19:50 and 09:50 | Read the briefing, with a line from every agent | the Agents page, or ask Claude Code for the BLACKLINE brief |
-| Before any entry | Ask FORTRESS | `blackline check ...` |
+| Before any entry | Ask FORTRESS | its desk on the Workspace page, or `blackline check ...` |
 | At a decision | Record it, taken or not | `blackline decide PLAN taken --why "..."` |
 | When a trade closes | Log it. No other trade is approved until you do | `blackline trade ...`, or the form on the Floor page |
 | 12:20 and 23:15 | Read the session close: setups, trades, process score | the Agents page, or `blackline os reports` |

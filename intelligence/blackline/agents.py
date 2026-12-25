@@ -83,7 +83,7 @@ def exports() -> dict[Path, str]:
 
 
 # ---- grounding ------------------------------------------------------------------------------------
-NUM = re.compile(r"(?<![\w.])[-+]?\$?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(%?)(?![\w]|\.\d)")
+NUM = re.compile(r"(?<![\w.])[-+]?\$?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(%|(?:R|x|pts?)(?!\w))?(?![\w]|\.\d)")
 NOT_A_VALUE = re.compile(r"\b\d{1,2}:\d{2}\b|\b\d+(?:\.\d+)?:1\b|\b\d{4}-\d{2}-\d{2}\b|\b[A-Z]{2,3}-\d{8}-\d{4}-\w+")   # times, ratios, dates, plan ids
 
 
@@ -101,12 +101,12 @@ def unsupported(text: str, known: set[float]) -> list[str]:
     """Numbers in the text that the evidence does not contain at the stated precision. Small counts are ignored."""
     bad = []
     for m in NUM.finditer(NOT_A_VALUE.sub(" ", text)):
-        s, pct = m.group(1).replace(",", ""), m.group(2)
+        s, unit = m.group(1).replace(",", ""), m.group(2)
         v, dec = float(s), len(s.split(".")[1]) if "." in s else 0
         if dec == 0 and v <= 12:
             continue
         near = lambda e: abs(e - v) <= 0.5 * 10**-dec + 1e-9
-        if not any(near(e) or (pct and near(e * 100)) for e in known):
+        if not any(near(e) or (unit == "%" and near(e * 100)) for e in known):
             bad.append(m.group(0))
     return bad
 

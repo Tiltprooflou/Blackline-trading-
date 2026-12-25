@@ -63,7 +63,8 @@ class Job(Strict):
     disabled: bool = False
 
 
-class WriteUps(Strict):
+class Allowance(Strict):
+    """What Claude may be asked by itself, and for how much."""
     enabled: bool
     max_per_day: int = Field(ge=0)
     max_usd_per_day: float = Field(ge=0)
@@ -75,7 +76,8 @@ class Plan(Strict):
     retries: int = Field(ge=0, le=5)
     retry_wait_sec: float = Field(ge=0)
     park_after: int = Field(ge=1)
-    write_ups: WriteUps
+    write_ups: Allowance
+    chat: Allowance
     team: dict[str, Member]
     jobs: dict[str, Job]
 
@@ -302,6 +304,7 @@ class Kernel:
         self._cache = (None, {})
         self.seen, self.settled, self.errors, self.parked, self.paused = 0, set(), {}, {}, None
         self.runs, self.reports = deque(maxlen=2000), deque(maxlen=600)
+        self.extra = []                     # more slow work for the loop, called like write_ups
         self._absorb()
 
     # state is rebuilt from the record, so a restart or a second terminal sees the same thing
@@ -499,7 +502,8 @@ class Kernel:
                 with lock:
                     self.tick(clock())
                     self.led.note("fault", None)
-                self.write_ups(lock, clock)
+                for slow in (self.write_ups, *self.extra):
+                    slow(lock, clock)
             except Exception as e:          # the loop itself must outlive any single bad beat
                 traceback.print_exc()
                 with lock:

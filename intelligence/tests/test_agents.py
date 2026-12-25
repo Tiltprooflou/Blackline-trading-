@@ -121,6 +121,8 @@ def test_invented_numbers_are_marked_and_objections_kept():
     g, bad = agents.ground(r, {"packet": PACKET, "plan": PLAN})
     assert bad == ["71%"] and g.supporting[0].kind == "fact" and g.supporting[1].kind == "assumption" and "not in the evidence" in g.supporting[1].text
     assert g.evidence_confidence == "low" and g.objection == "critical"
+    known = agents.numbers({"expectancy_r": -0.4, "price": 25000.0, "volume": 1.41})
+    assert agents.unsupported("It made -0.40R at 1.41x volume on 15M and 4H bars", known) == [] and agents.unsupported("It made +0.31R over 85pts", known) == ["+0.31R", "85pts"]
 
 
 def test_the_desk_uses_the_council_only_for_plans_that_could_qualify():

@@ -291,11 +291,12 @@ Use your own commission instead of 0.62.
 
 **Objective.** The agents work by themselves, and the whole desk is on one screen with the evidence one click away.
 
-**Components.** `kernel.py`, `jobs.py`, `server.py`, `state.py`, `dashboard/index.html`. All sixteen sections from the brief are in six views.
+**Components.** `kernel.py`, `jobs.py`, `workspace.py`, `server.py`, `state.py`, `dashboard/index.html`. All sixteen sections from the brief are in seven views.
 
 | View | Sections |
 |---|---|
 | Floor | Executive briefing, account risk, market overview, calendar, regime |
+| Workspace | A desk for each bot, trade checks before entry, waiting work, your notes |
 | Agents | What needs you, what each agent did and does next, their reports, pause |
 | Map | Liquidity map, multi-timeframe analysis |
 | Plans | Opportunity scanner, contrarian review, agent room, FORTRESS checks |
@@ -308,13 +309,13 @@ Use your own commission instead of 0.62.
 3. At the end of the week, check that the Agents page shows no missed or failed job you cannot explain.
 4. For your phone, set `BLACKLINE_TOKEN` and use a private network or private HTTPS host.
 
-**Code.** `blackline serve --port 8787`, `blackline os`.
+**Code.** `blackline serve --port 8787`, `blackline os`, `blackline bots`.
 
 **Files.** `config/os.yaml` holds jobs, times and permissions. `dashboard/index.html` is the whole page, with no build step.
 
 **Configuration.** `BLACKLINE_TOKEN`, `config/os.yaml`.
 
-**Tests.** `pytest tests/test_app.py tests/test_os.py`. The page was also checked in a browser at 1440, 760 and 390 pixels wide.
+**Tests.** `pytest tests/test_app.py tests/test_os.py tests/test_workspace.py`. The page was also checked in a browser at 1440, 760 and 390 pixels wide.
 
 **Expected outcome.** Every recommendation opens to its evidence, score, checks and objections.
 

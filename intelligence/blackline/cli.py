@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -15,11 +14,11 @@ import yaml
 from . import ROOT, state as st
 from .clock import NY, session_at, trade_date
 from .config import founder, raw, scoring, var_dir
-from .contracts import front_month, spec
+from .contracts import spec
 from .desk import Desk, added_events, briefing, event_status
 from .events import scheduled
 from .ledger import Ledger
-from .risk import Account, Proposal, evaluate, limits, monitor, widest_stops
+from .risk import Account, limits, monitor, widest_stops
 
 
 def load_env(p: Path = ROOT / ".env"):
@@ -99,20 +98,9 @@ class App:
 
     def check(self, a):
         now = datetime.now(NY)
-        sp = spec(a.symbol)
-        p = Proposal(a.symbol, {"long": 1, "short": -1}[a.side], a.entry, a.stop, a.target, a.qty, a.plan or f"manual-{now:%Y%m%d-%H%M%S}", now,
-                     a.contract or (front_month(a.symbol, trade_date(now)) if sp else None))
-        d = evaluate(p, st.account(self.live, self.cfg, now), self.cfg, events=event_status(self.live, self.cfg, now), now=now)
-        self.live.append("risk.decision", {"proposal": asdict(p), "decision": d.as_dict()}, "FORTRESS", ref=p.thesis_id, ts=now)
+        p, d = st.check_trade(self.live, self.cfg, now, a.symbol, a.side, a.entry, a.stop, a.target, a.qty, a.plan, a.contract)
         print(f"{d.verdict}" + (f" up to {d.max_qty}" if d.max_qty else "") + f"   {a.symbol} {a.side} {a.entry:.10g} stop {a.stop:.10g} target {a.target:.10g}   id {p.thesis_id}")
-        n = d.numbers
-        if n:
-            c = n["risk_per_contract"]
-            print(f"Loss at stop ${c['total']} per contract (stop ${c['stop']}, commission ${c['commission']}, slippage ${c['slippage']}). Limited by {n['binding_limit']}, ${n['budget']}.")
-            print(f"Reward-to-risk {n['gross_rr']} gross, {n['net_rr']} after costs. Contract {p.contract}: confirm it on your platform.")
-        for c in d.failures: print(f"  FAILED  {c.name}: {c.detail}")
-        for c in d.warnings: print(f"  note    {c.name}: {c.detail}")
-        if d.alternative: print(f"  other   {d.alternative}")
+        for kind, text in st.explain(p, d): print(f"  {({'Failed': 'FAILED'}.get(kind) or kind.lower()):<8}{text}" if kind else text)
         print("No order was placed. This system cannot place orders.")
         return 0 if d.max_qty else 2
 
@@ -291,10 +279,49 @@ class App:
             print(f"{name}: {why}")
         return int(bad)
 
+    def kernel(self):
+        from .kernel import Kernel
+        return Kernel(self.desk, Ledger(var_dir() / "os.db", "os"), feeds=lambda t: st.stored_feeds(self.live, t), stamp=st.bars_stamp)
+
+    def bots(self, a):
+        """The workspace from a terminal. Claude Code uses it to read and answer what waits."""
+        from .workspace import Workspace
+        now, w, act, words = datetime.now(NY), Workspace(self.kernel()), a.action, a.words
+        clock = lambda t: f"{datetime.fromisoformat(t).astimezone(NY):%a %H:%M}"
+        number = lambda: int(words[0]) if words and words[0].isdigit() else sys.exit(f"Give its number: `blackline bots {act} 12`")
+
+        def told(q):
+            for x in q["answers"]:
+                print(f"{x['bot']}: {x['text']}", *(f"  {l}" for l in x["lines"]), sep="\n")
+        if act == "list":
+            s = w.state(now)
+            for b in s["bots"]:
+                print(f"{b['name']:<9}{b['title']}" + (f"   {b['waiting']} waiting" if b["waiting"] else "") + (f"   {b['to_read']} to read" if b["to_read"] else ""), f"         Ask: {' / '.join(b['asks'])}", sep="\n")
+            for n in s["notes"]: print(f"Note {n['id']}: {n['text']}")
+        elif act == "ask":
+            if len(words) < 2:
+                sys.exit('Name a bot and your question: `blackline bots ask GHOST "how is volume?"`')
+            q = w.ask(words[0], " ".join(words[1:]), now)
+            told(q) if q["answers"] else print(f"Request {q['id']} waits on {q['to']}'s desk. " + ("Claude answers it while `blackline serve` runs." if w.k.plan.chat.enabled else "Open Claude Code in this folder and type /blackline-work to have it answered."))
+        elif act == "waiting":
+            print(*([f"{q['id']}  {q['to']}  {clock(q['at'])}  {q['text']}" for q in w.waiting()] or ["Nothing is waiting."]), sep="\n")
+        elif act == "evidence":
+            show(w.evidence(words[0] if words else "", now))
+        elif act == "answer":
+            rid = number()
+            body = [x.strip() for x in (" ".join(words[1:]) or sys.stdin.read()).strip().splitlines()]
+            cut = body.index("") if "" in body else len(body)          # the first paragraph is the answer, each later line a point
+            q = w.answer(rid, " ".join(body[:cut]), [x.removeprefix("- ") for x in body[cut:] if x], now)
+            print(f"Filed on {q['to']}'s desk." + (f" Marked as not from the desk's own data: {', '.join(bad)}" if (bad := q["answers"][-1]["not_in_evidence"]) else ""))
+        elif act == "note":
+            print(f"Note {w.pin(' '.join(words), now)} is up. Every bot that uses Claude reads it.")
+        else:
+            {"done": w.close, "reopen": w.reopen, "drop": w.drop, "unnote": w.unpin}[act](number(), now)
+            print("Recorded.")
+
     def os(self, a):
         """The agents' operating system, from a terminal. It shares its record with a running `blackline serve`."""
-        from .kernel import Kernel
-        now, k = datetime.now(NY), Kernel(self.desk, Ledger(var_dir() / "os.db", "os"), feeds=lambda t: st.stored_feeds(self.live, t), stamp=st.bars_stamp)
+        now, k = datetime.now(NY), self.kernel()
         clock = lambda t: f"{datetime.fromisoformat(t).astimezone(NY):%a %H:%M}"
         if a.action in ("run", "restart") and not a.target:
             sys.exit(f"Name one: `blackline os {a.action} " + ("atlas.prep`" if a.action == "run" else "TITAN`"))
@@ -402,6 +429,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("verify", App.verify, "check the audit chains")
     cmd("os", App.os, "the agents: what they do, what they need, pause them", arg("action", nargs="?", default="status", choices=["status", "reports", "run", "pause", "resume", "restart"]), arg("target", nargs="?", default="", help="a job for run, an agent or job for restart"),
         arg("--why", default=""), arg("--limit", type=int, default=8))
+    cmd("bots", App.bots, "talk to the bots and hand them work", arg("action", nargs="?", default="list", choices=["list", "ask", "waiting", "evidence", "answer", "done", "reopen", "drop", "note", "unnote"]), arg("words", nargs="*", help="a bot and a question, a request's number, or a note"))
     cmd("docs", App.docs, "regenerate prompts, subagents, SCHEDULE.md, SETUPS.md and STATUS.md")
     cmd("demo", App.demo, "build the synthetic dashboard", arg("--out"))
     cmd("serve", App.serve, "run the agents and the command center on this computer", arg("--host", default="127.0.0.1"), arg("--port", type=int, default=8787))

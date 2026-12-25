@@ -54,6 +54,17 @@ ATLAS reports a conflict. It does not settle one by counting agents.
 
 An agent's report goes to the agents named beside it in `config/os.yaml`, and to nobody else. Mail is information, never an instruction: no report can start a job, change a limit or move a plan. ATLAS puts the newest report of each agent into the briefing and the session close, and names every agent that did not report.
 
+## Requests from you
+
+| State | Meaning | What moves it on |
+|---|---|---|
+| WAITING | Code could not answer | Claude Code, Claude in the page, or you take it back |
+| ANSWERED | Claude answered and you have not read it | you |
+| DONE | Code answered, or you read the answer | "Not what I asked" sends it back to WAITING |
+| DROPPED | You took it back | nothing |
+
+A failed call to Claude is shown on the request and not repeated by itself, because each call costs money.
+
 ## Escalation to you
 
 Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open conflict, a rejection caused by a critical objection, bars that stop, an event status that starts or ends a block during a session, a loss limit that is close or reached, a cooldown, a parked job, and anything that still blocks entries at 19:30 or 09:20. Alerts about limits name the limit and leave out the amounts. Each is sent once. A failed send of a desk alert is tried again on the next cycle.
@@ -83,6 +94,9 @@ Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open confli
 | Bars stop during a session | You are told within a minute or so of the limit, and open plans expire on the clock | `test_a_dead_feed_is_noticed_and_its_plan_expires` |
 | An agent reaches beyond its permissions | Refused and recorded, not retried | `test_permissions_are_enforced_when_the_job_runs` |
 | The desk is started twice | The second window only shows the agents | `test_the_agents_start_and_stop_with_the_server` |
+| A bot cannot answer your request | It says so and waits. Nothing is made up | `test_hard_work_waits_openly_until_claude_code_answers_it` |
+| A trade idea lacks a price | FORTRESS asks for it and records nothing | `test_a_missing_or_double_price_is_asked_for_and_never_filled_in` |
+| Claude fails on a request | Shown once, tried again only when you ask | `test_a_failed_call_is_shown_and_not_paid_for_again` |
 | Database cannot be written | The command or request fails with an error and nothing is approved. **Not tested** | none |
 
 ## Rhythm

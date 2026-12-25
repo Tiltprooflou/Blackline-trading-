@@ -13,6 +13,13 @@ write_ups:
   max_per_day: 12
   max_usd_per_day: 1.00
 
+# Answers by Claude in the workspace, for requests the bots' own code cannot answer. Same two switches. Costs money.
+# While this is off, answer them in Claude Code with /blackline-work.
+chat:
+  enabled: false
+  max_per_day: 20
+  max_usd_per_day: 1.00
+
 # may: what the agent can reach. Anything else is refused and recorded.
 #   market, plans, account, journal, readiness, calendar, cycle, settle, alert
 # No permission exists for placing orders or changing limits.
@@ -27,7 +34,7 @@ team:
   SCOUT:    {may: [market, plans, settle], tells: [ATLAS, QUANT]}
   FORTRESS: {may: [account], tells: [ATLAS, TITAN, FOUNDER]}
   TITAN:    {may: [journal, readiness, alert], tells: [ATLAS, FORTRESS, FOUNDER]}
-  REAPER:   {may: [plans], tells: [ATLAS, QUANT]}
+  REAPER:   {may: [market, plans], tells: [ATLAS, QUANT]}
   QUANT:    {may: [plans], tells: [ATLAS, EVOLVE]}
   ECHO:     {may: [journal], tells: [ATLAS, TITAN, QUANT]}
   EVOLVE:   {may: [plans], tells: [ATLAS, FOUNDER]}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -11,19 +12,20 @@ from pydantic import Field
 
 from .clock import ny, recent, session_at, trade_date
 from .config import Founder, Strict, founder, raw, var_dir
-from .contracts import spec, specs_age_days
+from .contracts import front_month, spec, specs_age_days
 from .data import check, load_csv
 from .desk import Desk, Feed, added_events, briefing, calendar_confirmed, disruption, event_status
 from .events import scheduled
 from .features import Ctx
 from .journal import Trade, deviations, discipline, milestone, performance
 from .ledger import Ledger, digest
-from .risk import Account, ClosedTrade, Exposure, limits, monitor, standing
+from .risk import Account, ClosedTrade, Decision, Exposure, Proposal, evaluate, limits, monitor, standing
 
 # name, implemented, tested, connected, what it needs before production
 COMPONENTS = [
     ("FORTRESS risk engine", "yes", "unit tests", "no: it knows only the size you set and the trades you log", "your account size, your real commissions, 20 hand-checked trades"),
     ("Agent operating system", "yes", "unit tests, a simulated day on synthetic bars", "runs while `blackline serve` runs", "a week beside your real sessions; no session has run on live bars"),
+    ("Bots and workspace", "yes", "unit tests with a fake language model, browser check", "on this computer", "a week of your own questions; no live call to Claude has been made"),
     ("Session, holiday and event clock", "yes", "unit tests", "file, updated by hand", "daily confirmation, a news feed for unscheduled events"),
     ("Structure, levels, gaps, VWAP, profile", "yes", "unit tests on synthetic bars", "no feed", "20 levels compared with your chart"),
     ("Order flow, Mode B estimate", "yes", "unit tests on synthetic bars", "no feed", "comparison with real bid/ask data"),
@@ -126,6 +128,29 @@ def idea(led: Ledger, ref: str) -> dict | None:
         return None
     n = risk["numbers"]
     return {k: p[k] for k in ("symbol", "side", "entry", "stop", "target")} | more | {"verdict": risk["verdict"], "approved_qty": n.get("approved_qty", 0), "qty": n.get("approved_qty") or n.get("requested_qty") or 1}
+
+
+def check_trade(led: Ledger, cfg: Founder, now: datetime, symbol: str, side: str, entry: float, stop: float, target: float, qty: int = 1, plan: str | None = None, contract: str | None = None) -> tuple[Proposal, Decision]:
+    """Asks FORTRESS about one trade and records the answer. Nothing is ordered."""
+    base = name = f"manual-{now:%Y%m%d-%H%M%S}"
+    n = 1
+    while next(iter(led.records("risk.decision", ref=name, limit=1)), None):       # two checks in one second are still two ideas
+        n += 1
+        name = f"{base}-{n}"
+    p = Proposal(symbol, {"long": 1, "short": -1}[side], entry, stop, target, qty, plan or name, now, contract or (front_month(symbol, trade_date(now)) if spec(symbol) else None))
+    d = evaluate(p, account(led, cfg, now), cfg, events=event_status(led, cfg, now), now=now)
+    led.append("risk.decision", {"proposal": asdict(p), "decision": d.as_dict()}, "FORTRESS", ref=p.thesis_id, ts=now)
+    return p, d
+
+
+def explain(p: Proposal, d: Decision) -> list[tuple[str, str]]:
+    """FORTRESS's answer in words, as (kind, sentence). The kind is empty for plain facts."""
+    n, out = d.numbers, []
+    if n:
+        c = n["risk_per_contract"]
+        out += [("", f"Loss at stop ${c['total']:,.2f} per contract (stop ${c['stop']:,.2f}, commission ${c['commission']:,.2f}, slippage ${c['slippage']:,.2f}). Limited by {n['binding_limit']}, ${n['budget']:,.2f}."),
+                ("", f"Reward-to-risk {n['gross_rr']} gross, {n['net_rr']} after costs. Contract {p.contract}: confirm it on your platform.")]
+    return out + [("Failed", f"{c.name}: {c.detail}") for c in d.failures] + [("Note", f"{c.name}: {c.detail}") for c in d.warnings] + ([("Other", d.alternative)] if d.alternative else [])
 
 
 def open_positions(led: Ledger, closed: list[Trade]) -> tuple[Exposure, ...]:

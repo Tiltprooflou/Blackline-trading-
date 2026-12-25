@@ -68,6 +68,16 @@ flowchart LR
 - **State is rebuilt from its record.** A crash or restart repeats no finished job and loses no waiting one. A second window shows the agents but cannot run them twice.
 - **The limits do not depend on it.** FORTRESS judges every check whether the agents run, are paused or have failed.
 
+## The workspace
+
+`workspace.py` gives each agent a desk for your requests. It keeps them in `os.db` with the reports.
+
+1. A tapped question, or a short message that plainly means one, is answered at once by the same code and permissions as the agent's scheduled jobs.
+2. A trade idea goes to FORTRESS's real check. A missing price is asked for, never filled in.
+3. Anything else waits, visibly, for Claude Code (`/blackline-work`) or for Claude in the page if you switch that on. The bot is shown only what its permissions allow.
+
+A wrong guess is never hidden: the answer says which question it was read as, and "Not what I asked" hands it on.
+
 ## Modules
 
 | File | Job |
@@ -78,7 +88,8 @@ flowchart LR
 | `risk.py` | FORTRESS: 25 checks on a normal plan, limits from the account size, exact dollar risk, the largest allowed size |
 | `council.py`, `desk.py` | Blind reports, decision rules, plan life cycle |
 | `kernel.py`, `jobs.py` | The operating system, and what each agent does when it wakes |
-| `agents.py` | Optional Claude calls for the council and for comments |
+| `workspace.py` | The desks: requests, answers, notes |
+| `agents.py` | Optional Claude calls for the council, comments and requests |
 | `backtest.py`, `shadow.py` | Research and hypothetical results |
 | `journal.py` | Trades, performance, discipline, milestone |
 | `ledger.py` | Append-only records, each carrying the hash of the one before |
@@ -93,7 +104,7 @@ Four SQLite files in `var/`, all append-only and hash-chained. `blackline verify
 | `live.db` | bars, decisions, reports, objections, your account size, trades, alerts, your notes | this is the audit record |
 | `shadow.db` | what untraded setups would have done | hypothetical results must never reach real performance. The code refuses to open one book as the other |
 | `research.db` | every variant tried, every holdout opened | the evidence bar rises with each try |
-| `os.db` | every job run, report, error and pause | it is about the agents, not about your trading |
+| `os.db` | every job run, report, error and pause, your requests, their answers and your notes | it is about the agents, not about your trading |
 
 Agents have no private memory. What an agent "remembers" is a query on these books, so you can inspect it.
 

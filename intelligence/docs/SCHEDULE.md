@@ -52,7 +52,7 @@ An agent that reaches for anything else is refused and the attempt is recorded. 
 | SCOUT | read bars, levels and data health; read setups and what became of them; fill in what untraded setups would have done | ATLAS, QUANT |
 | FORTRESS | read your limits and open positions | ATLAS, TITAN, FOUNDER |
 | TITAN | read the trades you logged; read your readiness answers; send you a phone alert | ATLAS, FORTRESS, FOUNDER |
-| REAPER | read setups and what became of them | ATLAS, QUANT |
+| REAPER | read bars, levels and data health; read setups and what became of them | ATLAS, QUANT |
 | QUANT | read setups and what became of them | ATLAS, EVOLVE |
 | ECHO | read the trades you logged | ATLAS, TITAN, QUANT |
 | EVOLVE | read setups and what became of them | ATLAS, FOUNDER |

@@ -59,6 +59,7 @@ With 35% winners at 1.8R it never happens. Nobody knows your real numbers yet, s
 - A market entry is valid for one 5M bar. If the desk or you are slower, the plan expires.
 - Results come from your log. Open profit and loss is not seen at all.
 - The agents work only while `blackline serve` runs and your computer is awake. They have run through simulated days, never through a live session.
+- The bots' own answers are fixed questions answered by code. Free questions need Claude, and how good those answers are has not been measured.
 - Without a licensed bar source, the agents that read the market have nothing to read.
 - Only scheduled events are known. There is no news feed.
 - Volume profile and gold's drivers are partial: the profile is estimated from candles, and yields and the dollar are not connected.

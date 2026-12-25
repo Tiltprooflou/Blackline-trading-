@@ -110,7 +110,24 @@ def snapshot() -> dict:
     desk, feeds, r = replay(last_days=2, agents=True)
     now = datetime.fromisoformat(r["now"])
     links = {k: "NOT CONNECTED" for k in ("Licensed bar source", "News feed", "Discord alerts", "TradingView relay")} | {"Broker account feed": "NOT CONNECTED, by choice: you log each trade", "Language models": "OFF", "Order execution": "NOT BUILT, by design"}
-    return snap(desk, feeds, r, now, account=account(desk.led, desk.cfg, now), mode="SYNTHETIC DEMO", integrations=links) | {"tradingview": [], "agents": desk.team.state(now)}
+    out = snap(desk, feeds, r, now, account=account(desk.led, desk.cfg, now), mode="SYNTHETIC DEMO", integrations=links) | {"tradingview": [], "agents": desk.team.state(now)}
+    return out | {"workspace": talk(desk.team, now)}
+
+
+def talk(team, now: datetime) -> dict:
+    """The workspace after a few requests. Every answer comes from the bots' own code. What waits for Claude stays unanswered."""
+    from .workspace import ASKS, TEAM, Workspace
+    w = Workspace(team)
+    w.pin("This week I trade only MNQ and MGC.", now)
+    for bot, asks in ASKS.items():
+        for x in asks:
+            w.ask(bot, x.question, now)
+    w.ask("QUANT", "Compare a minimum stop of 0.40 and 0.75 ATR and tell me which one deserves a test.", now)
+    w.ask("REAPER", "I like a long in MGC after the Asia low held. What is the best reason not to take it?", now)
+    w.ask(TEAM, "Check in", now)
+    w.ask("FORTRESS", "MNQ long 30400 stop 30300 target 30700 x3", now)
+    w.ask("FORTRESS", "MNQ long 30400 stop 30370 target 30490", now)
+    return w.state(now)
 
 
 def dashboard() -> str:

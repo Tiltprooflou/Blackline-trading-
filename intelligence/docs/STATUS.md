@@ -8,6 +8,7 @@ Every component below is designed. **None is connected to a live market or broke
 |---|---|---|---|---|
 | FORTRESS risk engine | yes | unit tests | no: it knows only the size you set and the trades you log | your account size, your real commissions, 20 hand-checked trades |
 | Agent operating system | yes | unit tests, a simulated day on synthetic bars | runs while `blackline serve` runs | a week beside your real sessions; no session has run on live bars |
+| Bots and workspace | yes | unit tests with a fake language model, browser check | on this computer | a week of your own questions; no live call to Claude has been made |
 | Session, holiday and event clock | yes | unit tests | file, updated by hand | daily confirmation, a news feed for unscheduled events |
 | Structure, levels, gaps, VWAP, profile | yes | unit tests on synthetic bars | no feed | 20 levels compared with your chart |
 | Order flow, Mode B estimate | yes | unit tests on synthetic bars | no feed | comparison with real bid/ask data |

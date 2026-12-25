@@ -305,7 +305,7 @@ def evidence(k: Kit):
 @job("evolve.week")
 def improve(k: Kit):
     """Names at most one thing worth testing. It cannot change anything."""
-    q = next((m["data"] for m in k.inbox(24) if m["job"] == "quant.week"), {})
+    q = next((m["data"] for m in k.inbox(24) if m["job"] == "quant.week"), None) or k.shadow()
     base = q.get("by_variant", {}).get("as planned")
     if not base or base["trades"] < 30:
         return Note("No proposal: not enough evidence", [f"{base['trades'] if base else 0} of the 30 settled setups needed before anything can be compared."])

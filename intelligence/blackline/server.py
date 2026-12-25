@@ -27,6 +27,7 @@ from .desk import Desk, calendar_confirmed
 from .journal import readiness
 from .kernel import Kernel
 from .ledger import Ledger, digest
+from .workspace import Workspace
 
 LOCAL = {"127.0.0.1", "::1", "localhost", "testclient"}
 
@@ -75,6 +76,14 @@ class Control(Strict):
     why: str = Field(default="", max_length=300)
 
 
+class Word(Strict):
+    """Something the founder does in the workspace."""
+    action: Literal["ask", "done", "reopen", "drop", "pin", "unpin"]
+    to: str = Field(default="", max_length=20)
+    text: str = Field(default="", max_length=2000)
+    id: int = 0
+
+
 class Removal(Strict):
     id: str
     why: str = Field(max_length=500)
@@ -92,6 +101,9 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
         from .agents import Council
         council = Council(live)
     agents = Kernel(desk, Ledger(var_dir() / "os.db", "os"), feeds=lambda now: st.stored_feeds(live, now), stamp=st.bars_stamp, council=council, claude=council)
+
+    room = Workspace(agents)
+    agents.extra.append(room.work)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -145,7 +157,7 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
     def get_state():
         now = clock()
         with lock:
-            return st.snapshot(desk, agents.market(now), agents.result, now, research=research, account=st.account(live, cfg, now), integrations=st.integrations()) | {"tradingview": list(relayed), "agents": agents.state(now)}
+            return st.snapshot(desk, agents.market(now), agents.result, now, research=research, account=st.account(live, cfg, now), integrations=st.integrations()) | {"tradingview": list(relayed), "agents": agents.state(now), "workspace": room.state(now)}
 
     @app.post("/api/cycle", dependencies=[Depends(founder_only)])
     def cycle():
@@ -162,6 +174,16 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
                 return {"restarted": agents.restart(c.target, now)}
             agents.pause(now, c.why) if c.action == "pause" else agents.resume(now)
             return {"paused": bool(agents.paused)}
+
+    @app.post("/api/workspace", dependencies=[Depends(founder_only)])
+    def word(x: Word):
+        now = clock()
+        with lock:
+            if x.action == "ask":
+                q = room.ask(x.to, x.text, now)
+                return {"id": q["id"], "to": q["to"], "status": q["status"]}
+            room.pin(x.text, now) if x.action == "pin" else {"done": room.close, "reopen": room.reopen, "drop": room.drop, "unpin": room.unpin}[x.action](x.id, now)
+            return {"recorded": True}
 
     @app.post("/api/calendar", dependencies=[Depends(founder_only)])
     def reviewed(x: Reviewed):
