@@ -4,15 +4,23 @@ These are the points where the brief is incomplete, contradicts itself, or meets
 
 ## Decide these first
 
-**1. There is no cap per trade.** The brief limits the day to $450 but allows one trade to lose all of it. I set **$150 per trade**, which matches three trades a session. Your call: keep it, change it, or set it to `null` in `config/founder.yaml`.
+**1. The percentages are my proposal.** You asked for limits that follow your account size, so I set 0.5% a trade and 1.5% a day, which allows three full losses in a day. The week stops at two daily limits, as you chose. Change them in `config/founder.yaml`. On a small account 0.5% is tight: at $5,000 it is $25, and one MNQ then fits a stop of only 9.75 points.
 
-**2. This repository is public.** Your limits, journal and account rules do not belong here. Git ignores the private files, but one mistake would publish them. Make the repository private, or move `intelligence/` to its own private one. It also should not run beside your members' website.
+**2. This repository is public.** Your account size and journal do not belong here. Git ignores the private files, but one mistake would publish them. Make the repository private, or move `intelligence/` to its own private one. It also should not run beside your members' website.
 
-**3. Full-size contracts do not fit a $450 day.** From December 1 to 24, 2026, ES moved about 131 points a day on average and gold about $95 an ounce (18 sessions, daily bars from FMP). A stop at 5% of that range costs about $327 on one ES or $33 on one MES, and about $478 on one GC or $48 on one MGC. I set the baseline for minis to zero, so FORTRESS proposes micros.
+**3. Full-size contracts need a large account.** From December 1 to 24, 2026, ES moved about 131 points a day on average and gold about $95 an ounce (18 sessions, daily bars from FMP). A stop at 5% of that range costs about $327 on one ES or $33 on one MES, and about $478 on one GC or $48 on one MGC. At 0.5% a trade, one ES needs about $65,000 and one GC about $96,000. I set the baseline for minis to zero, so FORTRESS proposes micros.
 
-**4. $3,000 a month needs 22.2R.** At a 90% profit split you must make $3,333 gross. At $150 a trade that is 22.2 times your risk, every month, after costs. With 45% winners averaging 1.8R it takes about 103 trades. With 35% winners at 1.8R it never happens. Nobody knows your real numbers yet, so treat the milestone as a result to measure and not a target to trade toward. The risk engine cannot see it. The 90% is my assumption, so replace it with your firm's figure.
+**4. What $3,000 a month asks of you depends on the account.** With 45% winners averaging 1.8R, after costs:
 
-**5. Your firm's rules decide what is allowed.** Firms differ on automation, news trading, drawdown type and closing time. FORTRESS rejects everything until you enter the rules yourself and date them.
+| Account | $3,000 is | In units of risk | Trades needed a month |
+|---|---|---|---|
+| $25,000 | 12% a month | 24R | about 112 |
+| $50,000 | 6% a month | 12R | about 56 |
+| $100,000 | 3% a month | 6R | about 28 |
+
+With 35% winners at 1.8R it never happens. Nobody knows your real numbers yet, so treat the milestone as a result to measure and not a target to trade toward. The risk engine cannot see it.
+
+**5. The limits are only as good as your log.** You chose to log trades yourself. A loss you do not log is a loss FORTRESS cannot count. To make forgetting harder, a trade you mark as taken blocks every other trade until you log its result. Set a daily loss lock on your trading platform as well, because this system cannot stop an order. If you trade an account with its own rules, those rules still apply to you and nothing here checks them.
 
 ## Timing
 
@@ -20,7 +28,7 @@ These are the points where the brief is incomplete, contradicts itself, or meets
 
 **7. 10:00 is when several US reports come out.** Your New York entries begin at that minute. The event clock blocks from 15 minutes before a high-impact event until 10 minutes after, so some days your window really starts at 10:10.
 
-**8. Asia and the next New York session share one daily loss.** The futures trade date runs from 18:00 to 17:00 ET. A $300 loss in Asia leaves $150 for New York. The engine enforces this.
+**8. Asia and the next New York session share one daily loss.** The futures trade date runs from 18:00 to 17:00 ET. On a $25,000 account, a $300 loss in Asia leaves $75 for New York. The engine enforces this.
 
 ## Evidence
 
@@ -47,9 +55,9 @@ These are the points where the brief is incomplete, contradicts itself, or meets
 ## Known limits of what I built
 
 - **No real-market result exists.** On random data the simulator finds nothing, as it should: 5,558 trades, 31.3% winners, -0.03R each, t-statistic -1.2. That only shows the simulator does not invent an edge.
-- One account at a time.
+- One account size at a time. If you copy a trade to several accounts, log it once.
 - A market entry is valid for one 5M bar. If the desk or you are slower, the plan expires.
-- Account snapshots are typed by hand and last five minutes.
+- Results come from your log. Open profit and loss is not seen at all.
 - Only scheduled events are known. There is no news feed.
 - Volume profile and gold's drivers are partial: the profile is estimated from candles, and yields and the dollar are not connected.
 - The agents' prompts have passed structure checks. How well they reason has not been measured.

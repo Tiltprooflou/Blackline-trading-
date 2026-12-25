@@ -20,18 +20,31 @@ The demo page is the full command center on synthetic data.
 
 ## Set it up for yourself
 
-1. `cp config/accounts.example.yaml config/accounts.yaml`, then fill in your firm's rules and your real commissions. Git ignores this file. FORTRESS rejects every trade until `verified_on` holds a recent date.
-2. Read `config/founder.yaml`. It holds your limits. Lines marked PROPOSED are mine, not yours, so decide on each one. The main one is the $150 cap per trade.
+1. `blackline account 25000`, with your own size. It prints your limits. The size stays on your computer.
+2. Read `config/founder.yaml`. Lines marked PROPOSED are mine, not yours, so decide on each one. Replace the assumed commissions with the ones on your statement.
 3. `blackline serve`, then open http://127.0.0.1:8787.
 
-You can already use the risk desk with no data feed:
+## Your risk rules
+
+Nothing here is connected to a broker or a prop firm. FORTRESS knows the account size you typed and the trades you logged.
+
+| Rule | Set to | On $10,000 | On $25,000 | On $50,000 |
+|---|---|---|---|---|
+| Most you can lose on a trade | 0.5% | $50 | $125 | $250 |
+| Stop for the day | 1.5% | $150 | $375 | $750 |
+| Stop for the week | two daily limits | $300 | $750 | $1,500 |
+
+Four rules block a trade whatever the size: three trades a session, five minutes off after a loss, done for the day after an A+ winner, and no bigger size after a loss.
+
+You can use this with no data feed:
 
 ```bash
-blackline account snapshot --balance 50000 --high 50000 --realized 0
-blackline check MNQ long 25000 24980 25040
+blackline check MNQ long 25000 24980 25040                          # may I, and how many?
+blackline trade MNQ long 25000 25040 --stop 24980 --opened 10:05    # log it when it closes
+blackline status                                                    # what is left today and this week
 ```
 
-It answers with a size or a rejection and the reason for each check. A snapshot is valid for five minutes.
+The Floor page has the same form. A trade you do not log cannot be counted, so the limits are only as good as your log. Fix a slip with `--fix ID`, or take a trade out with `blackline undo ID --why "..."`.
 
 ## A trading day
 
@@ -42,7 +55,8 @@ It answers with a size or a rejection and the reason for each check. A snapshot 
 | 19:50 and 09:50 | Get the brief | `blackline brief`, or ask Claude Code for the BLACKLINE brief |
 | Before any entry | Ask FORTRESS | `blackline check ...` |
 | At a decision | Record it, taken or not | `blackline decide PLAN taken --why "..."` |
-| After the last trade | Import, then read your process score | `blackline import ...`, `blackline journal --day 2027-02-01` |
+| When a trade closes | Log it. No other trade is approved until you do | `blackline trade ...`, or the form on the Floor page |
+| After the last trade | Read your process score | `blackline journal --day today` |
 
 ## Work with the agents
 
@@ -69,6 +83,6 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ## Safety
 
 - There is no code that can place, change or close an order.
-- Secrets live in environment variables. `.env`, `config/accounts.yaml` and `var/` are ignored by git.
+- Secrets live in environment variables. `.env` and `var/`, which holds your account size and trades, are ignored by git.
 - **This repository is public.** Make it private, or move this folder to a private one, before you add anything of your own.
 - Futures trading can lose more than you put in. This is decision support, not financial advice, and it promises no result.

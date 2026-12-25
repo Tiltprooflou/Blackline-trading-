@@ -52,7 +52,7 @@ ATLAS reports a conflict. It does not settle one by counting agents.
 
 ## Escalation to you
 
-Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open conflict, a rejection caused by a critical objection, a feed failure, and a risk limit that is close or reached. Each is sent once. A failed send is tried again on the next cycle.
+Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open conflict, a rejection caused by a critical objection, a feed failure, and a loss limit that is close or reached. Alerts about limits name the limit and leave out the amounts. Each is sent once. A failed send is tried again on the next cycle.
 
 ## When something breaks
 
@@ -64,7 +64,9 @@ Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open confli
 | Time zone or clock change | One clock in New York time, trade date at 18:00 | `test_tokyo_open_moves_with_us_daylight_saving` |
 | Holiday, early close | Blocks. Unconfirmed holidays count as restricted | `test_sessions_and_market_hours` |
 | Missing economic event | Blocks until you confirm the day's calendar | `test_unreviewed_calendar_blocks` |
-| Broker disconnected | Snapshot goes stale in five minutes, then every trade is rejected | `test_missing_information_rejects` |
+| You took a trade and did not log it | Marked taken: every other trade is rejected until you log it. Not marked: the desk cannot know | `test_an_unlogged_position_blocks_other_trades_and_uses_up_risk` |
+| A trade logged twice or with a typing slip | The same entry counts once. A stop on the wrong side, a far-off price or a future time is refused | `test_slips_are_refused_and_nothing_is_recorded` |
+| Account size raised to get out of a red week | The bigger size waits for the next week | `test_a_bigger_account_size_cannot_be_used_to_get_out_of_a_red_week` |
 | Wrong size | Computes the size itself, never above your baseline | `test_size_above_baseline_is_never_approved` |
 | Agents conflict | ARMED until evidence settles it | `test_significant_objection_arms_until_evidence_settles_it` |
 | Unexpected volatility | Suspends the market while bars run 2.5 times their usual range, or volume is under 40% of usual. For news, you or SENTINEL raise RED with `blackline disruption "..."` | `test_every_block` |
@@ -81,4 +83,4 @@ Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open confli
 | Each closed 5M bar in a session | SCOUT, FORTRESS, council | plans |
 | After the last trade | ECHO, TITAN | trade review, process score, one improvement |
 | Weekly | ECHO, EVOLVE | performance by model and session, one proposed experiment |
-| Monthly | QUANT, FORTRESS | shadow review, firm rules checked again, contract specifications checked again |
+| Monthly | QUANT, FORTRESS | shadow review, account size and commissions checked, contract specifications checked again |

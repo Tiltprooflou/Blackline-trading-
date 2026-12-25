@@ -131,11 +131,11 @@ def test_the_desk_uses_the_council_only_for_plans_that_could_qualify():
         return {}, []
     desk, feeds, r = demo.replay(last_days=1)
     from blackline.desk import Desk
-    from blackline.risk import AccountState
+    from blackline.risk import Account
     led = Ledger()
     for x in desk.led.records():
         if x["kind"] in ("calendar.confirmed", "fundamental"):
             led.append(x["kind"], x["payload"], x["actor"])
     now = datetime.fromisoformat(r["now"]).astimezone(NY)
-    Desk(desk.cfg, desk.sc, led, Ledger(book="shadow")).cycle(feeds, now, rules=demo.rules(now.date()), state=AccountState("DEMO", now, 50000, 50000, 50000, 0.0), replay=True, council=fake)
+    Desk(desk.cfg, desk.sc, led, Ledger(book="shadow")).cycle(feeds, now, account=Account(demo.SIZE), replay=True, council=fake)
     assert len(calls) == 1

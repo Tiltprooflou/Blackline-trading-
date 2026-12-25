@@ -32,7 +32,8 @@ Trading behavior, habit design, decision fatigue, performance coaching, plain an
 |---|---|---|
 | `blackline readiness` | Pre-session check | Built |
 | `blackline journal --day` | Deviations and discipline score | Built |
-| `blackline trade` and `blackline import` | Trade records | Built, import needs a broker export |
+| `blackline trade` | The founder logs each closed trade | Built |
+| `blackline import` | Confirms logged trades from a broker export | Built, optional |
 | Live order activity | Catch a moved stop as it happens | Not connected |
 
 ## 7. Required inputs

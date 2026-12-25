@@ -56,9 +56,22 @@ def test_no_edge_is_found_in_random_data():
     assert bt.verdict(m, 1) == "NO DEMONSTRATED EDGE"
 
 
+def test_the_weekly_stop_holds_inside_the_simulator():
+    cfg, sc = founder().model_copy(deep=True), scoring()
+    x = Ctx(data.synthetic(60, seed=5), spec("NQ"))
+    week = lambda t: t.groupby(t.trade_date.map(lambda d: str(d.isocalendar()[:2]))).pnl.sum().min()
+    cfg.risk.weekly_stop_after_daily_limits = 5
+    loose = week(bt.simulate(x, "MNQ", cfg, sc, commission=0.62, size=30_000))
+    cfg.risk.weekly_stop_after_daily_limits = 1
+    tight = week(bt.simulate(x, "MNQ", cfg, sc, commission=0.62, size=30_000))
+    assert loose < -451 <= tight
+    with pytest.raises(ValueError, match="account size"):
+        bt.simulate(x, "MNQ", cfg, sc, commission=0.62)
+
+
 def test_founder_limits_hold_inside_the_simulator():
     cfg, sc = founder(), scoring()
-    t = bt.simulate(Ctx(data.synthetic(60, seed=5), spec("NQ")), "MNQ", cfg, sc, commission=0.62)
+    t = bt.simulate(Ctx(data.synthetic(60, seed=5), spec("NQ")), "MNQ", cfg, sc, commission=0.62, size=30_000)
     assert len(t) > 20
     assert set(t.session) <= {"asia", "new_york"}
     assert t.groupby(["trade_date", "session"]).size().max() <= 3
@@ -91,7 +104,7 @@ def test_monte_carlo_matches_known_cases():
 def test_walk_forward_only_reports_unseen_windows():
     from blackline.setups import Params
     c = Ctx(data.synthetic(80, seed=9), spec("NQ"))
-    w = bt.walk_forward(c, "MNQ", founder(), scoring(), [Params(), Params(max_rr=2.5)], commission=.62, train_days=30, test_days=10)
+    w = bt.walk_forward(c, "MNQ", founder(), scoring(), [Params(), Params(max_rr=2.5)], commission=.62, size=30_000, train_days=30, test_days=10)
     assert len(w["folds"]) == 5 and w["trials"] == 2
     assert w["out_of_sample"]["trades"] == sum(f["test"]["trades"] for f in w["folds"] if f.get("test"))
 

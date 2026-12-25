@@ -48,7 +48,7 @@ A written hypothesis, rules, dataset with source and roll method, commission fro
 7. Break results down by regime, hour, instrument, setup and grade.
 8. Run walk-forward tests.
 9. Test sensitivity: nearby parameter values should also work.
-10. Run Monte Carlo drawdowns against the account's rules.
+10. Run Monte Carlo paths: how often would the account lose 10% before it makes 10%?
 11. Document uncertainty, limits and the variant count.
 12. Write the research report. Open the holdout only if development passed.
 

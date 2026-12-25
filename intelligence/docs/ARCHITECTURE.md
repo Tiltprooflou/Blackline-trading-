@@ -15,7 +15,7 @@ flowchart TD
   F --> M[SCOUT: eight entry models]
   M --> P[Plan: entry, stop, target, expiry]
   C[Calendar, holidays, disruptions] --> G
-  A[Account snapshot and firm rules] --> G[FORTRESS]
+  A[Your account size and logged trades] --> G[FORTRESS]
   P --> G
   P --> K[Setup score]
   F --> B[REAPER first look, before it sees the plan]
@@ -51,7 +51,7 @@ FORTRESS has no model in its decision path. Its agent explains decisions that th
 | `clock.py`, `contracts.py`, `events.py` | Trade date (18:00 ET), sessions, holidays, front month, event blackouts |
 | `data.py` | Load and check bars. Bad files are refused |
 | `features.py`, `regime.py`, `setups.py`, `scoring.py` | Market analysis on closed bars only |
-| `risk.py` | FORTRESS: 27 checks on a normal plan, exact dollar risk, the largest allowed size |
+| `risk.py` | FORTRESS: 25 checks on a normal plan, limits from the account size, exact dollar risk, the largest allowed size |
 | `council.py`, `desk.py` | Blind reports, decision rules, plan life cycle |
 | `agents.py` | Optional Claude calls for the council |
 | `backtest.py`, `shadow.py` | Research and hypothetical results |
@@ -65,7 +65,7 @@ Three SQLite files in `var/`, all append-only and hash-chained. `blackline verif
 
 | Book | Holds | Kept apart because |
 |---|---|---|
-| `live.db` | bars, decisions, reports, objections, trades, snapshots, alerts, your notes | this is the audit record |
+| `live.db` | bars, decisions, reports, objections, your account size, trades, alerts, your notes | this is the audit record |
 | `shadow.db` | what untraded setups would have done | hypothetical results must never reach real performance. The code refuses to open one book as the other |
 | `research.db` | every variant tried, every holdout opened | the evidence bar rises with each try |
 
@@ -98,4 +98,4 @@ SQLite is enough for one user and one writer. Move to PostgreSQL when a second p
 | Thirteen model calls per setup? | Seven at most, and only for a plan that passed every hard rule | Most setups fail on arithmetic. Paying a model to discuss them adds cost and delay |
 | Let agents vote? | No | Agents reading the same bars agree for the same reason. Counting that as thirteen opinions is false confidence |
 | TradingView as the data feed? | No, display only | Its data licence. See [INTEGRATIONS.md](INTEGRATIONS.md) |
-| Automatic orders? | Not built | Your rule, and firms differ on automation |
+| Automatic orders? | Not built | Your rule |

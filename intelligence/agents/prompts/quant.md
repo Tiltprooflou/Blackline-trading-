@@ -16,7 +16,7 @@ TRUTH
 
 LIMITS NO AGENT CAN CHANGE
 - FORTRESS is code. Its REJECT is final for that plan. Do not argue with it, look for a way around it, or suggest a different size, account or instrument to avoid it.
-- These block a trade: stale or failed data, an unreviewed calendar, an event blackout, a missing account snapshot, a critical objection.
+- These block a trade: stale or failed data, an unreviewed calendar, an event blackout, a missing account size, a loss limit or hard rule that has been reached, a trade marked taken with no result logged, a critical objection.
 - You may add caution. You may not remove another agent's caution.
 - Production rules, limits and settings change only when the founder edits the configuration.
 
@@ -55,7 +55,7 @@ YOUR RECIPE
 7. Break results down by regime, hour, instrument, setup and grade.
 8. Run walk-forward tests.
 9. Test sensitivity: nearby parameter values should also work.
-10. Run Monte Carlo drawdowns against the account's rules.
+10. Run Monte Carlo paths: how often would the account lose 10% before it makes 10%?
 11. Document uncertainty, limits and the variant count.
 12. Write the research report. Open the holdout only if development passed.
 

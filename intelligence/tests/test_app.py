@@ -21,7 +21,7 @@ def nq():
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    """A private copy of the configuration with a verified account and one licensed source."""
+    """A private copy of the configuration with one licensed source."""
     c = tmp_path / "config"
     c.mkdir()
     for f in ("founder", "scoring", "contracts", "events", "agents"):
@@ -29,8 +29,6 @@ def home(tmp_path, monkeypatch):
     f = yaml.safe_load((c / "founder.yaml").read_text())
     f["data"]["licensed_sources"] = ["test-feed"]
     (c / "founder.yaml").write_text(yaml.safe_dump(f))
-    acc = json.loads(demo.rules(datetime.now(NY).date()).model_dump_json())
-    (c / "accounts.yaml").write_text(yaml.safe_dump({"max_verification_age_days": 30, "accounts": [acc]}))
     monkeypatch.setenv("BLACKLINE_CONFIG", str(c))
     monkeypatch.setenv("BLACKLINE_VAR", str(tmp_path / "var"))
     for k in ("BLACKLINE_TOKEN", "BLACKLINE_RELAY_TOKEN", "BLACKLINE_DISCORD_WEBHOOK"):
@@ -66,16 +64,23 @@ def test_cli_day(home, nq, capsys):
     assert code == 0 and "REPLAY" in out and "NQ: 30402.25" in out
     assert run("log --kind decision")[1] == ""                       # a replay leaves no live record
     assert '"price": 30402.25' in run('packet NQ --at "2027-02-02 10:25"')[1]
-    assert run("account snapshot --balance 50000 --high 50000 --realized 0")[0] == 0
+    assert "NO ACCOUNT SIZE" in run("status")[1] and "FAILED  account size" in run("check MNQ long 25000 24980 25040")[1]
+    code, out = run("account 25000")
+    assert code == 0 and "$125.00" in out and "$375.00" in out and "$750.00" in out
     code, out = run("check MNQ long 25000 24980 25040 --qty 2")
-    assert "No order was placed" in out and "account state" not in out
+    assert "No order was placed" in out and "FAILED  account size" not in out
+    asked = out.split("id ")[1].split()[0]
+    assert "Log the result" in run(f"decide {asked} taken --why 'practice'")[1] and asked in run("status")[1]
     assert run('disruption "Exchange halt"')[0] == 0 and "RED" in run("status")[1]
     assert run("disruption --clear")[0] == 0
     assert "NOT READY" in run("readiness --sleep 7 --stress 2")[1]
-    t = home / "t.yaml"
-    t.write_text(yaml.safe_dump(dict(id="a1", account_id="DEMO", symbol="MNQ", side=1, qty=1, entry_time="2027-01-12T10:20:00-05:00", exit_time="2027-01-12T10:40:00-05:00", entry=25000, exit=25040, stop=24980, commission=1.24)))
-    assert "+78.76 USD, +1.97R" in run(f"trade {t}")[1]
-    assert json.loads(run("journal")[1])["excluded_unverified"] == 1
+    at = (datetime.now(NY) - timedelta(minutes=3)).strftime("%Y-%m-%d %H:%M")
+    code, out = run(f'trade mnq long 25000 25040 --stop 24980 --opened "{at}"')
+    assert code == 0 and "+77.50 USD after costs, +1.94R" in out and f"for {asked}" in out and "log the result of" not in out
+    tid = out.split("Logged ")[1].split(":")[0]
+    assert "-42.50 USD" in run(f'trade MNQ long 25000 24980 --stop 24980 --opened "{at}" --fix {tid}')[1]
+    assert json.loads(run("journal")[1])["net_usd"] == -42.5 and json.loads(run("journal --confirmed")[1])["excluded_unverified"] == 1
+    assert "no longer counts" in run(f"undo {tid} --why 'practice entry'")[1] and json.loads(run("journal")[1])["trades"] == 0
     assert run(f'backtest NQ {f} --source SYNTHETIC --commission 0.62 --holdout-from 2027-01-25 --models M7')[0] == 0
     assert run(f'backtest NQ {f} --source SYNTHETIC --commission 0.62 --holdout-from 2027-01-25 --models M7 --open-holdout --hypothesis "random data shows no edge after costs"')[0] == 0
     assert cli.main(shlex.split(f'backtest NQ {f} --source SYNTHETIC --commission 0.62 --holdout-from 2027-01-25 --models M7 --open-holdout --hypothesis "random data shows no edge after costs"')) == 1
@@ -181,3 +186,27 @@ def test_dashboard_never_inserts_markup():
     page = (ROOT / "dashboard/index.html").read_text()
     for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
         assert bad not in page
+
+
+def test_the_page_can_set_a_size_and_log_a_trade(home):
+    at = datetime(2027, 1, 12, 10, 20, tzinfo=NY)
+    c = app(at)
+    post = lambda url, body, code=200: (r := c.post(url, json=body, headers=H)).status_code == code and r.json()
+    s = c.get("/api/state").json()
+    assert s["risk"]["now"] is None and not s["entries_allowed"] and s["milestone"]["r_needed_per_month"] is None
+    assert post("/api/account", {"size": 25000}) == {"from": "2027-01-12"}
+    t = dict(symbol="MNQ", side="long", qty=1, entry=25000, stop=24980, exit=24980, opened="10:05", closed="10:18")
+    assert post("/api/trade", t)["pnl"] == -42.5
+    s = c.get("/api/state").json()
+    assert s["risk"]["now"]["day_pnl"] == -42.5 and "Cooldown" in s["risk"]["now"]["stops"][0] and not s["entries_allowed"]
+    form = s["journal"][0]["form"]
+    assert post("/api/trade", form | {"exit": 25040})["id"] == form["fix"] and c.get("/api/state").json()["risk"]["now"]["day_pnl"] == 77.5
+    assert "below the entry" in post("/api/trade", t | {"stop": 25010}, 422)["detail"]
+    assert post("/api/trade/remove", {"id": form["fix"], "why": "test entry"}) and c.get("/api/state").json()["journal"] == []
+    assert c.post("/api/trade", json=t).status_code == 403 and c.post("/api/account", json={"size": 1e6}).status_code == 403
+
+
+def test_phone_alerts_name_the_limit_and_never_the_money():
+    r = {"new": [], "health": {}, "trade_date": "2027-01-12", "risk": {"stops": ["Daily loss limit: -380.00 today, stop at -375.00", "Trades this session: 3 of 3 used"], "alerts": ["75% of the weekly loss limit is used: -600.00 of -750.00"]}}
+    out = notify.messages(r)
+    assert [t for _, t in out] == ["RISK: Daily loss limit reached. Open the command center for the figures.", "RISK: 75% of the weekly loss limit is used. Open the command center for the figures."]

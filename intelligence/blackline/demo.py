@@ -10,7 +10,7 @@ import numpy as np
 from . import ROOT
 from .backtest import simulate
 from .clock import ny, trade_date
-from .config import AccountRules, founder, scoring
+from .config import founder, scoring
 from .contracts import spec
 from .data import synthetic
 from .desk import Desk, Feed
@@ -18,7 +18,7 @@ from .features import Ctx
 from .journal import Trade, readiness
 from .ledger import Ledger
 from .regime import compute
-from .risk import AccountState
+from .risk import Account
 
 LEVELS = {"NQ": (25400.0, .25, .012), "ES": (7480.0, .25, .009), "YM": (52000.0, 1.0, .008), "GC": (3650.0, .1, .014)}
 
@@ -34,10 +34,7 @@ def bars(seed=SEED, trend=TREND, days=DAYS, keep=KEEP, start="2027-01-04"):
             for k, (m, (p, t, v)) in enumerate(LEVELS.items())}
 
 
-def rules(as_of: date) -> AccountRules:
-    return AccountRules.model_validate({
-        "id": "DEMO", "firm": "Synthetic account", "verified_on": as_of, "starting_balance": 50000, "drawdown": {"type": "trailing_intraday", "amount": 2000, "locks_at": 50000},
-        "max_minis": 5, "allowed_products": ["MNQ", "MES", "MYM", "MGC"], "flat_by": "16:10", "commission_per_side": {"MNQ": .62, "MES": .62, "MYM": .62, "MGC": .82}})
+SIZE = 25_000.0
 
 
 def replay(last_days=2, live: Ledger | None = None, shadow: Ledger | None = None, until: str = UNTIL, **gen):
@@ -62,8 +59,7 @@ def replay(last_days=2, live: Ledger | None = None, shadow: Ledger | None = None
             continue
         now = (t + timedelta(minutes=5, seconds=2)).to_pydatetime()
         feeds = {m: Feed(c.upto(i), "SYNTHETIC") for m, c in full.items()}
-        st = AccountState("DEMO", now, 50000, 50000, 50000, 0.0)
-        result = desk.cycle(feeds, now, rules=rules(ny(now).date()), state=st, replay=True)
+        result = desk.cycle(feeds, now, account=Account(SIZE), replay=True)
     return desk, feeds, result
 
 
@@ -75,21 +71,21 @@ def journal(full: dict, desk: Desk) -> list[Trade]:
     rows = []
     for m in ("NQ", "GC"):
         sym = spec(m).micro
-        t = simulate(full[m], sym, desk.cfg, desk.sc, commission=.62 if m == "NQ" else .82)
+        t = simulate(full[m], sym, desk.cfg, desk.sc, size=SIZE, commission=desk.cfg.costs.commission_per_side[sym])
         rows += [(sym, r) for r in t.itertuples()]
     out = []
     for k, (sym, r) in enumerate(sorted(rows, key=lambda x: x[1].entry_time)):
         d = abs(r.entry - r.stop)
         broke = k % 9 == 4
-        out.append(Trade(id=f"SYN-{k + 1:03d}", account_id="DEMO-HISTORY", symbol=sym, side=r.side, qty=r.qty, entry_time=r.entry_time, exit_time=r.exit_time, entry=r.entry, exit=r.exit, stop=r.stop,
-                         stop_final=r.stop - r.side * d / 2 if broke else r.stop, target=r.target, commission=round(2 * r.qty * (.62 if sym == "MNQ" else .82), 2), source="broker", decision_id="SYNTHETIC",
+        out.append(Trade(id=f"SYN-{k + 1:03d}", symbol=sym, side=r.side, qty=r.qty, entry_time=r.entry_time, exit_time=r.exit_time, entry=r.entry, exit=r.exit, stop=r.stop,
+                         stop_final=r.stop - r.side * d / 2 if broke else r.stop, target=r.target, commission=round(2 * r.qty * desk.cfg.costs.commission_per_side[sym], 2), source="manual", decision_id="SYNTHETIC",
                          model=r.model, grade=r.grade, regime=r.regime, best_price=r.entry + r.side * r.mfe_r * d, worst_price=r.entry - r.side * r.mae_r * d))
     return out
 
 
 def snapshot() -> dict:
     """The command center's state after a synthetic replay."""
-    from .state import snapshot as snap
+    from .state import account, set_size, snapshot as snap
     desk, feeds, r = replay(last_days=2)
     full = {m: f.ctx for m, f in feeds.items()}
     now = datetime.fromisoformat(r["now"])
@@ -97,9 +93,9 @@ def snapshot() -> dict:
         if trade_date(t.exit_time) < trade_date(now):
             desk.led.append("trade", t.model_dump(mode="json"), "DEMO", ref=t.id)
     desk.led.append("readiness", readiness(7, 2, True, True, False) | {"trade_date": r["trade_date"]}, "DEMO")
-    st = AccountState("DEMO", now, 50000, 50000, 50000, 0.0)
-    links = {k: "NOT CONNECTED" for k in ("Licensed bar source", "Broker account feed", "News feed", "Discord alerts", "TradingView relay")} | {"Language models": "OFF", "Order execution": "NOT BUILT, by design"}
-    return snap(desk, feeds, r, now, rules=rules(now.date()), state=st, mode="SYNTHETIC DEMO", integrations=links) | {"tradingview": []}
+    set_size(desk.led, desk.cfg, now, SIZE)
+    links = {k: "NOT CONNECTED" for k in ("Licensed bar source", "News feed", "Discord alerts", "TradingView relay")} | {"Broker account feed": "NOT CONNECTED, by choice: you log each trade", "Language models": "OFF", "Order execution": "NOT BUILT, by design"}
+    return snap(desk, feeds, r, now, account=account(desk.led, desk.cfg, now), mode="SYNTHETIC DEMO", integrations=links) | {"tradingview": []}
 
 
 def dashboard() -> str:

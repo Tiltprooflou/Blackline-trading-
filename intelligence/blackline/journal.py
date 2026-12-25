@@ -18,7 +18,6 @@ from .contracts import spec
 class Trade(Strict):
     """One closed live trade. `source` decides whether it counts as verified."""
     id: str
-    account_id: str
     symbol: str
     side: Literal[1, -1]
     qty: int = Field(ge=1)
@@ -89,7 +88,7 @@ def deviations(trades: list[Trade], cfg: Founder) -> dict[str, list[str]]:
     closed: list[Trade] = []
     for t in sorted(trades, key=lambda x: x.entry_time):
         v = []
-        before = [x for x in closed if x.account_id == t.account_id and x.exit_time <= t.entry_time and trade_date(x.exit_time) == trade_date(t.entry_time)]
+        before = [x for x in closed if x.exit_time <= t.entry_time and trade_date(x.exit_time) == trade_date(t.entry_time)]
         sess, ok = session_at(t.entry_time, cfg)
         if t.decision_id is None: v.append("unplanned")
         if t.verdict == "REJECT": v.append("after_rejection")
@@ -159,11 +158,11 @@ CUTS = {"instrument": "Best instrument", "session": "Best session", "model": "Be
         "previous": "After a win or a loss", "grade": "By setup grade", "rules": "Strategy or execution", "regime": "By market regime"}
 
 
-def performance(trades: list[Trade], cfg: Founder, only_verified: bool = True) -> dict:
+def performance(trades: list[Trade], cfg: Founder, only_verified: bool = False) -> dict:
     """Realized results only. Cuts with fewer than 30 trades never name a 'best'."""
     kept = [t for t in trades if t.source == "broker" or not only_verified]
     if not kept:
-        return {"trades": 0, "excluded_unverified": len(trades), "note": "No verified trades yet. Import a broker export."}
+        return {"trades": 0, "excluded_unverified": len(trades), "note": "No broker-confirmed trades yet. Import an export from your platform." if trades else "No trades logged yet."}
     f = frame(kept, cfg)
     has_r = f.dropna(subset=["r"]).assign(r=lambda x: x.r.astype(float))
     cuts = {}
@@ -173,12 +172,12 @@ def performance(trades: list[Trade], cfg: Founder, only_verified: bool = True) -
         best = max(solid, key=lambda k: solid[k]["expectancy_r"]) if len(solid) >= 2 else None
         cuts[title] = {"groups": g, "best": best, "note": None if best else "Not enough trades to compare (30 per group needed)."}
     gb = f.given_back.dropna()
-    return {"trades": len(f), "excluded_unverified": len(trades) - len(kept), "without_stop": len(f) - len(has_r), "net_usd": round(float(f.pnl.sum()), 2),
+    return {"trades": len(f), "confirmed_by_broker": int(f.verified.sum()), "excluded_unverified": len(trades) - len(kept), "without_stop": len(f) - len(has_r), "net_usd": round(float(f.pnl.sum()), 2),
             "overall": metrics(has_r), "cuts": cuts, "profit_given_back_usd": round(float(gb.sum()), 2) if len(gb) else None,
             "daily": {str(k): round(float(v), 2) for k, v in f.groupby("trade_date").pnl.sum().items()}}
 
 
-def import_csv(path: str | Path, columns: dict[str, str], *, account_id: str, tz: str, source: str = "broker") -> tuple[list[Trade], list[str]]:
+def import_csv(path: str | Path, columns: dict[str, str], *, tz: str, source: str = "broker") -> tuple[list[Trade], list[str]]:
     """Imports closed trades from a broker export. `columns` maps Trade fields to the file's headers.
     Rows that cannot be read are reported, never guessed."""
     df = pd.read_csv(path, dtype=str).fillna("")
@@ -193,22 +192,44 @@ def import_csv(path: str | Path, columns: dict[str, str], *, account_id: str, tz
             for f in ("entry", "exit", "stop", "target", "commission", "planned_entry"):
                 if f in d: d[f] = float(d[f].replace("$", "").replace(",", ""))
             d["qty"] = int(float(d["qty"]))
-            d.setdefault("id", f"{account_id}-{d['entry_time']:%Y%m%d%H%M%S}-{k}")
-            good.append(Trade(account_id=account_id, source=source, **d))
+            d.setdefault("id", f"I{d['entry_time']:%Y%m%d%H%M%S}-{k}")
+            good.append(Trade(source=source, **d))
         except Exception as e:  # a bad row must not hide the good ones
             bad.append(f"row {k + 2}: {type(e).__name__}: {str(e).splitlines()[0]}")
     return good, bad
 
 
+def match_logged(imported: list[Trade], logged: list[Trade]) -> tuple[list[Trade], int]:
+    """Broker trades that are not on file yet, and how many of them confirm a trade the founder already logged.
+    A confirmed trade keeps its id and the founder's notes and takes the broker's prices, times and costs, so nothing counts twice."""
+    key = lambda t: (t.symbol, t.side, t.qty, t.entry_time, t.exit_time, t.entry, t.exit)
+    have_ids, have = {t.id for t in logged}, {key(t) for t in logged if t.source == "broker"}
+    open_, out, matched = [t for t in logged if t.source == "manual"], [], 0
+    gap = lambda a, b: abs((a.exit_time - b.exit_time).total_seconds())
+    for t in imported:
+        if t.id in have_ids or key(t) in have:
+            continue
+        same = [m for m in open_ if (m.symbol, m.side, m.qty) == (t.symbol, t.side, t.qty) and gap(m, t) <= 600 and abs(m.entry - t.entry) <= 0.001 * t.entry]
+        if same:
+            m = min(same, key=lambda m: gap(m, t))
+            open_.remove(m)
+            told = {k: v for k, v in t.model_dump().items() if k in t.model_fields_set and k != "id"}
+            t, matched = m.model_copy(update=told), matched + 1
+        out.append(t)
+    return out, matched
+
+
 # ---- milestone -----------------------------------------------------------------------------------
-def milestone(monthly_payout: float, split: float, risk_per_trade: float, expectancy_r: float | None = None, trades_per_month: int | None = None) -> dict:
+def milestone(monthly_payout: float, split: float, risk_per_trade: float | None, account_size: float | None = None, expectancy_r: float | None = None, trades_per_month: int | None = None) -> dict:
     """What the payout goal implies. Planning arithmetic only: it is never sent to the risk engine."""
     gross = monthly_payout / split
+    warning = "A goal for the business, not a quota. Falling behind never justifies more size or more trades."
+    if not risk_per_trade:
+        return {"gross_profit_needed": round(gross, 2), "r_needed_per_month": None, "share_of_account": None, "scenarios": [], "warning": warning}
     r_needed = gross / risk_per_trade
     table = [{"win_rate": w, "average_winner_r": rr, "expectancy_r": round(e, 3), "trades_needed": ceil(r_needed / e) if e > 0 else None}
              for w in (0.35, 0.40, 0.45, 0.50) for rr in (1.8, 2.7) if (e := w * rr - (1 - w) * 1.08) or True]
-    out = {"gross_profit_needed": round(gross, 2), "r_needed_per_month": round(r_needed, 1), "scenarios": table,
-           "warning": "A goal for the business, not a quota. Falling behind never justifies more size or more trades."}
+    out = {"gross_profit_needed": round(gross, 2), "r_needed_per_month": round(r_needed, 1), "share_of_account": round(gross / account_size, 3) if account_size else None, "scenarios": table, "warning": warning}
     if expectancy_r and trades_per_month:
         out["at_your_measured_edge"] = round(expectancy_r * trades_per_month * risk_per_trade * split, 2)
     return out

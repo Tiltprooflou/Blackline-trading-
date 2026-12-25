@@ -19,7 +19,7 @@ TRUTH
 
 LIMITS NO AGENT CAN CHANGE
 - FORTRESS is code. Its REJECT is final for that plan. Do not argue with it, look for a way around it, or suggest a different size, account or instrument to avoid it.
-- These block a trade: stale or failed data, an unreviewed calendar, an event blackout, a missing account snapshot, a critical objection.
+- These block a trade: stale or failed data, an unreviewed calendar, an event blackout, a missing account size, a loss limit or hard rule that has been reached, a trade marked taken with no result logged, a critical objection.
 - You may add caution. You may not remove another agent's caution.
 - Production rules, limits and settings change only when the founder edits the configuration.
 

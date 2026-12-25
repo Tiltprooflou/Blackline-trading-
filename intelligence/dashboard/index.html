@@ -74,10 +74,13 @@ tr:last-child td{border-bottom:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 label.ck{display:inline-flex;gap:7px;align-items:center;color:var(--ink2);cursor:pointer;min-height:36px}
 input[type=checkbox]{accent-color:var(--silver);width:16px;height:16px;margin:0}
-select,input[type=text],input[type=password]{background:var(--well);border:1px solid var(--edge);padding:8px 10px;min-height:38px}
+select,input[type=text],input[type=password],input[type=time],input[type=datetime-local]{color-scheme:dark;background:var(--well);border:1px solid var(--edge);padding:8px 10px;min-height:38px}
 .act{background:none;border:1px solid var(--edge);padding:8px 18px;min-height:40px}.act:hover:not(:disabled){border-color:var(--ink)}
 .act.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 .act:disabled{opacity:.45;cursor:not-allowed}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px 14px;padding:10px 0 4px}.form label:not(.ck){display:grid;gap:4px;font-size:13px;color:var(--ink2)}.form input:not([type=checkbox]),.form select{width:100%;font-size:16px}
+.form .wide{grid-column:span 2}.form .all{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.open{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-top:1px solid var(--line)}.open>span:first-child{flex:1 1 220px}
 /* chart */
 .chart{display:block;width:100%;touch-action:pan-y}.chart text{font:13px Archivo,Arial,sans-serif;fill:var(--ink3)}
 .plot{position:relative}
@@ -148,24 +151,55 @@ const meter=(name,value,share)=>h('div.meter',null,h('div.row2',null,h('span.mid
 
 /* ---------- floor ---------- */
 function lead(){
-  const open=D.plans.find(p=>p.state===D.floor_state), why=open?open.reasons[0]:D.events.blocks_entries?D.events.reasons[0]+'.':!Object.keys(D.markets).length?'No market feed is connected, so there is nothing to judge.':'No setup passes every test right now. That is a normal result.'
+  const open=D.plans.find(p=>p.state===D.floor_state), why=open?open.reasons[0]:D.events.blocks_entries?D.events.reasons[0]+'.':!D.risk.now?'Set your account size first. Every limit is worked out from it.':D.risk.now.stops.length?D.risk.now.stops[0]+'.':!Object.keys(D.markets).length?'No market feed is connected, so there is nothing to judge.':'No setup passes every test right now. That is a normal result.'
   return h('section',null,h('h2',null,'Executive briefing'),h('p.floor',null,D.floor_state),
     h('p.say',null,open&&h('b',null,`${open.symbol} ${open.plan.direction} ${px(open.plan.entry,open.market)}, stop ${px(open.plan.stop,open.market)}, target ${px(open.plan.target,open.market)}. `),why),
     open&&h('p',{style:'margin-top:16px'},h('button.act.main',{onclick:()=>{pick=open.id;go('plans')}},'See the evidence')),
     h('details',{style:'margin-top:16px'},h('summary',null,'Full written briefing'),h('pre',null,D.briefing)))
 }
+// What you typed survives the ten-second refresh.
+let draft={},sizeDraft='',note=''
+const field=(k,label,at,opt)=>{const i=opt?h('select',{name:k},opt.map(([v,t])=>h('option',{value:v,selected:String(draft[k]??opt[0][0])===v},t))):h('input',{name:k,value:draft[k]??'',autocomplete:'off',...at})
+  i.addEventListener('input',()=>{draft[k]=i.value});return h('label',null,label,i)}
+const say=(t,bad)=>{note=t;const m=$('#logmsg');if(m){m.replaceChildren(bad?chip('stop',t):t);m.className='small mid'}}
+async function refresh(){await load();render()}
+function tradeForm(){
+  const fix=draft.fix,when=fix?'datetime-local':'time',box=h('input',{type:'checkbox',checked:!!draft.a_plus});box.addEventListener('change',()=>{draft.a_plus=box.checked})
+  const submit=async e=>{e.preventDefault();const b={symbol:draft.symbol||D.risk.symbols[0],side:draft.side||'long',opened:draft.opened,a_plus:!!draft.a_plus,notes:draft.notes||''}
+    for(const [k,name] of [['qty','Contracts'],['entry','Entry'],['stop','First stop'],['exit','Exit']]){b[k]=Number(String(draft[k]??(k==='qty'?1:'')).replaceAll(',','')||NaN);if(!(b[k]>0))return say(name+' needs a number.',1)}
+    if(!b.opened)return say('Add the time you opened it.',1)
+    if(draft.closed)b.closed=draft.closed;if(draft.plan)b.plan=draft.plan;if(fix)b.fix=fix
+    const r=await send('/api/trade',b);if(r.error)return say(r.error,1)
+    draft={};note=`${fix?'Corrected':'Logged'}: ${usd(r.ok.pnl,true)} after costs.`;await refresh()}
+  const remove=async()=>{const r=await send('/api/trade/remove',{id:fix,why:draft.notes||''});if(r.error)return say('Say why in the note first, in a few words.',1);draft={};note='Removed from the count. The audit record keeps it.';await refresh()}
+  return h('form.form',{onsubmit:submit,'aria-label':'Log a closed trade'},fix&&h('p.all.small.mid',null,`Correcting ${fix}.`),
+    field('symbol','Symbol',null,D.risk.symbols.map(x=>[x,x])),field('side','Side',null,[['long','Long'],['short','Short']]),field('qty','Contracts',{type:'text',inputmode:'numeric',placeholder:'1'}),
+    field('entry','Entry',{type:'text',inputmode:'decimal'}),field('stop','First stop',{type:'text',inputmode:'decimal'}),field('exit','Exit',{type:'text',inputmode:'decimal'}),
+    field('opened','Opened (ET)',{type:when}),field('closed','Closed (ET)',{type:when}),h('div.wide',null,field('notes','Note',{type:'text',maxlength:1000})),
+    h('div.all',null,h('label.ck',null,box,'A+ setup'),h('button.act.main',{disabled:!live},fix?'Save correction':'Log trade'),fix&&h('button.act',{type:'button',disabled:!live,onclick:remove},'Remove it instead'),fix&&h('button.act',{type:'button',onclick:()=>{draft={};render()}},'Cancel'),
+      h('span.small.dim',{id:'logmsg',role:'status'},live?note||'Leave Closed empty if it just closed.':'Recording is off in the demo.')))
+}
+function sizeForm(){
+  const i=h('input',{type:'text',inputmode:'decimal',value:sizeDraft,placeholder:'25,000',autocomplete:'off'}),msg=h('span.small.dim',{role:'status'},live?'Stays on this computer.':'Recording is off in the demo.');i.addEventListener('input',()=>{sizeDraft=i.value})
+  return h('form.form',{onsubmit:async e=>{e.preventDefault();const n=Number(i.value.replace(/[$,\s]/g,'')||NaN);if(!(n>0)){msg.textContent='Type a dollar amount, such as 25,000.';return}
+    const r=await send('/api/account',{size:n});if(r.error){msg.textContent=r.error;return}sizeDraft='';await refresh()}},h('label',null,'Account size in dollars',i),h('div.all',null,h('button.act.main',{disabled:!live},'Set size'),msg))
+}
+const whole=x=>'$'+Math.round(x).toLocaleString('en-US'),pct=x=>+x.toFixed(2)+'%'
 function risk(){
-  const r=D.risk,m=r.monitor
-  if(!m)return h('section',null,h('h2',null,'Account risk monitor'),h('p.empty',{style:'margin-top:12px'},chip('stop','No verified account snapshot'),h('br'),'FORTRESS rejects every trade until you record one: run blackline account snapshot.'))
-  const used=Math.max(0,-m.day_pnl)
-  return h('section',null,h('div.head',null,h('h2',null,'Account risk monitor'),h('span.small.dim',null,`${r.firm}, rules verified ${r.rules_verified}`)),
-    m.alerts.map(a=>h('p',null,chip('stop',a))),
-    h('dl',null,meter('Daily loss used',`${usd(used)} of ${usd(m.daily_limit)}`,used/m.daily_limit),
-    h('div.meter',null,h('div.row2',null,h('span.mid',null,'Distance to the drawdown floor'),h('span',null,usd(m.drawdown_left))),h('div.row2.small.dim',null,h('span',null,'Floor'),h('span',null,usd(m.drawdown_floor)))),
-    h('div.meter',null,h('div.row2',null,h('span.mid',null,'Result this trade date'),h('span',null,usd(m.day_pnl,true)))),
-    h('div.meter',null,h('div.row2',null,h('span.mid',null,'Risk per trade, at most'),h('span',null,usd(r.limits.max_risk_per_trade_usd)))),
-    h('div.meter',null,h('div.row2',null,h('span.mid',null,'Open positions, working orders'),h('span',null,r.account?`${r.account.positions}, ${r.account.pending}`:'unknown')))),
-    h('p.small.dim',null,'This system watches limits. It cannot close a position.'))
+  const r=D.risk,m=r.now,P=r.percent
+  if(!m)return h('section',null,h('h2',null,'Account risk monitor'),h('p.empty',{style:'margin:12px 0'},chip('stop','No account size set'),h('br'),`Your limits are a share of your account: ${pct(P.trade)} a trade, ${pct(P.day)} a day, ${pct(P.week)} a week. FORTRESS rejects every trade until you set the size.`),sizeForm())
+  const L=m.limits,used=(pnl,l)=>(Math.max(0,-pnl)+m.open_risk)/l
+  const never=e=>async()=>{const q=await send('/api/decide',{plan:e.thesis_id,action:'SKIPPED',why:'The order never filled'});if(!q.error)await refresh()}
+  return h('section',null,h('div.head',null,h('h2',null,'Account risk monitor'),h('span.small.dim',null,'Counts only the trades you log')),
+    [...m.stops.map(a=>['stop',a]),...m.alerts.map(a=>['wait',a])].map(([k,a])=>h('p',{style:'display:flex;gap:8px;align-items:baseline'},chip(k,''),h('span',null,a))),!m.stops.length&&h('p',null,chip('go','No limit is stopping you')),
+    h('dl',{style:'margin-top:8px'},meter(`Today ${usd(m.day_pnl,true)}`,`${usd(m.day_left)} of ${usd(L.daily)} left`,used(m.day_pnl,L.daily)),meter(`This week ${usd(m.week_pnl,true)}`,`${usd(m.week_left)} of ${usd(L.weekly)} left`,used(m.week_pnl,L.weekly)),
+      m.session&&meter('Trades this session',`${m.session_trades} of ${m.session_limit}`,m.session_trades/m.session_limit),
+      h('div.meter',null,h('div.row2',null,h('span.mid',null,'Risk on the next trade, at most'),h('span',null,usd(m.next_trade_max))),h('div.small.dim',null,`Set by: ${m.next_trade_max_by}`))),
+    m.open.map(e=>h('div.open',null,h('span',null,h('b',null,`${e.symbol} ${e.side===1?'long':'short'} ${e.qty}`),h('span.small.dim',null,`  marked taken${m.open.length===1?`, ${usd(m.open_risk)} at risk`:''}`)),
+      h('button.act.main',{disabled:!live,onclick:()=>{draft={symbol:e.symbol,side:e.side===1?'long':'short',qty:e.qty,entry:e.entry,stop:e.stop,plan:e.thesis_id};render();const f=$('form [name=exit]');f.closest('details').open=true;f.focus()}},'Log the result'),h('button.act',{disabled:!live,onclick:never(e)},'It never filled'))),
+    h('details',{open:Object.keys(draft).length>0||!!note||m.open.length>0},h('summary',null,'Log a closed trade'),tradeForm()),
+    h('details',null,h('summary',null,'Change account size'),h('p.small.mid',null,`Now ${whole(m.size)}: ${pct(P.trade)} a trade, ${pct(P.day)} a day, ${pct(P.week)} a week.`+(r.next_size?` ${whole(r.next_size.size)} starts on ${r.next_size.from}, because you are down now.`:'')),sizeForm()),
+    !r.costs_confirmed&&h('p.small.dim',null,'Commission is an assumed figure. Put yours in config/founder.yaml.'),h('p.small.dim',null,'This system watches limits. It cannot close a position.'))
 }
 function rangeLine(q,pos,m){
   return h('div.range',{role:'img','aria-label':`Day range ${px(q['0%'],m)} to ${px(q['100%'],m)}, price at ${pc(pos)}`},h('i.ln'),[0,25,50,75,100].map(x=>h('i.q',{style:`left:${x===100?'calc(100% - 1px)':x+'%'}`})),h('i.at',{style:`left:${pos*100}%`}),h('span',{style:'left:0'},px(q['0%'],m)),h('span',{style:'right:0'},px(q['100%'],m)))
@@ -243,7 +277,7 @@ function map(){
 
 /* ---------- plans ---------- */
 function decideBox(p){
-  if(p.founder)return h('p',null,`You marked this ${p.founder.action.toLowerCase()}: ${p.founder.why}`)
+  if(p.founder)return h('p',null,`You marked this ${p.founder.action.toLowerCase()}: ${p.founder.why}`,D.risk.now?.open.some(e=>e.thesis_id===p.id)&&' Log the result on the Floor when it closes.')
   const why=h('input',{type:'text',id:'why',placeholder:'Reason',style:'flex:1 1 220px',maxlength:500}),msg=h('p.small.dim',{role:'status'},live?'This records your choice. Place the order yourself on your platform.':'Recording is off in the demo.')
   const send=a=>async()=>{if(why.value.trim().length<3){msg.textContent='Write a short reason first.';why.focus();return}
     const r=await call('/api/decide',{plan:p.id,action:a,why:why.value.trim()});if(r){await load();render()}else msg.textContent='Not recorded. Check the server and try again.'}
@@ -300,7 +334,7 @@ const MC=[['Group'],['Trades',1],['Sample'],['Win rate',1],['Expectancy',1],['90
 function performance(){
   const f=D.performance;if(!f.trades)return sec('Performance analytics',null,h('p.empty',null,f.note))
   const o=f.overall,C=f.cuts;cut=C[cut]?cut:Object.keys(C)[0]
-  return sec('Performance analytics','Broker-verified trades only, after costs',h('dl.figs',null,[['Net result',usd(f.net_usd,true)],['Trades',f.trades],['Win rate',pc(o.win_rate)],['Expectancy',R(o.expectancy_r)],['Profit factor',o.profit_factor?.toFixed(2)??'n/a'],['Max drawdown',usd(o.max_drawdown_usd)],['Longest losing streak',o.longest_losing_streak],['Profit given back',usd(f.profit_given_back_usd)]].map(([a,b])=>h('div',null,h('dt',null,a),h('dd',null,b)))),
+  return sec('Performance analytics',`After costs. ${f.confirmed_by_broker} of ${f.trades} confirmed by a broker export, the rest as you logged them.${f.without_stop?` Win rate and R leave out ${f.without_stop} with no stop on record.`:''}`,h('dl.figs',null,[['Net result',usd(f.net_usd,true)],['Trades',f.trades],['Win rate',pc(o.win_rate)],['Expectancy',R(o.expectancy_r)],['Profit factor',o.profit_factor?.toFixed(2)??'n/a'],['Max drawdown',usd(o.max_drawdown_usd)],['Longest losing streak',o.longest_losing_streak],['Profit given back',usd(f.profit_given_back_usd)]].map(([a,b])=>h('div',null,h('dt',null,a),h('dd',null,b)))),
     h('h3',null,'Cumulative net result'),equity(f.daily),h('details',null,h('summary',null,'Daily figures'),table([['Trade date'],['Net',1]],Object.entries(f.daily).reverse().map(([k,v])=>[k,usd(v,true)]))),
     h('div.head',{style:'margin:20px 0 8px'},h('label',{for:'cut'},h('h3',null,'Break down by')),h('select',{id:'cut',onchange:e=>{cut=e.target.value;render()}},Object.keys(C).map(k=>h('option',{selected:k===cut,value:k},k.replace(/^Best (.)/,(_,c)=>c.toUpperCase())))),h('span.small.dim',null,C[cut].best?`Best measured: ${C[cut].best}. Test it before you act on it.`:C[cut].note)),
     table(MC,Object.entries(C[cut].groups).map(([k,m])=>mrow(k,m)),'.stack'))
@@ -314,10 +348,10 @@ function discipline(){
 }
 function milestoneView(){
   const m=D.milestone
-  return sec('Monthly payout milestone',m.month,meter('Payouts received',`${usd(m.paid_this_month)} of ${usd(m.goal)}`,m.paid_this_month/m.goal),h('p.mid',{style:'margin:8px 0 14px;max-width:62ch'},`Needs ${usd(m.gross_profit_needed)} gross, or ${m.r_needed_per_month}R a month at your risk cap. ${m.warning}`),
-    table([['Win rate'],['Average winner',1],['Expectancy',1],['Trades needed',1]],m.scenarios.map(x=>[pc(x.win_rate),x.average_winner_r.toFixed(1)+'R',R(x.expectancy_r),x.trades_needed??'not reachable'])),h('p.small.dim',{style:'margin-top:8px'},'Arithmetic, not a forecast. Losses are counted as 1.08R to allow for costs.'))
+  return sec('Monthly payout milestone',m.month,meter('Payouts received',`${usd(m.paid_this_month)} of ${usd(m.goal)}`,m.paid_this_month/m.goal),h('p.mid',{style:'margin:8px 0 14px;max-width:62ch'},`Needs ${usd(m.gross_profit_needed)} gross`+(m.r_needed_per_month?`, or ${m.r_needed_per_month} times your risk per trade, every month. That is ${pc(m.share_of_account)} of your account. `:'. Set your account size to see what that takes. ')+m.warning),
+    m.scenarios.length>0&&table([['Win rate'],['Average winner',1],['Expectancy',1],['Trades needed',1]],m.scenarios.map(x=>[pc(x.win_rate),x.average_winner_r.toFixed(1)+'R',R(x.expectancy_r),x.trades_needed??'not reachable'])),h('p.small.dim',{style:'margin-top:8px'},'Arithmetic, not a forecast. Losses are counted as 1.08R to allow for costs.'))
 }
-const journal=()=>sec('Trading journal','Last 40 closed trades'+(D.mode==='LIVE'?'':'. Simulated fills with the score filter switched off'),D.journal.length?h('div',{style:'max-height:560px;overflow-y:auto',tabindex:0},table([['Date'],['Trade'],['Model'],['Grade'],['Result',1],['R',1],['Rule breaks',1],['Record']],D.journal.map(t=>[t.date,`${t.symbol} ${t.side} ${t.qty}`,t.model,t.grade||'none',usd(t.pnl,true),R(t.r),t.deviations||'none',t.source==='broker'?'broker':'manual, unverified']),'.stack')):h('p.empty',null,'Import a broker export with `blackline import`, or log one trade with `blackline trade`.'))
+const journal=()=>sec('Trading journal','Last 40 closed trades'+(D.mode==='LIVE'?'':'. Simulated fills with the score filter switched off'),D.journal.length?h('div',{style:'max-height:560px;overflow-y:auto',tabindex:0},table([['Date'],['Trade'],['Model'],['Grade'],['Result',1],['R',1],['Rule breaks',1],['Record']],D.journal.map(t=>[t.date,`${t.symbol} ${t.side} ${t.qty}`,t.model,t.grade||'none',usd(t.pnl,true),R(t.r),t.deviations||'none',h('span',null,t.source==='broker'?'broker':'logged by you ',t.form&&h('button.act',{style:'padding:1px 10px;min-height:28px',disabled:!live,onclick:()=>{draft={...t.form};go('floor');const f=$('form [name=exit]');f.closest('details').open=true;f.focus()}},'Fix'))]),'.stack')):h('p.empty',null,'Log each trade on the Floor when it closes.'))
 const review=()=>[h('div.cols',null,discipline(),milestoneView()),performance(),journal()]
 
 /* ---------- research and system ---------- */
@@ -335,21 +369,29 @@ function system(){
 const PAGE={floor,map,plans,review,system}
 function render(){
   if(!PAGE[view])view='floor'
+  top()
+  $('#main').replaceChildren(h('div.view',{role:'tabpanel','aria-labelledby':'tab-'+view},PAGE[view]()))
+}
+function top(){
   $('#mode').replaceChildren(D.mode==='LIVE'?'':h('span.tag',null,D.mode+': not market data'))
   $('#facts').replaceChildren(h('span',null,et(D.now,{weekday:'short',month:'short',day:'numeric'})+' ET'),h('span',null,D.session?words(D.session).replace(/\b./g,c=>c.toUpperCase())+' session':'No session'),chip(D.entries_allowed?'go':'stop',D.entries_allowed?'Entries allowed':'Entries blocked'),chip({GREEN:'go',YELLOW:'wait'}[D.events.level]||'stop','Events '+D.events.level.toLowerCase()))
   $('#tabs').replaceChildren(...VIEWS.map(([k,t])=>h('button',{role:'tab',id:'tab-'+k,'aria-selected':String(k===view),'aria-controls':'main',onclick:()=>go(k)},t)))
-  $('#main').replaceChildren(h('div.view',{role:'tabpanel','aria-labelledby':'tab-'+view},PAGE[view]()))
 }
 function go(v){view=v;history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
 const auth=()=>{const t=sessionStorage.getItem('blackline-token');return t?{Authorization:'Bearer '+t}:{}}
-async function call(url,body){try{const r=await fetch(url,{method:body?'POST':'GET',headers:{...auth(),'X-Blackline':'1',...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)});if(r.status===401){gate();return null}return r.ok?await r.json():null}catch{return null}}
+const ask=(url,body)=>fetch(url,{method:body?'POST':'GET',headers:{...auth(),'X-Blackline':'1',...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)})
+async function call(url,body){try{const r=await ask(url,body);if(r.status===401){gate();return null}return r.ok?await r.json():null}catch{return null}}
+// Like call, but says why something was refused.
+async function send(url,body){try{const r=await ask(url,body);if(r.status===401){gate();return {error:'Enter your token again.'}}const j=await r.json();return r.ok?{ok:j}:{error:typeof j.detail==='string'?j.detail:'Not recorded. Check the prices and times.'}}catch{return {error:'The server did not answer. Nothing was recorded.'}}}
 function gate(){const i=h('input',{type:'password',id:'token',autocomplete:'current-password'});$('#main').replaceChildren(h('form.gate',{onsubmit:async e=>{e.preventDefault();sessionStorage.setItem('blackline-token',i.value);await start()}},h('h2',null,'Enter your access token'),h('label',{for:'token'},'The value of BLACKLINE_TOKEN on the server'),i,h('button.act.main',null,'Open the desk')));i.focus()}
 let lost=false
 async function load(){const d=await call('/api/state');if(d){D=d;lost=false;return true}lost=true;return false}
 async function start(){if(live&&!await load()){if(!$('.gate'))$('#main').replaceChildren(h('p.empty',{style:'padding-top:40px'},'The server did not answer. Start it with `blackline serve`, then reload.'));return}render()}
-if(live)setInterval(async()=>{if($('.gate')||document.hidden||/INPUT|SELECT/.test(document.activeElement?.tagName))return
-  const open=[...document.querySelectorAll('details')].map(d=>d.open),y=scrollY,ly=$('.list')?.scrollTop
-  if(await load()){render();document.querySelectorAll('details').forEach((d,i)=>d.open=open[i]);if($('.list'))$('.list').scrollTop=ly;scrollTo(0,y)}
+const typing=()=>/INPUT|SELECT/.test(document.activeElement?.tagName)
+if(live)setInterval(async()=>{if($('.gate')||document.hidden)return
+  if(await load()){if(typing())return top()          // the status line stays current while you type
+    const open=new Set([...document.querySelectorAll('details[open]>summary')].map(x=>x.textContent)),y=scrollY,ly=$('.list')?.scrollTop
+    render();document.querySelectorAll('details').forEach(d=>d.open=open.has(d.querySelector('summary').textContent));if($('.list'))$('.list').scrollTop=ly;scrollTo(0,y)}
   else if(D&&lost)$('#facts').replaceChildren(chip('stop','Connection lost. What you see is old: '+et(D.now)+' ET'))},10000)
 addEventListener('hashchange',()=>{view=location.hash.slice(1);if(D)render()})
 start()

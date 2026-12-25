@@ -9,14 +9,14 @@ import numpy as np
 
 from . import regime as rg
 from .clock import cash_opens, ny, session_at, trade_date
-from .config import AccountRules, Founder, Scoring, raw
+from .config import Founder, Scoring, raw
 from .contracts import front_month, spec
 from .council import NEXT, SEVERITY, Report, Round, Statement, advance, decide
 from .data import check
 from .events import EventStatus, classify, next_clear
 from .features import Ctx, smt
 from .ledger import Ledger
-from .risk import AccountState, Decision, Proposal, evaluate, monitor
+from .risk import Account, Decision, Proposal, evaluate, monitor
 from .scoring import score
 from .setups import MODELS, Candidate, detect
 from .shadow import Shadow
@@ -252,7 +252,7 @@ class Desk:
                 continue
             self.move(pid, new if new in NEXT[d["state"]] else "REJECTED", why, now)
 
-    def cycle(self, feeds: dict[str, Feed], now: datetime, *, rules: AccountRules | None, state: AccountState | None, verification_days: int = 30,
+    def cycle(self, feeds: dict[str, Feed], now: datetime, *, account: Account | None,
               replay: bool = False, council=None) -> dict:
         """`council(packet, plan)` returns (language-model reports by agent, names of agents that failed to report)."""
         cfg, now = self.cfg, ny(now)
@@ -273,17 +273,18 @@ class Desk:
                 pid = f"{m}-{x.t[i]:%Y%m%d-%H%M}-{c.model}{'L' if c.side == 1 else 'S'}"
                 if pid in known:                       # duplicate alert or repeated cycle
                     continue
-                new.append(self._judge(pid, m, feeds, c, pk, health[m], ev, fund, rules, state, now, verification_days, replay, council))
+                new.append(self._judge(pid, m, feeds, c, pk, health[m], ev, fund, account, now, replay, council))
         if not feeds:
             floor = "NO TRADE"
         else:
             live = [d["state"] for d in self.states().values() if NEXT[d["state"]] and d["state"] != "NO TRADE"]
             floor = next((s for s in ("QUALIFIED", "ARMED", "PREPARING") if s in live), "MONITOR" if sess else "NO TRADE")
-        return {"now": now.isoformat(), "trade_date": td.isoformat(), "session": sess, "entries_allowed": may and not ev.blocks_entries, "floor_state": floor, "events": ev.as_dict(),
+        risk = monitor(account, cfg, now) if account else None
+        return {"now": now.isoformat(), "trade_date": td.isoformat(), "session": sess, "entries_allowed": bool(may and not ev.blocks_entries and risk and not risk["stops"]), "floor_state": floor, "events": ev.as_dict(),
                 "resume_after": (t := next_clear(now, cfg, added_events(self.led))) and t.isoformat(), "cash_opens_et": cash_opens(td), "health": health, "packets": packets, "new": new,
-                "risk": monitor(rules, state, cfg, now) if rules and state else None}
+                "risk": risk}
 
-    def _judge(self, pid, m, feeds, c, pk, health, ev, fund, rules, state, now, days, replay, council) -> dict:
+    def _judge(self, pid, m, feeds, c, pk, health, ev, fund, account, now, replay, council) -> dict:
         cfg, x, i = self.cfg, feeds[m].ctx, c.bar
         micro = spec(m).micro or m
         inter = intermarket(feeds, m, i, c.side)
@@ -294,7 +295,7 @@ class Desk:
         first = reaper_first_look(pk)
         self.led.append("reaper.first_look", first, "REAPER", ref=pid, ts=now)
         prop = Proposal(micro, c.side, c.entry, c.stop, c.target, max(1, cfg.baseline_contracts.get(micro, 1)), pid, now, front_month(micro, trade_date(now)))
-        risk = evaluate(prop, rules, state, cfg, events=ev, now=now, max_verification_age_days=days)
+        risk = evaluate(prop, account, cfg, events=ev, now=now)
         rnd = Round(pid, ["SPECTRE", "GHOST", "COMPASS", "SENTINEL", "ORACLE", "REAPER"], self.led, now)
         # Language models run only when the plan could still qualify, to control spend.
         worth = health["ok"] and not c.reject and risk.verdict != "REJECT" and not ev.blocks_entries and sc["total"] >= cfg.alerts.min_score
@@ -326,8 +327,8 @@ class Desk:
             self.move(pid, "ARMED", f"Unresolved: {agent}: {text}", now)
         return self.states()[pid]
 
-    def reconsider(self, pid: str, feeds: dict[str, Feed], now: datetime, *, rules: AccountRules | None, state: AccountState | None,
-                   resolutions: dict[str, str] | None = None, verification_days: int = 30, replay: bool = False) -> dict:
+    def reconsider(self, pid: str, feeds: dict[str, Feed], now: datetime, *, account: Account | None,
+                   resolutions: dict[str, str] | None = None, replay: bool = False) -> dict:
         """Judges an open plan again with fresh risk, events and data. `resolutions` maps a conflict id to the
         evidence that settles it. The plan's prices never change: a different price is a different plan."""
         now, cfg = ny(now), self.cfg
@@ -346,7 +347,7 @@ class Desk:
             if SEVERITY.index(x["level"]) > SEVERITY.index(r.objection):
                 reports[x["agent"]] = r.model_copy(update={"objection": x["level"], "summary": x["text"]})
         risk = evaluate(Proposal(d["symbol"], p["side"], p["entry"], p["stop"], p["target"], max(1, cfg.baseline_contracts.get(d["symbol"], 1)), pid, now, d["contract"]),
-                        rules, state, cfg, events=ev, now=now, max_verification_age_days=verification_days)
+                        account, cfg, events=ev, now=now)
         ok = bool(feed) and feed.health(now, cfg, replay)["ok"]
         o = decide(direction=p["direction"], reports=reports, missing=d.get("missing", []), score=d["score"], risk=risk, events=ev, data_ok=ok, plan_reject=p["reject"],
                    regime=rg.describe(rg.compute(feed.ctx), feed.ctx.n - 1) if feed else d["regime"], cfg=cfg, resolutions=resolutions)
@@ -374,10 +375,12 @@ def briefing(r: dict, cfg: Founder) -> str:
         st = p["structure"]
         L.append(f"{m}: {p['price']:.10g}  {p['regime']['label']}  4H {st['4H']} / 1H {st['1H']} / 15M {st['15M']}  VWAP {p['vwap']:.10g}  day range {p['position_in_day_range']:.0%}")
     if r["risk"]:
-        L.append(f"Risk: day {r['risk']['day_pnl']:+.2f}, {r['risk']['day_left']:.2f} of {r['risk']['daily_limit']:.0f} left, {r['risk']['drawdown_left']:.2f} to the drawdown floor")
-        L += [f"  ALERT: {a}" for a in r["risk"]["alerts"]]
+        k = r["risk"]
+        L.append(f"Risk: day {k['day_pnl']:+.2f}, {k['day_left']:.2f} of {k['limits']['daily']:.2f} left. Week {k['week_pnl']:+.2f}, {k['week_left']:.2f} of {k['limits']['weekly']:.2f} left. "
+                 f"At most {k['limits']['per_trade']:.2f} a trade" + (f", trade {k['session_trades'] + 1} of {k['session_limit']} next." if k["session"] and k["session_trades"] < k["session_limit"] else ".") + " Counts only what you logged.")
+        L += [f"  STOP: {x}" for x in k["stops"]] + [f"  ALERT: {x}" for x in k["alerts"]]
     else:
-        L.append("Risk: UNAVAILABLE. No verified account snapshot, so FORTRESS rejects every trade.")
+        L.append("Risk: UNAVAILABLE. No account size is set, so FORTRESS rejects every trade.")
     for d in r["new"]:
         p = d["plan"]
         L.append(f"[{d['state']}] {d['id']} {d['symbol']} {p['direction']} {p['entry']:.10g} stop {p['stop']:.10g} target {p['target']:.10g} ({p['rr']}R)  score {d['score']['total']:.10g} {d['score']['grade']}")

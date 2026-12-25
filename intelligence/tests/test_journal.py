@@ -9,7 +9,7 @@ from conftest import NOW
 
 def tr(k, mins, pnl_pts, **kw):
     e = NOW + timedelta(minutes=mins)
-    d = dict(id=f"t{k}", account_id="a", symbol="MNQ", side=1, qty=2, entry_time=e, exit_time=e + timedelta(minutes=4), entry=25000, exit=25000 + pnl_pts, stop=24980,
+    d = dict(id=f"t{k}", symbol="MNQ", side=1, qty=2, entry_time=e, exit_time=e + timedelta(minutes=4), entry=25000, exit=25000 + pnl_pts, stop=24980,
              stop_final=24980, commission=2.48, source="broker", decision_id="d", verdict="APPROVE", approved_qty=2, planned_entry=25000, model="M1", grade="B")
     return j.Trade(**d | kw)
 
@@ -45,9 +45,12 @@ def test_each_deviation_is_detected(cfg):
     assert "after_aplus_win" in dev([tr(1, 0, 40, founder_tag="A+"), tr(2, 20, 5)])
 
 
-def test_performance_refuses_small_samples_and_unverified_trades(cfg):
+def test_performance_refuses_small_samples_and_counts_confirmed_trades(cfg):
     few = [tr(k, 10 * k, 20) for k in range(3)]
-    p = j.performance(few + [tr(9, 40, 500, source="manual")], cfg)
+    logged = few + [tr(9, 40, 500, source="manual")]
+    p = j.performance(logged, cfg)
+    assert p["trades"] == 4 and p["confirmed_by_broker"] == 3
+    p = j.performance(logged, cfg, only_verified=True)
     assert p["trades"] == 3 and p["excluded_unverified"] == 1
     assert all(c["best"] is None for c in p["cuts"].values())
 
@@ -56,7 +59,7 @@ def test_import_reports_bad_rows(tmp_path):
     f = tmp_path / "x.csv"
     f.write_text("Symbol,B/S,Qty,In,Out,Buy,Sell,Fee\nMNQH7,Buy,1,2027-01-12 10:01,2027-01-12 10:09,\"25,000.00\",25020,$1.24\nZZZ,Buy,1,2027-01-12 10:01,2027-01-12 10:09,1,2,0\n")
     cols = dict(symbol="Symbol", side="B/S", qty="Qty", entry_time="In", exit_time="Out", entry="Buy", exit="Sell", commission="Fee")
-    good, bad = j.import_csv(f, cols, account_id="a", tz="America/New_York")
+    good, bad = j.import_csv(f, cols, tz="America/New_York")
     assert good[0].pnl == 38.76 and len(bad) == 1 and "row 3" in bad[0]
 
 
@@ -66,3 +69,5 @@ def test_readiness_and_milestone():
     assert j.readiness(8, 1, True, False, False)["status"] == "NOT READY"
     m = j.milestone(3000, .9, 150)
     assert m["r_needed_per_month"] == 22.2 and "not a quota" in m["warning"]
+    assert j.milestone(3000, 1, 125, 25_000)["share_of_account"] == .12
+    assert j.milestone(3000, 1, None)["r_needed_per_month"] is None

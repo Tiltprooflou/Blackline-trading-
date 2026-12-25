@@ -9,7 +9,7 @@ Thirteen phases. Each gate must pass before you rely on the next phase. **Built*
 | 3 Skills and recipes | Built | Use the briefing skill |
 | 4 Protocols | Built | None |
 | 5 Data and memory | Built | You: daily backup |
-| 6 Risk engine | Built | **You: firm rules and commissions** |
+| 6 Risk engine | Built | **You: account size, percentages and commissions** |
 | 7 Market analysis | Built | You: compare 20 levels with your chart |
 | 8 TradingView scanner | Built, not compiled there | You: paste and compile |
 | 9 Backtesting | Built, no real data | **You: buy history, then run one model** |
@@ -159,36 +159,41 @@ Thirteen phases. Each gate must pass before you rely on the next phase. **Built*
 
 ## Phase 6: Risk engine
 
-**Objective.** No trade can break your limits or your firm's.
+**Objective.** No approved trade can break your limits.
 
-**Components.** `risk.py`, `config/founder.yaml`, `config/accounts.yaml`.
+**Components.** `risk.py`, `config/founder.yaml`, your trade log in `var/live.db`.
 
 **Steps.**
-1. Copy `config/accounts.example.yaml` to `config/accounts.yaml`.
-2. Fill each line from your firm's own rules page, and set `verified_on` to today.
-3. Take the all-in commission per side from a real statement.
+1. Set your account size.
+2. Decide on the percentages in `config/founder.yaml`.
+3. Copy the all-in commission per side from a real statement, then set `confirmed: true`.
 4. Work out 20 past trades by hand and compare each with `blackline check`.
+5. Log every trade when it closes.
 
 **Code.**
 ```bash
-blackline account snapshot --balance 50000 --high 50000 --realized -120
+blackline account 25000
 blackline check MNQ long 25000 24980 25040 --qty 3
+blackline trade MNQ long 25000 24980 --stop 24980 --opened 10:05
+blackline status
 ```
 
-**Files.** `config/accounts.yaml` stays on your computer.
+**Files.** Your account size and trades stay in `var/` on your computer.
 
 **Configuration.** Every limit is in `config/founder.yaml`.
 
-**Tests.** `pytest tests/test_risk.py`.
+**Tests.** `pytest tests/test_risk.py tests/test_log.py`.
 
 **Expected outcome.** A size, or a rejection with a reason. After a loss, the same risk is allowed and more is not.
 
-**Limitations.** It advises. It cannot stop you, or your platform, from placing an order. Set your platform's own daily loss lock as well.
+**Limitations.** It counts only what you log. It advises, and cannot stop you or your platform from placing an order. Set your platform's own daily loss lock as well.
 
 **Checklist.**
-- [ ] Rules entered and dated
+- [ ] Account size set and percentages decided
+- [ ] Commissions confirmed
 - [ ] 20 hand checks match to the cent
 - [ ] Platform loss lock set
+- [ ] One full week logged with nothing missing
 
 ## Phase 7: Market analysis engine
 
@@ -324,7 +329,7 @@ Use your own commission instead of 0.62.
 
 **Steps.**
 1. Discord alerts.
-2. Broker CSV import after each session.
+2. Optional: broker CSV import, to confirm the trades you logged.
 3. Only after phase 9 supports a model: choose a licensed live feed, get its fees in writing, then build its adapter to `/ingest/bars`.
 4. Read-only broker balances.
 
@@ -393,7 +398,7 @@ Use your own commission instead of 0.62.
 
 **Configuration.** Set `baseline_contracts` for your one market to 1 and the others to 0.
 
-**Tests.** Each week: `blackline verify`, broker totals against the journal, and firm rules checked again each month.
+**Tests.** Each week: `blackline verify`, broker totals against the journal, and your account size and commissions checked each month.
 
 **Expected outcome.** Slow, boring, measurable.
 

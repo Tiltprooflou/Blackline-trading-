@@ -8,7 +8,7 @@ from blackline import demo
 from blackline.council import Report
 from blackline.desk import Desk, Feed, briefing, merge
 from blackline.ledger import Ledger
-from blackline.risk import AccountState
+from blackline.risk import Account, ClosedTrade
 
 
 @pytest.fixture(scope="module")
@@ -21,8 +21,7 @@ def again(day, minutes=0, desk=None, cut=0, **kw):
     d, feeds, r = day
     from datetime import datetime
     now = datetime.fromisoformat(r["now"]) + timedelta(minutes=minutes)
-    st = AccountState("DEMO", now, 50000, 50000, 50000, 0.0)
-    args = {"rules": demo.rules(now.date()), "state": st, "replay": True} | kw
+    args = {"account": Account(demo.SIZE), "replay": True} | kw
     return (desk or d).cycle(feeds, now, **args)
 
 
@@ -38,7 +37,7 @@ def fresh(day):
 def test_one_setup_qualifies_and_every_gate_left_a_record(day):
     desk, _, r = day
     q = [d for d in r["new"] if d["state"] == "QUALIFIED"]
-    assert len(q) == 1 and q[0]["score"]["total"] >= 80 and q[0]["risk"]["verdict"] in ("APPROVE", "REDUCE") and q[0]["risk"]["numbers"]["approved_risk"] <= 150
+    assert len(q) == 1 and q[0]["score"]["total"] >= 80 and q[0]["risk"]["verdict"] in ("APPROVE", "REDUCE") and q[0]["risk"]["numbers"]["approved_risk"] <= 125
     kinds = [x["kind"] for x in desk.led.records(ref=q[0]["id"])]
     assert kinds[0] == "reaper.first_look" and kinds.count("report.sealed") == 6 and kinds[-2:] == ["report.revealed", "decision"]
     assert desk.led.verify()[0] and r["floor_state"] == "QUALIFIED"
@@ -62,7 +61,7 @@ def test_unlicensed_live_source_is_suspended(day):
 
 
 def test_no_account_means_no_trade(day):
-    r = again(day, desk=fresh(day), rules=None, state=None)
+    r = again(day, desk=fresh(day), account=None)
     assert r["new"] and all(d["state"] == "REJECTED" for d in r["new"])
     assert "UNAVAILABLE" in briefing(r, day[0].cfg)
 
@@ -106,7 +105,7 @@ def test_significant_objection_arms_until_evidence_settles_it(day):
     _, feeds, r = day
     from datetime import datetime
     now = datetime.fromisoformat(r["now"])
-    kw = {"rules": demo.rules(now.date()), "state": AccountState("DEMO", now, 50000, 50000, 50000, 0.0), "replay": True}
+    kw = {"account": Account(demo.SIZE), "replay": True}
     with pytest.raises(ValueError, match="full sentence"):
         d.reconsider(x["id"], feeds, now, resolutions={"REAPER:objection": "it is fine"}, **kw)
     still = d.reconsider(x["id"], feeds, now, **kw)
@@ -114,8 +113,8 @@ def test_significant_objection_arms_until_evidence_settles_it(day):
     # Risk is judged again: a loss taken since then blocks the plan whatever the evidence says.
     hurt = d.reconsider(x["id"], feeds, now, resolutions={"REAPER:objection": "Price is 0.4 ATR from the 20 EMA"}, **kw)
     assert hurt["state"] == "QUALIFIED" and hurt["conflicts"][0]["resolution"].startswith("Price is")
-    spent = replace(kw["state"], balance=49550, equity=49550, realized_today=-450)
-    assert d.reconsider(x["id"], feeds, now, resolutions={"REAPER:objection": "Price is 0.4 ATR from the 20 EMA"}, **(kw | {"state": spent}))["state"] == "REJECTED"
+    spent = replace(kw["account"], trades=(ClosedTrade(now - timedelta(minutes=30), -375.0, 125.0),))
+    assert d.reconsider(x["id"], feeds, now, resolutions={"REAPER:objection": "Price is 0.4 ATR from the 20 EMA"}, **(kw | {"account": spent}))["state"] == "REJECTED"
 
 
 def test_open_plans_expire_or_invalidate():
@@ -155,7 +154,7 @@ def test_an_objection_filed_later_counts(day):
     with pytest.raises(ValueError):
         desk.object(pid, "REAPER", "minor", "not strong enough to file here", now)
     assert desk.object(pid, "REAPER", "significant", "Three bullish gaps sit directly under the entry", now)["state"] == "ARMED"
-    kw = {"rules": demo.rules(now.date()), "state": AccountState("DEMO", now, 50000, 50000, 50000, 0.0), "replay": True}
+    kw = {"account": Account(demo.SIZE), "replay": True}
     assert desk.reconsider(pid, feeds, now, **kw)["state"] == "ARMED"
     assert desk.object(pid, "SPECTRE", "critical", "The 1H structure has just turned long", now)["state"] == "REJECTED"
     with pytest.raises(ValueError, match="cannot be reopened"):

@@ -22,6 +22,21 @@ def ny(dt: datetime) -> datetime:
     return dt.astimezone(NY)
 
 
+def recent(s: str, before: datetime) -> datetime:
+    """A New York time the founder typed: "10:05" is the last 10:05 up to `before`; a full date and time is used as given."""
+    try:
+        t = time.fromisoformat(s.zfill(5))
+    except ValueError:
+        t = datetime.fromisoformat(s)
+        return t.replace(tzinfo=NY) if t.tzinfo is None else ny(t)
+    out = datetime.combine(ny(before).date(), t, NY)
+    if out > before:
+        out = datetime.combine(ny(before).date() - timedelta(days=1), t, NY)
+        if before - out > timedelta(hours=20):      # far more likely a slip than a trade from yesterday
+            raise ValueError(f"{s} is later than {ny(before):%H:%M}. For an older trade, type the full date and time")
+    return out
+
+
 def trade_date(dt: datetime) -> date:
     """CME trade date: the day rolls at 18:00 ET, so Sunday to Thursday evenings belong to the
     next day. The Asia session and the following New York session share one daily loss limit."""

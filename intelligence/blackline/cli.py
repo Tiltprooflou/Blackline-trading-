@@ -14,12 +14,12 @@ import yaml
 
 from . import ROOT, state as st
 from .clock import NY, session_at, trade_date
-from .config import accounts, founder, raw, scoring, var_dir
+from .config import founder, raw, scoring, var_dir
 from .contracts import front_month, spec
 from .desk import Desk, added_events, briefing, event_status
 from .events import scheduled
 from .ledger import Ledger
-from .risk import Proposal, evaluate
+from .risk import Account, Proposal, evaluate, limits, monitor, widest_stops
 
 
 def load_env(p: Path = ROOT / ".env"):
@@ -42,35 +42,21 @@ def show(x):
 class App:
     def __init__(self):
         self.live, self.shadow, self.research = st.books()
-        self.cfg, self.acc = founder(), accounts()
+        self.cfg = founder()
         self.desk = Desk(self.cfg, scoring(), self.live, self.shadow)
-
-    def account(self, a, now):
-        rules = st.account(self.acc, getattr(a, "account", None))
-        return rules, None if rules is None else st.account_state(self.live, rules.id, now, self.cfg)
-
-    @property
-    def days(self):
-        return self.acc.max_verification_age_days if self.acc else 30
 
     # ---- desk ----
     def status(self, a):
         now = datetime.now(NY)
         sess, may = session_at(now, self.cfg)
         ev = event_status(self.live, self.cfg, now)
-        rules, state = self.account(a, now)
         print(f"{now:%Y-%m-%d %H:%M} ET   trade date {trade_date(now)}   session {sess or 'none'}   entries {'allowed' if may and not ev.blocks_entries else 'not allowed'}")
         print("Events   " + ("GREEN: " if ev.level == "GREEN" else "") + "; ".join(ev.reasons))
         feeds = st.stored_feeds(self.live)
         for m in self.cfg.instruments:
             h = feeds[m].health(now, self.cfg, False) if m in feeds else None
             print(f"Feed {m}  " + ("NOT CONNECTED: no bars stored" if h is None else "ready" if h["ok"] else "SUSPENDED: " + "; ".join(h["problems"])))
-        if rules is None:
-            print("Account  NOT SET: copy config/accounts.example.yaml to config/accounts.yaml")
-        else:
-            age = None if state is None else (now - state.as_of).total_seconds()
-            print(f"Account  {rules.id}: rules {'verified ' + str(rules.verified_on) if rules.verified_on else 'NOT VERIFIED'}, "
-                  + ("no snapshot" if age is None else f"snapshot {age / 60:.0f} min old" + (" (too old)" if age > self.cfg.data.max_account_age_sec else "")))
+        self.standing(now)
         ok, why = self.live.verify()
         print(f"Ledger   {'intact' if ok else 'DAMAGED'}: {why}")
         for k, v in st.integrations().items():
@@ -80,46 +66,43 @@ class App:
         """One desk cycle. With --at it is a replay in a temporary ledger, so practice never enters the live record."""
         now, desk = when(a.at), self.desk
         feeds = st.stored_feeds(self.live, now if a.at else None)
-        rules, state = self.account(a, now)
+        account = st.account(self.live, self.cfg, now)
         if a.at:
             led = Ledger()
             led.append("calendar.confirmed", {"trade_date": trade_date(now).isoformat(), "by": "replay"}, "FOUNDER", ts=now)
             for r in self.live.records("fundamental"):
                 led.append("fundamental", r["payload"], r["actor"], ts=now)
             desk = Desk(self.cfg, scoring(), led, Ledger(book="shadow"))
-            if rules:
-                b = rules.starting_balance
-                from .risk import AccountState
-                rules, state = rules.model_copy(update={"verified_on": now.date()}), AccountState(rules.id, now, b, b, b, 0.0)
+            size = st.account_size(self.live, datetime.now(NY))
+            account = Account(size) if size else None
         council = None
         if a.llm:
             if not raw("agents.yaml")["enabled"]:
                 sys.exit("Language models are off. Set enabled: true in config/agents.yaml first. Each round costs money.")
             from .agents import Council
             council = Council(desk.led)
-        return desk, feeds, rules, state, now, desk.cycle(feeds, now, rules=rules, state=state, verification_days=self.days, replay=bool(a.at), council=council)
+        return desk.cycle(feeds, now, account=account, replay=bool(a.at), council=council)
 
     def brief(self, a):
-        _, _, _, _, _, r = self.cycle(a)
+        r = self.cycle(a)
         if a.json:
             return show({k: v for k, v in r.items() if k != "packets"})
         if a.at:
-            print("REPLAY. Hypothetical flat account at its starting balance. Nothing was recorded.")
+            print("REPLAY with your account size and no trades taken. Nothing was recorded.")
         print(briefing(r, self.cfg))
 
     def packet(self, a):
-        _, _, _, _, _, r = self.cycle(argparse.Namespace(at=a.at, llm=False, account=None))
+        r = self.cycle(argparse.Namespace(at=a.at, llm=False, account=None))
         if a.market not in r["packets"]:
             sys.exit(f"No bars stored for {a.market}.")
         show(r["packets"][a.market])
 
     def check(self, a):
         now = datetime.now(NY)
-        rules, state = self.account(a, now)
         sp = spec(a.symbol)
         p = Proposal(a.symbol, {"long": 1, "short": -1}[a.side], a.entry, a.stop, a.target, a.qty, a.plan or f"manual-{now:%Y%m%d-%H%M%S}", now,
                      a.contract or (front_month(a.symbol, trade_date(now)) if sp else None))
-        d = evaluate(p, rules, state, self.cfg, events=event_status(self.live, self.cfg, now), now=now, max_verification_age_days=self.days)
+        d = evaluate(p, st.account(self.live, self.cfg, now), self.cfg, events=event_status(self.live, self.cfg, now), now=now)
         self.live.append("risk.decision", {"proposal": asdict(p), "decision": d.as_dict()}, "FORTRESS", ref=p.thesis_id, ts=now)
         print(f"{d.verdict}" + (f" up to {d.max_qty}" if d.max_qty else "") + f"   {a.symbol} {a.side} {a.entry:.10g} stop {a.stop:.10g} target {a.target:.10g}   id {p.thesis_id}")
         n = d.numbers
@@ -139,15 +122,14 @@ class App:
 
     def resolve(self, a):
         now = datetime.now(NY)
-        rules, state = self.account(a, now)
-        d = self.desk.reconsider(a.plan, st.stored_feeds(self.live), now, rules=rules, state=state, resolutions={a.conflict: a.evidence}, verification_days=self.days)
+        d = self.desk.reconsider(a.plan, st.stored_feeds(self.live), now, account=st.account(self.live, self.cfg, now), resolutions={a.conflict: a.evidence})
         print(f"{a.plan}: {d['state']}. {d['reasons'][0]}")
 
     def decide(self, a):
-        if a.plan not in self.desk.states():
-            sys.exit(f"No plan {a.plan}.")
+        if st.idea(self.live, a.plan) is None:
+            sys.exit(f"No plan or check with the id {a.plan}.")
         self.live.append("founder.decision", {"action": a.action.upper(), "why": a.why}, "FOUNDER", ref=a.plan)
-        print(f"Recorded: {a.action.upper()} {a.plan}. This is a note. No order was placed.")
+        print(f"Recorded: {a.action.upper()} {a.plan}. This is a note. No order was placed." + (" Log the result with `blackline trade` when it closes: no other trade is approved until you do." if a.action == "taken" else ""))
 
     # ---- inputs ----
     def bars(self, a):
@@ -155,15 +137,35 @@ class App:
         if a.source not in self.cfg.data.licensed_sources:
             print(f"'{a.source}' is not in data.licensed_sources. Replay and backtests work. Live briefings stay suspended until you confirm the licence and add it.")
 
-    def snap(self, a):
+    def account(self, a):
+        """Your account size and the limits that follow from it."""
         now = datetime.now(NY)
-        rules = st.account(self.acc, a.account)
-        if rules is None:
-            sys.exit("No such account in config/accounts.yaml.")
-        pos = [st.exposure(x) for x in json.loads(a.positions)]
-        self.live.append("account.snapshot", {"account_id": rules.id, "as_of": now.isoformat(), "balance": a.balance, "equity": a.balance if a.equity is None else a.equity, "high_water_mark": a.high,
-                                              "realized_today": a.realized, "open_positions": [asdict(x) for x in pos], "pending_entries": json.loads(a.pending)}, "FOUNDER", ref=rules.id, ts=now)
-        print(f"Snapshot for {rules.id} recorded at {now:%H:%M:%S} ET. It is valid for {self.cfg.data.max_account_age_sec / 60:.0f} minutes.")
+        if a.size is not None:
+            start = st.set_size(self.live, self.cfg, now, a.size)
+            if start != trade_date(now):
+                print(f"Recorded. You are down, so the bigger size starts on {start:%A %B %d}. Until then the old limits stand. From that day:")
+        size = a.size if a.size is not None else st.account_size(self.live, now)
+        if size is None:
+            sys.exit("No account size is set. Example for a $25,000 account: blackline account 25000")
+        lim, r = limits(size, self.cfg), self.cfg.risk
+        print(f"Account size ${size:,.0f}. It stays on this computer.")
+        print(f"  Per trade   ${lim.per_trade:,.2f}   ({r.risk_per_trade_pct:.10g}%)")
+        print(f"  Per day     ${lim.daily:,.2f}   ({r.daily_loss_pct:.10g}%)")
+        print(f"  Per week    ${lim.weekly:,.2f}   ({r.weekly_stop_after_daily_limits:.10g} daily limits)")
+        print("Widest stop one contract can carry: " + ", ".join(f"{k} {v:.10g} points" if v else f"{k} none" for k, v in widest_stops(size, self.cfg).items()) + ".")
+        print("The percentages are in config/founder.yaml. Change the size here when your balance changes.")
+
+    def standing(self, now):
+        account = st.account(self.live, self.cfg, now)
+        if account is None:
+            return print("Risk     NO ACCOUNT SIZE: run `blackline account 25000` with your own size")
+        k = monitor(account, self.cfg, now)
+        print(f"Day      {k['day_pnl']:+.2f}, {k['day_left']:.2f} of {k['limits']['daily']:.2f} left. At most {k['limits']['per_trade']:.2f} a trade.")
+        print(f"Week     {k['week_pnl']:+.2f}, {k['week_left']:.2f} of {k['limits']['weekly']:.2f} left.")
+        if k["session"]:
+            print(f"Trades   {k['session_trades']} of {k['session_limit']} used this session")
+        for x in k["stops"]: print(f"STOP     {x}")
+        for x in k["alerts"]: print(f"ALERT    {x}")
 
     def calendar(self, a):
         now = datetime.now(NY)
@@ -197,21 +199,24 @@ class App:
         print(r["status"], *r["flags"], r["suggestion"], sep="\n")
 
     def trade(self, a):
-        from .journal import Trade
-        d = yaml.safe_load(Path(a.file).read_text())
-        for x in d if isinstance(d, list) else [d]:
-            t = Trade.model_validate(x | {"source": "manual"})
-            self.live.append("trade", t.model_dump(mode="json"), "FOUNDER", ref=t.id)
-            print(f"{t.id}: {t.pnl:+.2f} USD" + (f", {t.r:+.2f}R" if t.r is not None else ", no stop recorded") + " (manual, unverified)")
+        now = datetime.now(NY)
+        t = st.log_trade(self.live, self.cfg, now, st.Result(symbol=a.symbol, side=a.side, entry=a.entry, exit=a.exit, qty=a.qty, stop=a.stop, opened=a.opened, closed=a.closed, a_plus=a.a_plus,
+                                                             commission=a.commission, plan=a.plan, notes=a.notes, fix=a.fix))
+        print(f"{'Corrected' if a.fix else 'Logged'} {t.id}: {t.symbol} {a.side} {t.qty}, {t.pnl:+.2f} USD after costs, {t.r:+.2f}R" + (f", for {t.decision_id}" if t.decision_id else ""))
+        self.standing(now)
+
+    def undo(self, a):
+        st.remove_trade(self.live, a.id, a.why)
+        print(f"{a.id} no longer counts. The audit record keeps it and your reason.")
+        self.standing(datetime.now(NY))
 
     def imports(self, a):
-        from .journal import import_csv
-        good, bad = import_csv(a.file, yaml.safe_load(Path(a.map).read_text()), account_id=a.account, tz=a.tz)
-        have = {t.id for t in st.trades(self.live)}
-        new = [t for t in good if t.id not in have]
+        from .journal import import_csv, match_logged
+        good, bad = import_csv(a.file, yaml.safe_load(Path(a.map).read_text()), tz=a.tz)
+        new, matched = match_logged(good, st.trades(self.live))
         for t in new:
             self.live.append("trade", t.model_dump(mode="json"), "ECHO", ref=t.id)
-        print(f"{len(new)} imported, {len(good) - len(new)} already on file, {len(bad)} unreadable. Net of new trades {sum(t.pnl for t in new):+.2f} USD. Compare it with your statement.")
+        print(f"Confirmed {matched} you logged, added {len(new) - matched} new, skipped {len(good) - len(new)} already on file, could not read {len(bad)}. Compare the total with your statement: {sum(t.pnl for t in good):+.2f} USD in this file.")
         print(*bad, sep="\n")
 
     def journal(self, a):
@@ -221,14 +226,15 @@ class App:
             d = trade_date(datetime.now(NY)) if a.day == "today" else datetime.fromisoformat(a.day).date()
             day = [t for t in ts if trade_date(t.exit_time) == d]
             return show(discipline(day, self.cfg) if day else {"trade_date": str(d), "trades": 0})
-        show(performance(ts, self.cfg, only_verified=not a.include_manual))
+        show(performance(ts, self.cfg, only_verified=a.confirmed))
 
     def milestone(self, a):
         from .journal import milestone
         if a.payout:
             self.live.append("payout", {"date": a.date or datetime.now(NY).date().isoformat(), "amount": a.payout}, "FOUNDER")
         m = self.cfg.milestone
-        show(milestone(m.monthly_payout_usd, m.profit_split, self.cfg.risk.max_risk_per_trade_usd or self.cfg.risk.max_daily_loss_usd))
+        size = st.account_size(self.live, datetime.now(NY))
+        show(milestone(m.monthly_payout_usd, m.profit_split, limits(size, self.cfg).per_trade if size else None, size))
 
     def shadows(self, a):
         for m, f in st.stored_feeds(self.live).items():
@@ -249,8 +255,11 @@ class App:
         models, family = a.models.split(",") if a.models else None, f"{a.market}:{a.models or 'all'}"
         what = {"market": a.market, "models": a.models or "all", "params": a.params or "", "data": a.source}
         params = Params(**json.loads(a.params)) if a.params else Params()
+        size = a.size or st.account_size(self.live, datetime.now(NY))
+        if not size:
+            sys.exit("Your limits depend on an account size. Set it with `blackline account`, or pass --size for this test.")
         n = lab.trial(family, what)
-        run = dict(commission=a.commission, models=models, params=params)
+        run = dict(commission=a.commission, size=size, models=models, params=params)
         if a.open_holdout:
             lab.open_holdout(family, a.source, cut, ctx.t[-1].date(), a.hypothesis or "")
             t = bt.simulate(ctx, micro, self.cfg, scoring(), start=cut, **run)
@@ -261,8 +270,7 @@ class App:
                "hurdle_t": round(bt.hurdle(n), 2), "verdict": bt.verdict(m, n), "metrics": m,
                **{f"by_{k}": {g: {j: v[j] for j in ("trades", "sample", "win_rate", "expectancy_r") if j in v} for g, v in bt.breakdown(t, k).items()} for k in ("model", "session", "hour", "regime", "grade")}}
         if len(t) >= 30:
-            r = self.cfg.risk
-            rep["monte_carlo_50k_example"] = bt.monte_carlo(t.r.to_numpy(), risk_usd=r.max_risk_per_trade_usd or r.max_daily_loss_usd, drawdown=2000, target=3000)
+            rep["lose_10_percent_before_making_10"] = bt.monte_carlo(t.r.to_numpy(), risk_usd=limits(size, self.cfg).per_trade, drawdown=size / 10, target=size / 10, trailing=False)
             rep["score_vs_outcome"] = {k: v for k, v in bt.score_calibration(t).items() if k != "by_grade"}
         self.research.append("report", {"title": family} | what | {k: rep[k] for k in ("part", "verdict", "variants_tried", "hurdle_t", "metrics")}, "QUANT")
         show(rep)
@@ -326,33 +334,35 @@ def parser() -> argparse.ArgumentParser:
             p.add_argument(*names, **kw)
         p.set_defaults(fn=fn)
     arg = lambda *n, **k: (n, k)
-    acct = arg("--account", help="account id from config/accounts.yaml (default: the first)")
     at = arg("--at", help='replay at "YYYY-MM-DD HH:MM" New York time')
     market = arg("market", choices=raw("founder.yaml")["instruments"])
     flag = lambda n, h: arg(n, action="store_true", help=h)
 
-    cmd("status", App.status, "is everything ready?", acct)
-    cmd("brief", App.brief, "run one desk cycle and print the briefing", acct, at, flag("--llm", "add the language-model council (costs money)"), flag("--json", "full result"))
+    cmd("status", App.status, "is everything ready, and where do you stand?")
+    cmd("brief", App.brief, "run one desk cycle and print the briefing", at, flag("--llm", "add the language-model council (costs money)"), flag("--json", "full result"))
     cmd("packet", App.packet, "evidence for one market, with no plan in it", market, at)
     cmd("check", App.check, "ask FORTRESS about one trade", arg("symbol"), arg("side", choices=["long", "short"]), arg("entry", type=float), arg("stop", type=float), arg("target", type=float),
-        arg("--qty", type=int, default=1), arg("--plan"), arg("--contract", help="e.g. MNQH2027"), acct)
+        arg("--qty", type=int, default=1), arg("--plan"), arg("--contract", help="e.g. MNQH2027"))
     cmd("object", App.object, "file an objection against an open plan", arg("plan"), arg("agent"), arg("level", choices=["significant", "critical"]), arg("evidence"))
-    cmd("resolve", App.resolve, "settle a conflict with evidence and judge the plan again", arg("plan"), arg("conflict", help="e.g. REAPER:objection"), arg("evidence"), acct)
-    cmd("decide", App.decide, "record what you did with a plan", arg("plan"), arg("action", choices=["taken", "skipped"]), arg("--why", required=True))
+    cmd("resolve", App.resolve, "settle a conflict with evidence and judge the plan again", arg("plan"), arg("conflict", help="e.g. REAPER:objection"), arg("evidence"))
+    cmd("decide", App.decide, "record what you did with a plan or a check", arg("plan"), arg("action", choices=["taken", "skipped"]), arg("--why", required=True))
     cmd("bars", App.bars, "store 5M bars from a CSV", market, arg("file"), arg("--source", required=True), arg("--tz", default="UTC", help="time zone of times without an offset"))
-    cmd("account", App.snap, "record an account snapshot", arg("action", choices=["snapshot"]), arg("--balance", type=float, required=True), arg("--equity", type=float), arg("--high", type=float, required=True, help="high-water mark, by your firm's method"),
-        arg("--realized", type=float, required=True, help="realized today, after costs"), arg("--positions", default="[]", help='JSON: [{"symbol":"MNQ","side":1,"qty":1,"entry":25000,"stop":24980}]'), arg("--pending", default="[]"), acct)
+    cmd("account", App.account, "set your account size and see your limits", arg("size", type=float, nargs="?", help="in dollars, e.g. 25000. Leave out to see the current limits"))
     cmd("calendar", App.calendar, "event calendar", arg("action", choices=["show", "confirm", "add"]), arg("--name"), arg("--at"), arg("--impact", choices=["high", "medium", "low"]), arg("--source"), arg("--days", type=int, default=7))
     cmd("outlook", App.outlook, "record a reviewed fundamental outlook", market, arg("bias", choices=["long", "short", "neutral"]), arg("--why", required=True), arg("--invalidation", required=True))
     cmd("disruption", App.disruption, "raise or clear a RED status", arg("text", nargs="?", default="Unspecified disruption"), flag("--clear", "conditions are normal again"))
     cmd("readiness", App.readiness, "pre-session check", arg("--sleep", type=float, required=True), arg("--stress", type=int, choices=range(1, 6), required=True), flag("--plan-written", "today's plan is written"),
         flag("--calendar-reviewed", "today's calendar is reviewed"), flag("--distractions", "something will compete for attention"))
-    cmd("trade", App.trade, "log a closed trade from a YAML file (unverified)", arg("file"))
-    cmd("import", App.imports, "import closed trades from a broker CSV", arg("file"), arg("--map", required=True, help="YAML: our field name to the file's column name"), arg("--account", required=True), arg("--tz", required=True))
-    cmd("journal", App.journal, "performance, or one day's discipline score", arg("--day", help="YYYY-MM-DD or today"), flag("--include-manual", "include unverified trades"))
+    cmd("trade", App.trade, "log a closed trade", arg("symbol", type=str.upper), arg("side", choices=["long", "short"]), arg("entry", type=float), arg("exit", type=float), arg("--stop", type=float, required=True, help="your first stop"),
+        arg("--opened", required=True, help='New York time, e.g. 10:05, or "2027-01-12 10:05"'), arg("--closed", help="empty = now"), arg("--qty", type=int, default=1), flag("--a-plus", "an A+ setup by your own standard: a win ends your trade date"),
+        arg("--plan", help="the plan or check it came from. Found by itself when only one is open"), arg("--commission", type=float, help="whole trade, both sides. Empty = the rate in config/founder.yaml"), arg("--notes", default=""),
+        arg("--fix", metavar="ID", help="replace a trade you logged wrong"))
+    cmd("undo", App.undo, "take a logged trade out of the count", arg("id"), arg("--why", required=True))
+    cmd("import", App.imports, "import closed trades from a broker CSV and match them to the ones you logged", arg("file"), arg("--map", required=True, help="YAML: our field name to the file's column name"), arg("--tz", required=True))
+    cmd("journal", App.journal, "performance, or one day's discipline score", arg("--day", help="YYYY-MM-DD or today"), flag("--confirmed", "only trades a broker export has confirmed"))
     cmd("milestone", App.milestone, "what the payout goal implies", arg("--payout", type=float, help="record a payout you received"), arg("--date"))
     cmd("shadow", App.shadows, "hypothetical results of untraded setups")
-    cmd("backtest", App.backtest, "test the entry models on historical bars", market, arg("file"), arg("--source", required=True), arg("--commission", type=float, required=True, help="all-in, per side, per micro"),
+    cmd("backtest", App.backtest, "test the entry models on historical bars", market, arg("file"), arg("--source", required=True), arg("--commission", type=float, required=True, help="all-in, per side, per micro"), arg("--size", type=float, help="account size for this test. Empty = yours"),
         arg("--holdout-from", required=True, help="YYYY-MM-DD: everything from here on stays sealed"), arg("--models", help="e.g. M4 or M1,M7"), arg("--params", help='JSON, e.g. {"min_stop_atr": 0.75}'), arg("--tz", default="UTC"),
         flag("--open-holdout", "use the sealed data once"), arg("--hypothesis"))
     cmd("log", App.log, "read the audit record", arg("--kind"), arg("--ref"), arg("--limit", type=int, default=20), flag("--shadow", "the shadow book"))

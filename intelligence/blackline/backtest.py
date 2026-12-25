@@ -23,6 +23,7 @@ from .contracts import Spec, spec
 from .features import Ctx, DAY0
 from .ledger import Ledger, digest
 from .regime import HALT, compute as compute_regime
+from .risk import limits as money
 from .scoring import score
 from .setups import Candidate, Params, detect
 
@@ -89,21 +90,28 @@ def play(ctx: Ctx, c: Candidate, first: int, *, last: int | None = None, max_hol
     return Fill("open", e, None, fill, mae=mae, mfe=mfe)
 
 
-def simulate(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, *, commission: float, models=None, params: Params | None = None,
+def simulate(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, *, commission: float, size: float | None = None, models=None, params: Params | None = None,
              start: date | None = None, end: date | None = None, limits: bool = True, min_score: float | None = None) -> pd.DataFrame:
     """Trades taken by the rules on `symbol` (use the micro). `limits` applies the founder's session,
-    cooldown, trade-count, daily-loss, no-size-up, A+ and volatility rules. Signals come from ctx's market prices."""
+    cooldown, trade-count, daily and weekly loss, no-size-up, A+ and volatility rules, and needs an account `size`.
+    Signals come from ctx's market prices."""
+    if limits and not size:
+        raise ValueError("an account size is needed to apply the founder's limits")
+    lim = money(size, cfg) if limits else None
     sp, reg = spec(symbol), compute_regime(ctx)
     day0 = pd.Timestamp("1970-01-01")
     lo = (pd.Timestamp(start) - day0).days if start else -1
     hi = (pd.Timestamp(end) - day0).days if end else 10**9
     rows, busy, r = [], -1, cfg.risk
-    day, dpnl, last_loss, stopped, counts, last_risk = None, 0.0, -10**9, False, {}, None
+    day, dpnl, last_loss, stopped, counts, last_risk, lost = None, 0.0, -10**9, False, {}, None, False
+    wk, wpnl = None, 0.0
     for i in range(60, ctx.n - 1):
         if i <= busy or not lo <= ctx.day[i] <= hi:
             continue
         if ctx.day[i] != day:
-            day, dpnl, last_loss, stopped, counts, last_risk = ctx.day[i], 0.0, -10**9, False, {}, None
+            day, dpnl, last_loss, stopped, counts, last_risk, lost = ctx.day[i], 0.0, -10**9, False, {}, None, False
+            if (w := (int(day) + 3) // 7) != wk:             # day 0 was a Thursday, so weeks start on Monday
+                wk, wpnl = w, 0.0
         when = ctx.t[i + 1].to_pydatetime()
         sess, may = session_at(when, cfg)
         if limits and (not may or stopped or counts.get(sess, 0) >= r.max_trades_per_session or (i + 1 - last_loss) * 5 < r.cooldown_after_loss_min):
@@ -120,10 +128,12 @@ def simulate(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, *, commission: fl
         dist = abs(c.entry - c.stop)
         slip = sp.slippage_ticks["overnight"] * sp.tick_value
         unit = sp.ticks(dist) * sp.tick_value + 2 * commission + 2 * slip
-        budget = min(r.max_risk_per_trade_usd or r.max_daily_loss_usd, r.max_daily_loss_usd + min(0.0, dpnl))
-        if limits and r.no_size_up_after_loss and dpnl < 0 and last_risk:
-            budget = min(budget, last_risk * unit / (dist * sp.point_value))
-        qty = min(floor(budget / unit + 1e-9), cfg.baseline_contracts.get(symbol, 1) or 1) if limits else 1
+        qty = 1
+        if limits:
+            budget = min(lim.per_trade, lim.daily + min(0.0, dpnl), lim.weekly + min(0.0, wpnl))
+            if r.no_size_up_after_loss and last_risk and (lost or dpnl < 0):
+                budget = min(budget, last_risk * unit / (dist * sp.point_value))
+            qty = min(floor(budget / unit + 1e-9), cfg.baseline_contracts.get(symbol, 1) or 1)
         if qty < 1:
             continue
         f = play(ctx, c, i + 1)
@@ -133,7 +143,7 @@ def simulate(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, *, commission: fl
             continue
         busy = f.exit_bar
         pnl = f.points * sp.point_value * qty - 2 * commission * qty
-        dpnl += pnl
+        dpnl, wpnl, lost = dpnl + pnl, wpnl + pnl, pnl < 0
         counts[sess] = counts.get(sess, 0) + 1
         if pnl < 0:
             last_loss = f.exit_bar + 1
@@ -201,10 +211,10 @@ def verdict(m: dict, trials: int) -> str:
     return "EDGE SUPPORTED ON THIS SAMPLE: confirm on the sealed holdout, then in shadow mode"
 
 
-def walk_forward(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, grid: list[Params], *, commission: float, models=None,
+def walk_forward(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, grid: list[Params], *, commission: float, size: float, models=None,
                  train_days: int = 60, test_days: int = 20) -> dict:
     """Pick the best parameters on each training window, then trade the next unseen window with them."""
-    runs = [simulate(ctx, symbol, cfg, sc, commission=commission, models=models, params=p) for p in grid]
+    runs = [simulate(ctx, symbol, cfg, sc, commission=commission, size=size, models=models, params=p) for p in grid]
     days = sorted({(pd.Timestamp("1970-01-01") + pd.Timedelta(days=int(d))).date() for d in ctx.day})
     folds, oos = [], []
     for a in range(0, len(days) - train_days - test_days + 1, test_days):
@@ -224,11 +234,11 @@ def walk_forward(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, grid: list[Pa
     return {"folds": folds, "out_of_sample": m, "efficiency": None if eff is None else round(float(eff), 2), "trials": len(grid)}
 
 
-def sensitivity(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, *, name: str, values: list, commission: float, models=None) -> dict:
+def sensitivity(ctx: Ctx, symbol: str, cfg: Founder, sc: Scoring, *, name: str, values: list, commission: float, size: float, models=None) -> dict:
     """A real edge survives small changes. One good value surrounded by bad ones is a fluke."""
     rows = {}
     for v in values:
-        m = metrics(simulate(ctx, symbol, cfg, sc, commission=commission, models=models, params=Params(**{name: v})))
+        m = metrics(simulate(ctx, symbol, cfg, sc, commission=commission, size=size, models=models, params=Params(**{name: v})))
         rows[str(v)] = {"trades": m["trades"], "expectancy_r": m.get("expectancy_r")}
     e = [x["expectancy_r"] for x in rows.values() if x["expectancy_r"] is not None]
     return {"parameter": name, "values": rows, "share_positive": round(float(np.mean([x > 0 for x in e])), 2) if e else None}

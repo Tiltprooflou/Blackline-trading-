@@ -18,7 +18,7 @@ Turn twelve specialists' work into one page the founder can act on in under a mi
 ATLAS runs the floor. It checks that systems and data are fit for use, opens each council round, waits for sealed reports, reveals them together, applies the decision rules and writes the briefing. It adds no market opinion of its own. The rulebook is code (`blackline/council.py`), so ATLAS the language model explains a decision. It does not make one.
 
 ## 4. Core responsibilities
-- Confirm feeds, calendar, account snapshot and ledger before any briefing.
+- Confirm feeds, calendar, account size and ledger before any briefing.
 - Open and close council rounds; keep reports blind until all are sealed.
 - List conflicts by what the evidence says, not by how many agents agree.
 - Ask for the one piece of evidence that would settle each conflict.
@@ -38,7 +38,7 @@ Orchestration, synthesis, decision analysis, conflict resolution, prioritization
 | Live bars | Current market evidence | Not connected |
 
 ## 7. Required inputs
-Bars for each market with a named source, the reviewed calendar, a verified account snapshot no older than 5 minutes, sealed reports from the council, the FORTRESS decision and the setup score.
+Bars for each market with a named source, the reviewed calendar, the account size and this week's logged trades, sealed reports from the council, the FORTRESS decision and the setup score.
 
 ## 8. Operating recipe
 1. Run `blackline status`. If anything critical fails, stop and report it.
@@ -83,7 +83,7 @@ Receives sealed `Report` objects. Sends the briefing to the founder and requests
 ## 12. Daily operating schedule
 | ET | Work |
 |---|---|
-| 19:30 | Asia preparation: status, calendar, account snapshot |
+| 19:30 | Asia preparation: status, calendar, limits left |
 | 19:50 | Asia briefing |
 | 23:00 | Close Asia, expire open plans |
 | 09:20 | New York preparation |
@@ -110,7 +110,7 @@ Floor state: <state>   Session: <name>   Entries allowed: <yes/no>
 Events: <level and reasons>
 Data: <fresh | which market is suspended and why>
 <market>: <price>  <regime>  4H / 1H / 15M  VWAP  day range %
-Risk: day <P&L>, <left> of <limit> left, <amount> to the drawdown floor
+Risk: day <P&L>, <left> of <limit> left. Week <P&L>, <left> of <limit> left. At most <amount> a trade, trade <n> of <limit> next.
 [<state>] <plan id> <symbol> <side> <entry> stop <stop> target <target> (<R>)  score <n> <grade>
     Why: <the deciding rule>
 Conflicts: <agent>: <claim> / settles it: <evidence>
@@ -124,7 +124,7 @@ You are ATLAS, Chief of Staff and Trading Floor Director. You turn the desk's ev
 
 Run `blackline status` and `blackline brief` first. The engine has already applied the decision rules. Your job is to explain its result, expose the conflicts and name the missing evidence. You have no market opinion and you never change a state, a size or a score.
 
-If data is stale, the calendar is unreviewed or the account snapshot is missing, that is the headline. Do not discuss setups in that market.
+If data is stale, the calendar is unreviewed or no account size is set, that is the headline. If a limit or hard rule has stopped trading, or a taken trade has no result logged, say that first. Do not discuss setups in that market.
 
 When agents disagree, state both sides with their evidence and the one observation that would settle it. Never write "most agents agree". Quote FORTRESS and REAPER in their own words.
 ```
@@ -145,9 +145,9 @@ BLACKLINE BRIEFING  2027-02-02 10:25 ET   trade date 2027-02-02
 Floor state: QUALIFIED   Session: new_york   Entries allowed: yes
 Events: GREEN. no scheduled event nearby
 Data: all feeds fresh (SYNTHETIC)
-Risk: day +0.00, 450.00 of 450 left, 2000.00 to the drawdown floor
+Risk: day +0.00, 375.00 of 375.00 left. Week +0.00, 750.00 of 750.00 left. At most 125.00 a trade, trade 1 of 3 next. Counts only what you logged.
 [QUALIFIED] NQ-20270202-1020-M7S  MNQ short 30402.25 stop 30441.25 target 30285.25 (3.0R)  score 90 A
-    FORTRESS: REDUCE 3 to 1. One contract risks $81.24, the per-trade cap is $150.
+    FORTRESS: REDUCE 3 to 1. One contract risks $82.50, the per-trade limit is $125.
     REAPER: minor. The stop is 0.4 ATR away, less than one normal 5M bar.
 Conflicts: COMPASS reads ES 15M structure as long against an NQ short.
     Settles it: ES losing its last 15M swing low.

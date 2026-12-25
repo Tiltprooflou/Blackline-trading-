@@ -10,7 +10,7 @@ Checked on **2026-12-25**. Prices move, and several below come from third partie
 |---|---|---|---|
 | Bars | You read your TradingView chart | A licensed 5M feed posts to the desk | Trades and depth from the exchange feed |
 | Order flow | None or Mode B estimate | Mode B estimate | Mode A, genuine bid and ask volume |
-| Account | You type a snapshot | Read-only broker data | Same, reconciled daily |
+| Account | You log each trade | Same, confirmed by a CSV export | Same |
 | Agents | Claude Code, when you ask | Council on qualified setups | Same, with evaluated prompts |
 | New monthly cost | about $0 | about $200, more if CME non-display fees apply | $1,750 and up for data |
 | Works today | yes | server side is ready, no feed adapter | no |
@@ -65,11 +65,12 @@ curl -X POST http://127.0.0.1:8787/ingest/bars -H 'X-Blackline: 1' -H 'Content-T
 - **Alternatives.** Save a CSV and run `blackline bars NQ file.csv --source my-feed`.
 - **Failure recovery.** Bars older than two minutes suspend that market. It resumes when fresh bars arrive.
 
-## Broker or prop-firm account
+## Your account
 
-- **Purpose.** Replace the typed snapshot with real balances and positions.
-- **Permissions.** Read-only. Do not create a key that can trade.
-- **Setup.** **Not built.** For now: `blackline account snapshot`, and `blackline import trades.csv --map map.yaml --account eval-1 --tz America/Chicago` after the session. The map pairs our field names with your file's headers:
+- **Purpose.** Know what you have won and lost today and this week.
+- **Setup.** Nothing is connected, because you chose to log trades yourself. Set your size with `blackline account 25000`. Log each trade on the Floor page or with `blackline trade`.
+- **Permissions.** None needed. The system asks for no broker or firm login.
+- **Optional check.** Export your closed trades from your platform and run `blackline import trades.csv --map map.yaml --tz America/Chicago`. Trades you already logged are confirmed with the broker's prices and costs, and nothing counts twice. The map pairs our field names with your file's headers:
 
 ```yaml
 symbol: Contract
@@ -82,9 +83,9 @@ exit: Exit Price
 commission: Commission
 ```
 
-- **Cost.** Depends on the broker.
-- **Limitations.** Firms differ on software. Topstep and Apex, for example, have [different](https://www.jptradingcapital.com/blog/en/does-topstep-allow-bot-trading) [rules](https://blog.traderspost.io/article/apex-trader-funding-review) on automation, and both links are third-party summaries. Ask your own firm whether decision support that places no orders is allowed, and keep the answer.
-- **Failure recovery.** A snapshot older than five minutes rejects every trade.
+- **Cost.** None.
+- **Limitations.** A trade you do not log is not counted. Open profit and loss is not seen.
+- **Failure recovery.** Correct a slip with `--fix ID`, or remove a trade with `blackline undo`. The audit record keeps both versions.
 
 ## Phone alerts: Discord
 

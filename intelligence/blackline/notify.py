@@ -25,8 +25,10 @@ def messages(result: dict) -> list[tuple[str, str]]:
     for m, h in result["health"].items():
         if not h["ok"]:
             out.append((f"feed:{m}:{result['trade_date']}:{h['problems'][0].split(' ')[0]}", f"DATA {m}: {'; '.join(h['problems'])}. Recommendations for {m} are suspended."))
-    for a in (result["risk"] or {}).get("alerts", []):
-        out.append((f"risk:{result['trade_date']}:{a.split(':')[0]}", f"RISK: {a}"))
+    k = result["risk"] or {"stops": [], "alerts": []}
+    # The name of the limit, never the amounts.
+    for what in [x.split(":")[0] + " reached" for x in k["stops"] if "loss limit" in x] + [x.split(":")[0] for x in k["alerts"]]:
+        out.append((f"risk:{result['trade_date']}:{what}", f"RISK: {what}. Open the command center for the figures."))
     return out
 
 

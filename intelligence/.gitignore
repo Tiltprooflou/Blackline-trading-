@@ -1,5 +1,4 @@
 # Never commit account details, trade records, licensed market data or secrets.
-config/accounts.yaml
 .env
 var/
 *.egg-info/

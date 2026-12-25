@@ -21,7 +21,7 @@ from pydantic import Field
 
 from . import ROOT, notify, state as st
 from .clock import NY
-from .config import Strict, accounts, founder, raw, scoring
+from .config import Strict, founder, raw, scoring
 from .desk import Desk
 from .ledger import digest
 
@@ -51,10 +51,19 @@ class Choice(Strict):
     why: str = Field(min_length=3, max_length=500)
 
 
+class Size(Strict):
+    size: float
+
+
+class Removal(Strict):
+    id: str
+    why: str = Field(max_length=500)
+
+
 def create(clock=lambda: datetime.now(NY)) -> FastAPI:
     app = FastAPI(title="BLACKLINE", docs_url=None, redoc_url=None, openapi_url=None)
     lock = threading.Lock()                 # one desk, one writer
-    cfg, acc = founder(), accounts()
+    cfg = founder()
     live, shadow, research = st.books()
     desk = Desk(cfg, scoring(), live, shadow)
     app.state.live, app.state.result = live, None
@@ -79,14 +88,9 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
         if request.method != "GET" and request.headers.get("x-blackline") != "1":
             raise HTTPException(403, "missing X-Blackline header")
 
-    def account(now):
-        rules = st.account(acc)
-        return rules, None if rules is None else st.account_state(live, rules.id, now, cfg)
-
     def run(now: datetime) -> dict:
-        rules, state = account(now)
         feeds = st.stored_feeds(live, now)
-        app.state.result = r = desk.cycle(feeds, now, rules=rules, state=state, verification_days=acc.max_verification_age_days if acc else 30, council=council)
+        app.state.result = r = desk.cycle(feeds, now, account=st.account(live, cfg, now), council=council)
         notify.alert(r, live, now)
         return r
 
@@ -112,8 +116,7 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
     def get_state():
         now = clock()
         with lock:
-            rules, state = account(now)
-            return st.snapshot(desk, st.stored_feeds(live, now), app.state.result, now, research=research, rules=rules, state=state, integrations=st.integrations()) | {"tradingview": list(relayed)}
+            return st.snapshot(desk, st.stored_feeds(live, now), app.state.result, now, research=research, account=st.account(live, cfg, now), integrations=st.integrations()) | {"tradingview": list(relayed)}
 
     @app.post("/api/cycle", dependencies=[Depends(founder_only)])
     def cycle():
@@ -123,10 +126,27 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
     @app.post("/api/decide", dependencies=[Depends(founder_only)])
     def decide(c: Choice):
         with lock:
-            if c.plan not in desk.states():
+            if st.idea(live, c.plan) is None:
                 raise HTTPException(404, "no such plan")
             live.append("founder.decision", {"action": c.action, "why": c.why}, "FOUNDER", ref=c.plan, ts=clock())
         return {"recorded": True, "note": "This is a note. No order was placed."}
+
+    @app.post("/api/account", dependencies=[Depends(founder_only)])
+    def account(s: Size):
+        with lock:
+            return {"from": st.set_size(live, cfg, clock(), s.size).isoformat()}
+
+    @app.post("/api/trade", dependencies=[Depends(founder_only)])
+    def trade(x: st.Result):
+        with lock:
+            t = st.log_trade(live, cfg, clock(), x)
+            return {"id": t.id, "pnl": t.pnl, "plan": t.decision_id}
+
+    @app.post("/api/trade/remove", dependencies=[Depends(founder_only)])
+    def untrade(x: Removal):
+        with lock:
+            st.remove_trade(live, x.id, x.why)
+            return {"removed": x.id}
 
     @app.post("/ingest/bars", dependencies=[Depends(founder_only)])
     def ingest(b: Bars):
