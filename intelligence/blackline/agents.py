@@ -134,18 +134,17 @@ class FirstLook(Strict):
     would_change_it: str
 
 
-class Council:
-    """Calls Claude once per member and twice for REAPER. Any failure is reported as a missing report,
-    which holds the plan. Use it as the `council` argument of Desk.cycle."""
+class Claude:
+    """One structured question to one agent. A failure comes back as an error entry, never as an exception."""
 
-    def __init__(self, ledger: Ledger, client=None, cfg: dict | None = None):
-        self.led, self.cfg, self.agents = ledger, cfg or raw("agents.yaml"), load()
+    def __init__(self, client=None, cfg: dict | None = None):
+        self.cfg, self.agents = cfg or raw("agents.yaml"), load()
         if client is None:
             import anthropic
             client = anthropic.Anthropic(timeout=self.cfg["timeout_sec"], max_retries=1)
         self.client = client
 
-    def _ask(self, name: str, text: str, shape):
+    def ask(self, name: str, text: str, shape):
         """Returns (parsed output or None, log entry)."""
         import anthropic
         system = {"type": "text", "text": prompt(self.agents[name], council=True)}
@@ -169,6 +168,15 @@ class Council:
             return None, log | {"error": f"stopped: {m.stop_reason}"}
         return m.parsed_output, log
 
+
+class Council(Claude):
+    """Calls Claude once per member and twice for REAPER. Any failure is reported as a missing report,
+    which holds the plan. Use it as the `council` argument of Desk.cycle."""
+
+    def __init__(self, ledger: Ledger, client=None, cfg: dict | None = None):
+        super().__init__(client, cfg)
+        self.led = ledger
+
     def __call__(self, packet: dict, plan: dict) -> tuple[dict[str, Report], list[str]]:
         cfg, pid, now = self.cfg, plan["id"], datetime.fromisoformat(packet["time_et"])
         td = trade_date(now).isoformat()
@@ -183,9 +191,9 @@ class Council:
         members = [a for a in cfg["council"] if a != "REAPER"]
         reports, gaps, log, first = {}, [], {}, None
         with ThreadPoolExecutor(8) as pool:
-            jobs = {a: pool.submit(self._ask, a, f"{case}\n\n{ask}", Report) for a in members}
+            jobs = {a: pool.submit(self.ask, a, f"{case}\n\n{ask}", Report) for a in members}
             if "REAPER" in cfg["council"]:
-                jobs["REAPER first look"] = pool.submit(self._ask, "REAPER", f"{market}\n\nBlind first look. No plan has been shown to you. Give your own read of this market.", FirstLook)
+                jobs["REAPER first look"] = pool.submit(self.ask, "REAPER", f"{market}\n\nBlind first look. No plan has been shown to you. Give your own read of this market.", FirstLook)
             done = {a: j.result() for a, j in jobs.items()}
         for a, (out, entry) in done.items():
             log[a] = entry
@@ -197,7 +205,7 @@ class Council:
             else:
                 reports[a] = out
         if first:
-            out, log["REAPER"] = self._ask("REAPER", f"{case}\n<your_first_look>\n{first.model_dump_json()}\n</your_first_look>\n\n{ask}", Report)
+            out, log["REAPER"] = self.ask("REAPER", f"{case}\n<your_first_look>\n{first.model_dump_json()}\n</your_first_look>\n\n{ask}", Report)
             if out is None:
                 gaps.append(f"REAPER ({log['REAPER']['error']})")
             else:

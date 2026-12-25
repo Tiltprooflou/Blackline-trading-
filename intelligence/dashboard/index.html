@@ -105,13 +105,19 @@ select,input[type=text],input[type=password],input[type=time],input[type=datetim
 .big{font-size:clamp(40px,5vw,64px);font-weight:600;font-stretch:112%;line-height:1}
 .figs{display:flex;flex-wrap:wrap;gap:16px 44px;margin:4px 0 20px}.figs dt{font-size:13px;color:var(--ink3)}.figs dd{font-size:23px;line-height:1.25}
 .empty{color:var(--ink2);max-width:60ch}
+.count{display:inline-block;margin-left:7px;min-width:20px;padding:0 5px;background:var(--warn);color:var(--bg);font-size:13px;font-weight:600;line-height:20px;text-align:center}
+.hid{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.crew{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1.5fr) minmax(0,1fr);gap:2px 32px;padding:11px 0;border-top:1px solid var(--line)}.crew:first-child{border-top:0}
+.line{display:grid;grid-template-columns:48px 14px minmax(0,1fr);gap:0 10px;padding:6px 0;align-items:baseline;font-size:14px}.line svg{align-self:center}
+.mail summary{grid-template-columns:48px 100px minmax(0,1fr);align-items:baseline}.mail ul{padding:0 0 12px;font-size:14px;color:var(--ink2)}.mail li{overflow-wrap:anywhere}
+.long{max-height:620px;overflow-y:auto;border-top:1px solid var(--line)}
 form.gate{max-width:420px;margin:12vh auto;padding:0 24px;display:grid;gap:14px}
 @media(max-width:1100px){.mk{grid-template-columns:120px 140px minmax(0,1fr)}.mk .spark{display:none}.mk .tf{grid-column:1/-1;justify-self:start;width:236px}.desk{grid-template-columns:minmax(0,1fr)}.list{max-height:340px;margin-bottom:22px}}
 @media(max-width:820px){.cols,.lead,.two{grid-template-columns:minmax(0,1fr)}.lead section+section,.cols section+section{border-top:1px solid var(--line)}}
 @media(max-width:620px){#why{flex-basis:100%!important}main,.bar,nav{padding-inline:16px}.facts{margin-left:0;font-size:13px;gap:2px 14px}nav{gap:20px}
 .mk{grid-template-columns:minmax(0,1fr) auto;gap:8px 16px}.mk .range,.mk .tf{grid-column:1/-1;width:100%}
 .part{grid-template-columns:minmax(0,1fr) 56px}.part .track{grid-column:1/-1}.part .ev{grid-column:1/-1}
-.rep summary{grid-template-columns:minmax(0,1fr) auto}.rep summary .sum{grid-column:1/-1}.st{grid-template-columns:minmax(0,1fr)}
+.crew{grid-template-columns:minmax(0,1fr)}.rep summary{grid-template-columns:minmax(0,1fr) auto}.mail summary{grid-template-columns:48px minmax(0,1fr)}.rep summary .sum{grid-column:1/-1}.st{grid-template-columns:minmax(0,1fr)}
 .prices{grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px 18px}
 .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px;border:0;padding:3px 0;text-align:left!important}.stack td:before{content:attr(data-l);color:var(--ink3);font-size:13px}}
 </style>
@@ -134,11 +140,12 @@ const h=(tag,at,...kids)=>{const [t,...c]=tag.split('.'),e=document.createElemen
 const s=(t,at,...kids)=>{const e=document.createElementNS(NS,t);for(const k in at)if(at[k]!=null)e.setAttribute(k,at[k]);return add(e,kids)}
 const live=!window.__SNAPSHOT__
 let D=window.__SNAPSHOT__, view=(location.hash.slice(1)||'floor'), mk=null, pick=null, filt='All', cut=null, layers={Levels:true,Gaps:true,Quartiles:false,VWAP:true}
-const VIEWS=[['floor','Floor'],['map','Map'],['plans','Plans'],['review','Review'],['system','Research and system']]
+const VIEWS=[['floor','Floor'],['agents','Agents'],['map','Map'],['plans','Plans'],['review','Review'],['system','Research and system']]
 const usd=(x,sg)=>x==null?'n/a':(x<0?'\u2212':sg&&x>0?'+':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 const px=(x,m)=>{const t=D.markets[m]?.tick??.25;return Number(x).toLocaleString('en-US',{minimumFractionDigits:t>=1?0:t===.1?1:2,maximumFractionDigits:t>=1?0:t===.1?1:2})}
 const R=x=>x==null?'n/a':(x>0?'+':x<0?'\u2212':'')+Math.abs(x).toFixed(2)+'R', pc=x=>x==null?'n/a':Math.round(x*100)+'%'
 const et=(t,o)=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23',...o}).format(new Date(t))
+const dayName=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'})
 const words=x=>String(x).replaceAll('_',' ')
 // State is a shape plus a word, so it never depends on color.
 const SHAPE={go:['var(--up)','M1 5.5 4 8.5 10 2'],stop:['var(--down)','M2 2 9 9M9 2 2 9'],wait:['var(--warn)','M5.5 1v6M5.5 9.3v.4'],none:['var(--ink3)','M1.5 5.5h8']}
@@ -219,7 +226,8 @@ function markets(){
 function calendar(){
   const e=D.events
   return sec('Economic calendar',null,h('p',null,chip({GREEN:'go',YELLOW:'wait'}[e.level]||'stop',h('b',null,e.level)),e.level==='GREEN'&&' Nothing scheduled nearby.'),e.level!=='GREEN'&&h('ul.why',null,e.reasons.map(x=>h('li',null,x))),
-    h('p.small.dim',{style:'margin:6px 0 12px'},(e.calendar_confirmed?'You reviewed this trade date\u2019s calendar. ':'Not reviewed for this trade date. Entries stay blocked until you confirm it. ')+e.coverage),
+    h('p.small.dim',{style:'margin:6px 0 12px'},(e.calendar_confirmed?'You reviewed this trade date\u2019s calendar. ':'Not reviewed for this trade date. Entries stay blocked until you confirm it. The list below is not complete, so check bls.gov, bea.gov and federalreserve.gov first. ')+e.coverage),
+    !e.calendar_confirmed&&h('p',{style:'margin-bottom:12px'},h('button.act.main',{disabled:!live,onclick:async()=>{const q=await send('/api/calendar',{trade_date:D.trade_date});if(!q.error)await refresh()}},`I reviewed ${dayName(D.trade_date)}`)),
     e.upcoming.length?table([['Time (ET)'],['Event'],['Impact']],e.upcoming.map(v=>[h('span.nowrap',null,et(v.at,{weekday:'short',month:'short',day:'numeric'})),v.name,v.impact])):h('p.empty',null,'No event on file in the next three weeks.'))
 }
 function regimes(){
@@ -229,6 +237,46 @@ function regimes(){
     h('p.small.dim',{style:'margin-top:10px'},'Which entry models suit which regime is untested.'))
 }
 const floor=()=>[h('div.lead',null,lead(),risk()),markets(),h('div.cols',null,calendar(),regimes())]
+
+/* ---------- agents ---------- */
+let ready={sleep:'',stress:'2',plan_written:false,distractions:false},told=''
+const plain=t=>String(t).replaceAll('`',''),when=t=>et(t,new Date(t)-new Date(D.now)>864e5||new Date(D.now)-new Date(t)>864e5?{weekday:'short'}:{})
+const steer=(b,done)=>async()=>{const q=await send('/api/agents',b);told=q.error||done(q.ok);await refresh()}
+function readyForm(){
+  const box=(k,t)=>{const i=h('input',{type:'checkbox',checked:ready[k]});i.addEventListener('change',()=>{ready[k]=i.checked});return h('label.ck',null,i,t)}
+  const sleep=h('input',{type:'text',inputmode:'decimal',value:ready.sleep,placeholder:'7',autocomplete:'off'}),stress=h('select',null,[1,2,3,4,5].map(n=>h('option',{value:n,selected:String(n)===ready.stress},n===1?'1, calm':n===5?'5, very high':n))),msg=h('span.small.dim',{role:'status'},live?'Only TITAN reads this.':'Recording is off in the demo.')
+  sleep.addEventListener('input',()=>{ready.sleep=sleep.value});stress.addEventListener('change',()=>{ready.stress=stress.value})
+  return h('details',null,h('summary',null,'Answer it now'),h('form.form',{onsubmit:async e=>{e.preventDefault();const n=Number(ready.sleep||NaN);if(!(n>=0&&n<=24)){msg.textContent='Hours of sleep needs a number.';return}
+    const q=await send('/api/readiness',{sleep:n,stress:Number(ready.stress),plan_written:ready.plan_written,distractions:ready.distractions});if(q.error){msg.textContent=q.error;return}told=`Readiness: ${q.ok.status.toLowerCase()}. ${[...q.ok.flags,q.ok.suggestion].join(' ')}`;await refresh()}},
+    h('label',null,'Hours of sleep',sleep),h('label',null,'Stress',stress),h('div.all',null,box('plan_written','My plan is written'),box('distractions','Something will distract me')),h('div.all',null,h('button.act.main',{disabled:!live},'Save'),msg)))
+}
+function needs(a){
+  const act={size:['Set it','floor'],result:['Log it','floor'],calendar:['See the events','floor']}
+  return h('section',null,h('h2',{style:'margin-bottom:8px'},'Needs you'),told&&h('p.small.mid',{role:'status',style:'padding-bottom:10px'},told),!a.needs.length&&h('p.empty',null,'Nothing. The agents have what they need.'),
+    a.needs.map(x=>h('div.open',null,h('span',null,chip(x.blocks?'stop':'none',''),' ',x.text,'.',!act[x.key]&&x.key!=='parked'&&x.key!=='readiness'&&h('span.small.dim',null,' '+plain(x.how))),
+      act[x.key]&&h('button.act.main',{onclick:()=>go(act[x.key][1])},act[x.key][0]),x.key==='parked'&&h('button.act.main',{disabled:!live,onclick:steer({action:'restart',target:x.text.split(' ')[0]},()=>'Back at work.')},'Restart'),x.key==='readiness'&&h('div',{style:'flex-basis:100%'},readyForm()))),
+    a.needs.some(x=>x.blocks)&&h('p.small.dim',{style:'margin-top:8px'},'Entries stay blocked until the crossed items are done.'))
+}
+const MARK={DONE:'go',FAILED:'stop',MISSED:'wait',RETRY:'wait'}
+function agents(){
+  const a=D.agents;if(!a)return sec('Agents',null,h('p.empty',null,'No agent state on record.'))
+  const nx=a.coming[0],word=a.replay?'Replay':a.paused?'Paused':a.running?'Working':'Not running'
+  const note=a.replay?'One synthetic day, run by the same schedule the live system uses.':a.paused?`Since ${when(a.paused.at)} ET${a.paused.why?', '+a.paused.why:''}. No agent runs and no alert is sent. Your limits still apply.`:a.running?`Last heartbeat ${a.age_sec}s ago. They stop when this server stops or the computer sleeps, and list what they missed.`:'Start them with blackline serve.'
+  const run=h('select',{'aria-label':'Job to run'},a.team.flatMap(t=>t.jobs.map(j=>h('option',{value:j.job},`${t.name}: ${j.does}`))))
+  return [h('div.lead',null,h('section',null,h('h2',null,'Agent operating system'),h('p.floor',null,word),h('p.say',null,nx&&!a.paused&&h('b',null,`Next: ${nx.agent} at ${when(nx.due)}. `),note),a.fault&&h('p',{style:'margin-top:10px'},chip('stop',a.fault)),
+      h('p',{style:'margin-top:18px;display:flex;gap:10px;flex-wrap:wrap'},a.paused?h('button.act.main',{disabled:!live,onclick:steer({action:'resume'},()=>'Resumed. The agents pick up what is still useful.')},'Resume the agents'):h('button.act',{disabled:!live,onclick:steer({action:'pause',why:'from the Agents page'},()=>'Paused.')},'Pause every agent')),
+      h('details',null,h('summary',null,'Run a job now'),h('div.form',null,h('div.all',null,run,h('button.act',{disabled:!live,onclick:()=>steer({action:'run',target:run.value},o=>o.status!=='DONE'?'It failed: '+o.why:o.report?`${o.report.agent}: ${o.report.headline}`:'Nothing new to report.')()},'Run'))))),needs(a)),
+    sec('The team','Each agent reaches only what it was granted. None can place an order or change a limit.',a.team.map(t=>h('div.crew',null,h('div',null,h('b',null,t.name),h('div.small.dim',null,t.title)),
+      h('div',null,t.parked.length?chip('stop',`Parked: ${t.parked.join(', ')}`):t.last?[chip(MARK[t.last.status],''),h('span.small.dim',{style:'margin:0 10px 0 2px'},when(t.last.at)),t.last.why]:h('span.dim',null,'Has not run yet')),
+      h('div.small.dim',null,t.next?`Next ${when(t.next.due)}: ${t.next.does}`:null,t.wakes.length>0&&h('div',null,'Also wakes '+t.wakes.join(' and '))))),
+      h('details',null,h('summary',null,'Who may do what, and who hears from whom'),table([['Agent'],['May'],['Reports go to']],a.team.map(t=>[t.name,t.may.join('; ')||'nothing beyond its mail',t.tells.map(x=>x==='FOUNDER'?'you':x).join(', ')]),'.stack'))),
+    h('div.cols',null,sec('Schedule','New York time',h('h3',{style:'margin-bottom:4px'},'Next'),a.coming.slice(0,5).map(x=>h('div.line.mid',null,h('span',null,when(x.due)),chip('none',''),h('span',null,h('b',null,x.agent),' ',x.does))),
+        h('h3',{style:'margin:18px 0 8px'},'Done this trade date'),!a.today.length&&h('p.empty',null,'Nothing yet.'),a.today.length>0&&h('div.long',{tabindex:0,'aria-label':'Jobs done'},[...a.today].reverse().map(x=>h('div.line',null,h('span.dim',null,et(x.due)),chip(MARK[x.status],''),h('span',null,h('b',null,x.agent),' ',x.status==='DONE'?x.why:`${x.status.toLowerCase()}: ${x.why}`))))),
+      sec('Reports','Newest first',a.reports.length?h('div.long',{tabindex:0,'aria-label':'Reports'},a.reports.map(x=>h('details.rep.mail',null,h('summary',null,h('span.small.dim',null,when(x.at)),h('b',null,x.agent),h('span.sum',null,x.headline)),h('ul',null,x.lines.map(l=>h('li',null,plain(l)))),
+        x.write_up?.text&&h('div',{style:'padding-bottom:12px'},h('h3',null,'Claude\u2019s comment'),h('p',null,x.write_up.text.summary),x.write_up.text.points.map(stmt),x.write_up.text.question&&h('p.mid',null,x.write_up.text.question),x.write_up.not_in_evidence.length>0&&h('p.small',null,chip('wait','Not in the evidence: '+x.write_up.not_in_evidence.join(', ')))),
+        h('p.small.dim',{style:'padding-bottom:12px'},'Sent to '+x.to.map(q=>q==='FOUNDER'?'you':q).join(', '))))):h('p.empty',null,'No report yet.'),
+        h('p.small.dim',{style:'margin-top:10px'},a.write_ups.enabled?`Claude commented on ${a.write_ups.today} reports today for about ${usd(a.write_ups.usd_today)}. The cap is ${usd(a.write_ups.max_usd_per_day)} a day.`:'Written by code from the desk\u2019s own data. Comments by Claude are off.')))]
+}
 
 /* ---------- map ---------- */
 const brief=t=>({'previous day high':'PDH','previous day low':'PDL','previous week high':'PWH','previous week low':'PWL','opening range high':'ORH','opening range low':'ORL','London high':'LDN high','London low':'LDN low','15M swing high':'15M high','15M swing low':'15M low','volume POC (est.)':'POC est.','equal highs':'EQH','equal lows':'EQL'}[t]||t)
@@ -366,7 +414,7 @@ function system(){
 }
 
 /* ---------- shell ---------- */
-const PAGE={floor,map,plans,review,system}
+const PAGE={floor,agents,map,plans,review,system}
 function render(){
   if(!PAGE[view])view='floor'
   top()
@@ -375,7 +423,7 @@ function render(){
 function top(){
   $('#mode').replaceChildren(D.mode==='LIVE'?'':h('span.tag',null,D.mode+': not market data'))
   $('#facts').replaceChildren(h('span',null,et(D.now,{weekday:'short',month:'short',day:'numeric'})+' ET'),h('span',null,D.session?words(D.session).replace(/\b./g,c=>c.toUpperCase())+' session':'No session'),chip(D.entries_allowed?'go':'stop',D.entries_allowed?'Entries allowed':'Entries blocked'),chip({GREEN:'go',YELLOW:'wait'}[D.events.level]||'stop','Events '+D.events.level.toLowerCase()))
-  $('#tabs').replaceChildren(...VIEWS.map(([k,t])=>h('button',{role:'tab',id:'tab-'+k,'aria-selected':String(k===view),'aria-controls':'main',onclick:()=>go(k)},t)))
+  $('#tabs').replaceChildren(...VIEWS.map(([k,t])=>h('button',{role:'tab',id:'tab-'+k,'aria-selected':String(k===view),'aria-controls':'main',onclick:()=>go(k)},t,k==='agents'&&D.agents?.needs.some(x=>x.blocks)&&h('span.count',null,D.agents.needs.filter(x=>x.blocks).length,h('span.hid',null,' things need you')))))
 }
 function go(v){view=v;history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
 const auth=()=>{const t=sessionStorage.getItem('blackline-token');return t?{Authorization:'Bearer '+t}:{}}

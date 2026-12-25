@@ -1,4 +1,4 @@
-"""Everything the CLI and the dashboard read: stored feeds, account snapshots and the command-center state."""
+"""Everything the CLI and the dashboard read: stored feeds, the founder's log and the command-center state."""
 from __future__ import annotations
 
 import os
@@ -23,6 +23,7 @@ from .risk import Account, ClosedTrade, Exposure, limits, monitor, standing
 # name, implemented, tested, connected, what it needs before production
 COMPONENTS = [
     ("FORTRESS risk engine", "yes", "unit tests", "no: it knows only the size you set and the trades you log", "your account size, your real commissions, 20 hand-checked trades"),
+    ("Agent operating system", "yes", "unit tests, a simulated day on synthetic bars", "runs while `blackline serve` runs", "a week beside your real sessions; no session has run on live bars"),
     ("Session, holiday and event clock", "yes", "unit tests", "file, updated by hand", "daily confirmation, a news feed for unscheduled events"),
     ("Structure, levels, gaps, VWAP, profile", "yes", "unit tests on synthetic bars", "no feed", "20 levels compared with your chart"),
     ("Order flow, Mode B estimate", "yes", "unit tests on synthetic bars", "no feed", "comparison with real bid/ask data"),
@@ -75,6 +76,12 @@ def store_bars(led: Ledger, market: str, df: pd.DataFrame, source: str) -> dict:
     if old != source:
         led.append("bars.source", info, "DATA", ref=market)
     return info
+
+
+def bars_stamp() -> str | None:
+    """Changes whenever bars are stored, by this process or another."""
+    files = sorted((var_dir() / "bars").glob("*.csv"))
+    return digest(*(f"{f.name}:{f.stat().st_mtime_ns}" for f in files))[:16] if files else None
 
 
 def feed_source(led: Ledger, market: str) -> str | None:
@@ -271,7 +278,7 @@ def snapshot(desk: Desk, feeds: dict[str, Feed], result: dict | None, now: datet
     act = {x["ref"]: x["payload"] for x in led.records("founder.decision")}
     return {
         "mode": mode, "now": now.isoformat(), "trade_date": td.isoformat(), "session": session_at(now, cfg)[0], "entries_allowed": bool(session_at(now, cfg)[1] and not ev.blocks_entries and stand and not stand["stops"]),
-        "floor_state": result["floor_state"] if result else "NO TRADE", "briefing": briefing(result, cfg) if result else "No desk cycle has run yet.",
+        "floor_state": desk.floor(bool(feeds), session_at(now, cfg)[0]) if result else "NO TRADE", "briefing": briefing(result, cfg) if result else "No desk cycle has run yet.",
         "markets": {m: {"price": float(f.ctx.c[-1]), "tick": f.ctx.sp.tick, "series": series(f.ctx), "health": f.health(now, cfg, mode != "LIVE"),
                         "packet": (result or {}).get("packets", {}).get(m)} for m, f in feeds.items()},
         "events": ev.as_dict() | {"calendar_confirmed": td in calendar_confirmed(led), "disruption": disruption(led), "upcoming": evs, "coverage": "Scheduled events only. No news feed is connected."},

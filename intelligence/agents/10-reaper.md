@@ -72,11 +72,14 @@ Tests that apply to every plan: more than 1.5 ATR past the 20 EMA is late. Selli
 Files one sealed `Report`. Cannot change it after the reveal. Answers follow-up questions with evidence only.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| Every candidate in a window | Blind look, then challenge |
-| 12:15 | Compare the day's objections with outcomes |
-| Weekly | Calibration review with QUANT |
+| 23:10 and 12:15 | Compare the objections with the outcomes |
+| Every candidate | A blind first look, then the challenge |
+
+On request: attack a trade idea of your own.
 
 ## 13. Performance indicators
 - Expectancy of plans by objection level. "Significant" should do worse than "none". If not, REAPER adds no information.

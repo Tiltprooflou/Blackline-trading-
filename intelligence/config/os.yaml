@@ -1,0 +1,68 @@
+# The operating system under the agents: who may do what, who hears from whom, and when each job runs.
+# Times are New York time. It runs while `blackline serve` runs. Restart that after a change here.
+version: 1
+
+tick_sec: 5              # how often it looks for work
+retries: 2               # tries after a job's first error
+retry_wait_sec: 60
+park_after: 3            # errors in a row before a job is parked and you are told
+
+# Comments by Claude on top of the code's own reports. Also needs `enabled: true` in config/agents.yaml. Costs money.
+write_ups:
+  enabled: false
+  max_per_day: 12
+  max_usd_per_day: 1.00
+
+# may: what the agent can reach. Anything else is refused and recorded.
+#   market, plans, account, journal, readiness, calendar, cycle, settle, alert
+# No permission exists for placing orders or changing limits.
+# tells: who receives its reports. Nobody may write to REAPER, so it forms its view alone.
+team:
+  ATLAS:    {may: [market, plans, account, calendar, cycle, alert], tells: [FOUNDER]}
+  ORACLE:   {may: [calendar], tells: [ATLAS, FOUNDER]}
+  SENTINEL: {may: [calendar, alert], tells: [ATLAS, FOUNDER]}
+  COMPASS:  {may: [market], tells: [ATLAS, SPECTRE]}
+  SPECTRE:  {may: [market], tells: [ATLAS, SCOUT]}
+  GHOST:    {may: [market], tells: [ATLAS]}
+  SCOUT:    {may: [market, plans, settle], tells: [ATLAS, QUANT]}
+  FORTRESS: {may: [account], tells: [ATLAS, TITAN, FOUNDER]}
+  TITAN:    {may: [journal, readiness, alert], tells: [ATLAS, FORTRESS, FOUNDER]}
+  REAPER:   {may: [plans], tells: [ATLAS, QUANT]}
+  QUANT:    {may: [plans], tells: [ATLAS, EVOLVE]}
+  ECHO:     {may: [journal], tells: [ATLAS, TITAN, QUANT]}
+  EVOLVE:   {may: [plans], tells: [ATLAS, FOUNDER]}
+
+# at: times. when: "bars", or a kind of record you make. every_min: a steady watch. after: waits for these first.
+# grace_min: still worth running this late (30 unless given). quiet: recorded only when it has something to say.
+# To switch a job off, add `disabled: true`.
+jobs:
+  sentinel.calendar: {at: ["18:30", "07:30"], grace_min: 240, does: "Say whether the trade date's calendar is reviewed and what is on it"}
+  sentinel.watch:    {every_min: 1, quiet: true, does: "Report every change of the event status"}
+  sentinel.release:  {at: ["08:25", "09:50"], quiet: true, does: "Name any release due within the hour"}
+  sentinel.week:     {at: ["16:00"], days: [fri], grace_min: 1440, does: "List next week's events"}
+  oracle.outlook:    {at: ["19:00", "07:45"], grace_min: 120, does: "List the reviewed outlooks and what is missing"}
+  oracle.release:    {at: ["08:35", "10:05"], grace_min: 10, quiet: true, does: "Ask whether a release breaks the outlook"}
+  spectre.roadmap:   {at: ["19:30", "09:20", "09:45"], write_up: true, does: "Structure and nearest levels for every market"}
+  compass.peers:     {at: ["19:45", "09:20"], does: "Strongest and weakest index and changed relationships"}
+  ghost.volume:      {at: ["19:50", "09:45"], does: "Volume against normal and net pressure"}
+  fortress.limits:   {at: ["19:30", "09:30"], does: "What is left for the day and the week"}
+  fortress.log:      {when: [trade, trade.removed, founder.decision, account.size], does: "New limits after anything you record"}
+  fortress.month:    {at: ["16:40"], days: month_end, grace_min: 2880, does: "Recheck account size, commissions and contract specifications"}
+  titan.readiness:   {at: ["19:40", "09:40"], does: "Ask for the readiness check"}
+  titan.loss:        {when: [trade], grace_min: 5, quiet: true, does: "Announce the cooldown after a loss"}
+  atlas.prep:        {at: ["19:30", "09:20"], does: "List what still needs you before entries open"}
+  atlas.briefing:    {at: ["19:50", "09:50"], after: [spectre.roadmap, compass.peers, ghost.volume], write_up: true, does: "The session briefing"}
+  atlas.cycle:       {when: [bars], quiet: true, does: "Judge every market on each closed bar"}
+  atlas.watch:       {every_min: 1, quiet: true, does: "Notice when bars stop and expire plans whose time has passed"}
+  atlas.expire:      {at: ["23:00", "12:00"], quiet: true, grace_min: 600, does: "Expire every open plan at the end of the session"}
+  scout.session:     {at: ["23:10", "12:15"], grace_min: 300, does: "List the session's setups and what became of them"}
+  reaper.review:     {at: ["23:10", "12:15"], after: [scout.session], grace_min: 300, does: "Compare the objections with the outcomes"}
+  echo.session:      {at: ["23:10", "12:15"], grace_min: 300, does: "Tally the session's logged trades"}
+  titan.discipline:  {at: ["23:10", "12:15"], after: [echo.session], grace_min: 300, does: "Score how well the rules were followed"}
+  atlas.close:       {at: ["23:15", "12:20"], after: [scout.session, reaper.review, echo.session, titan.discipline], grace_min: 300, write_up: true, does: "Close the session and collect every report"}
+  echo.day:          {at: ["16:30"], grace_min: 60, does: "Tally the trade date"}
+  echo.week:         {at: ["17:30"], days: [fri], grace_min: 2880, does: "Tally the week"}
+  echo.month:        {at: ["16:45"], days: month_end, grace_min: 2880, does: "Tally the month beside the payout goal"}
+  quant.week:        {at: ["17:40"], days: [fri], grace_min: 2880, does: "Report what untraded setups would have done"}
+  evolve.week:       {at: ["17:50"], days: [fri], after: [quant.week], grace_min: 2880, does: "Name at most one change worth testing"}
+  titan.week:        {at: ["17:00"], days: [sun], grace_min: 600, does: "Review the week's habits"}

@@ -71,11 +71,13 @@ Risk limits are never an optimization target. The alert threshold of 80 is not l
 One proposal at a time, one page. States the current rule, the proposed rule, the evidence and the rollback. Uses "we should not change this" as often as it is true.
 
 ## 12. Daily operating schedule
+The operating system does this while `blackline serve` runs. Times are New York time.
+
 | When | Work |
 |---|---|
-| Weekly | Review shadow results and open experiment |
-| Monthly | One proposal at most |
-| Quarterly | Review weights, thresholds and models that never fire |
+| Friday 17:50 | Name at most one change worth testing |
+
+On request: at most one proposal a month, and a quarterly look at weights, thresholds and models that never fire.
 
 ## 13. Performance indicators
 - Changes adopted with holdout and shadow evidence: 100%.

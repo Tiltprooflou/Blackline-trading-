@@ -76,12 +76,14 @@ Mode B is computed from the same candles as every other price signal. It cannot 
 Files one sealed `Report` per round. First words are always "Mode A" or "Mode B, approximation". In Mode B statements are labelled ASSUMPTION.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:50 | Confirm mode and overnight volume norm |
-| 09:45 | Opening range volume against norm |
-| 10:00 to 12:00 | Report at each level that produces a candidate |
-| Weekly | Compare Mode B estimates with Mode A when both exist |
+| 19:50 and 09:45 | Volume against normal and net pressure |
+| Every candidate | A sealed report for the council |
+
+On request: compare Mode B estimates with Mode A once both exist.
 
 ## 13. Performance indicators
 - Reports that state the mode: 100%.

@@ -1,5 +1,5 @@
 """Append-only, hash-chained audit log. Editing or deleting a past record breaks the chain.
-Live and simulated records live in separate database files and cannot be mixed."""
+Live, simulated and agent-system records live in separate database files and cannot be mixed."""
 from __future__ import annotations
 
 import hashlib
@@ -38,8 +38,8 @@ def digest(*parts: str) -> str:
 
 class Ledger:
     def __init__(self, path: str | Path = ":memory:", book: str = "live"):
-        if book not in ("live", "shadow"):
-            raise ValueError("book must be 'live' or 'shadow'")
+        if book not in ("live", "shadow", "os"):
+            raise ValueError("book must be 'live', 'shadow' or 'os'")
         self.db = sqlite3.connect(str(path), isolation_level=None, check_same_thread=False)
         self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript(SCHEMA)
@@ -63,13 +63,25 @@ class Ledger:
             raise
         return {"seq": seq, "ts": when, "kind": kind, "actor": actor, "ref": ref, "payload": json.loads(body), "hash": h}
 
-    def records(self, kind: str | None = None, ref: str | None = None, limit: int | None = None) -> Iterator[dict]:
-        """Oldest first. `kind` may end in '%' to match a prefix. `limit` keeps the newest N."""
+    def note(self, key: str, value: str | None):
+        """A small mutable marker beside the record, such as a heartbeat. It is not evidence and not part of the chain."""
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", ("note." + key, value or ""))
+
+    def noted(self, key: str) -> str | None:
+        return (self.db.execute("SELECT v FROM meta WHERE k=?", ("note." + key,)).fetchone() or ("",))[0] or None
+
+    def last_seq(self) -> int:
+        return self.db.execute("SELECT COALESCE(MAX(seq), 0) FROM records").fetchone()[0]
+
+    def records(self, kind: str | None = None, ref: str | None = None, limit: int | None = None, after: int | None = None) -> Iterator[dict]:
+        """Oldest first. `kind` may end in '%' to match a prefix. `limit` keeps the newest N. `after` skips records up to that number."""
         where, args = [], []
         if kind:
             where.append("kind LIKE ?"), args.append(kind)
         if ref:
             where.append("ref = ?"), args.append(ref)
+        if after is not None:
+            where.append("seq > ?"), args.append(after)
         sql = "SELECT seq, ts, kind, actor, ref, payload, hash FROM records" + (" WHERE " + " AND ".join(where) if where else "")
         sql += " ORDER BY seq DESC" + (f" LIMIT {int(limit)}" if limit else "")
         for r in reversed(self.db.execute(sql, args).fetchall()):

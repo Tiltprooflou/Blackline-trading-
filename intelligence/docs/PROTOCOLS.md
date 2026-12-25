@@ -50,9 +50,13 @@ ATLAS reports a conflict. It does not settle one by counting agents.
 
 **Example.** SPECTRE supports a long after an Asia low sweep. COMPASS reports that ES made a lower low while NQ did not, and calls it significant. The plan stays ARMED. If ES then reclaims its own low, `blackline resolve PLAN COMPASS:objection "ES closed back above its Asia low at 10:15"` runs every rule again with fresh risk and events. If the entry bar has passed by then, the plan is EXPIRED. That is correct: a late answer is not permission to chase.
 
+## Mail between agents
+
+An agent's report goes to the agents named beside it in `config/os.yaml`, and to nobody else. Mail is information, never an instruction: no report can start a job, change a limit or move a plan. ATLAS puts the newest report of each agent into the briefing and the session close, and names every agent that did not report.
+
 ## Escalation to you
 
-Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open conflict, a rejection caused by a critical objection, a feed failure, and a loss limit that is close or reached. Alerts about limits name the limit and leave out the amounts. Each is sent once. A failed send is tried again on the next cycle.
+Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open conflict, a rejection caused by a critical objection, bars that stop, an event status that starts or ends a block during a session, a loss limit that is close or reached, a cooldown, a parked job, and anything that still blocks entries at 19:30 or 09:20. Alerts about limits name the limit and leave out the amounts. Each is sent once. A failed send of a desk alert is tried again on the next cycle.
 
 ## When something breaks
 
@@ -73,14 +77,23 @@ Only these produce an alert: a QUALIFIED plan, an ARMED plan with an open confli
 | Model invents a number | Marked unverified, and it could never change a limit | `test_invented_numbers_are_marked_and_objections_kept` |
 | Model is slow or down | Counts as missing, plan is held | `test_a_missing_language_model_report_holds_the_trade` |
 | Record altered | `blackline verify` and the System page report it | `test_ledger_detects_tampering` |
+| An agent's job crashes | Tried three times. The others carry on, and those who need its report wait for it | `test_an_error_is_retried_and_those_who_wait_for_it_wait` |
+| A job keeps crashing | Parked after three failures in a row, and you are told | `test_a_job_that_keeps_failing_is_parked_and_the_others_go_on` |
+| Computer sleeps or the server stops | On return, late jobs that are still useful run once and the rest are listed as missed | `test_what_was_missed_is_listed_and_a_late_job_still_runs` |
+| Bars stop during a session | You are told within a minute or so of the limit, and open plans expire on the clock | `test_a_dead_feed_is_noticed_and_its_plan_expires` |
+| An agent reaches beyond its permissions | Refused and recorded, not retried | `test_permissions_are_enforced_when_the_job_runs` |
+| The desk is started twice | The second window only shows the agents | `test_the_agents_start_and_stop_with_the_server` |
 | Database cannot be written | The command or request fails with an error and nothing is approved. **Not tested** | none |
 
 ## Rhythm
 
+The operating system keeps the rhythm. [SCHEDULE.md](SCHEDULE.md) has every job and time.
+
 | Cadence | Who | Output |
 |---|---|---|
-| Before each session | SENTINEL, ORACLE, TITAN | calendar, outlook, readiness |
-| Each closed 5M bar in a session | SCOUT, FORTRESS, council | plans |
-| After the last trade | ECHO, TITAN | trade review, process score, one improvement |
-| Weekly | ECHO, EVOLVE | performance by model and session, one proposed experiment |
-| Monthly | QUANT, FORTRESS | shadow review, account size and commissions checked, contract specifications checked again |
+| Before each session | SENTINEL, ORACLE, SPECTRE, COMPASS, GHOST, FORTRESS, TITAN, then ATLAS | what needs you, then one briefing |
+| Each closed 5M bar | SCOUT, FORTRESS, council | plans |
+| After each trade you log | FORTRESS, TITAN | new limits, cooldown |
+| After each session | SCOUT, REAPER, ECHO, TITAN, then ATLAS | setups and outcomes, tally, process score, one improvement |
+| Friday and Sunday | ECHO, QUANT, EVOLVE, SENTINEL, TITAN | the week's result, evidence so far, at most one thing to test, next week's events |
+| Month end | FORTRESS, ECHO | account size, commissions and specifications to recheck, the month beside the goal |

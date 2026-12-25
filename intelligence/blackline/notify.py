@@ -46,17 +46,22 @@ def discord(text: str, url: str, timeout: float = 5) -> str:
 
 
 def alert(result: dict, led: Ledger, now: datetime, send=None) -> list[tuple[str, str]]:
-    """Sends new alerts once. A failed one is tried again on the next cycle."""
+    """Every alert one desk cycle deserves."""
+    return push(messages(result), led, now, send)
+
+
+def push(items: list[tuple[str, str]], led: Ledger, now: datetime, send=None, actor: str = "ATLAS") -> list[tuple[str, str]]:
+    """Sends each (key, text) once. A failed one is tried again the next time it comes up."""
     url = os.environ.get("BLACKLINE_DISCORD_WEBHOOK")
     send = send or ((lambda t: discord(t, url)) if url else None)
     if send is None:
         return []
     done = {r["ref"] for r in led.records("alert") if r["payload"]["status"] == "sent"}
     out = []
-    for key, text in messages(result):
+    for key, text in items:
         if key in done:
             continue
         status = send(text)
-        led.append("alert", {"status": status, "text": text}, "ATLAS", ref=key, ts=now)
+        led.append("alert", {"status": status, "text": text}, actor, ref=key, ts=now)
         out.append((key, status))
     return out

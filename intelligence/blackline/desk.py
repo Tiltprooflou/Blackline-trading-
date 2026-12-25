@@ -236,6 +236,13 @@ class Desk:
         cur = self.states()[plan_id]["state"]
         self.led.append("decision.state", {"from": cur, "state": advance(cur, new), "why": why}, actor, ref=plan_id, ts=now)
 
+    def open(self) -> dict[str, dict]:
+        return {k: d for k, d in self.states().items() if NEXT[d["state"]] and d["state"] != "NO TRADE"}
+
+    def floor(self, connected: bool, session: str | None) -> str:
+        live = {d["state"] for d in self.open().values()} if connected else set()
+        return next((s for s in ("QUALIFIED", "ARMED", "PREPARING") if s in live), "MONITOR" if connected and session else "NO TRADE")
+
     def lifecycle(self, feeds: dict[str, Feed], now: datetime):
         """Expires and invalidates open plans."""
         for pid, d in self.states().items():
@@ -274,11 +281,7 @@ class Desk:
                 if pid in known:                       # duplicate alert or repeated cycle
                     continue
                 new.append(self._judge(pid, m, feeds, c, pk, health[m], ev, fund, account, now, replay, council))
-        if not feeds:
-            floor = "NO TRADE"
-        else:
-            live = [d["state"] for d in self.states().values() if NEXT[d["state"]] and d["state"] != "NO TRADE"]
-            floor = next((s for s in ("QUALIFIED", "ARMED", "PREPARING") if s in live), "MONITOR" if sess else "NO TRADE")
+        floor = self.floor(bool(feeds), sess)
         risk = monitor(account, cfg, now) if account else None
         return {"now": now.isoformat(), "trade_date": td.isoformat(), "session": sess, "entries_allowed": bool(may and not ev.blocks_entries and risk and not risk["stops"]), "floor_state": floor, "events": ev.as_dict(),
                 "resume_after": (t := next_clear(now, cfg, added_events(self.led))) and t.isoformat(), "cash_opens_et": cash_opens(td), "health": health, "packets": packets, "new": new,

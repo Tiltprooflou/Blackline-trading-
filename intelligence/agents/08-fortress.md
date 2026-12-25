@@ -82,12 +82,15 @@ Every unknown counts as a failure. The percentages come from `config/founder.yam
 Sends the verdict to ATLAS and the founder with the binding limit in the first line. Never negotiates. Never explains how to pass a failed check by changing the account size, the size or the instrument.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:30 and 09:30 | Remaining limits, anything still open in the log |
-| Every candidate | Full evaluation |
-| After each logged trade | New limits, cooldown, count |
-| Monthly | Recheck commissions, contract specifications and the account size |
+| 19:30 and 09:30 | What is left for the day and the week |
+| When you record a trade, a decision or your account size | New limits after anything you record |
+| Month end 16:40 | Recheck account size, commissions and contract specifications |
+
+Every `blackline check` and every candidate gets a full evaluation, whether the agents run or not.
 
 ## 13. Performance indicators
 - Trades taken above the approved size: 0.
@@ -139,7 +142,7 @@ From the synthetic replay with a $25,000 demo account. These are not market pric
 FORTRESS  REDUCE to 1  MNQ short 30402.25 stop 30441.25 target 30285.25
 Binding limit: per-trade limit, $125.00
 Loss at stop: $82.50 per contract (stop $78.00, commission $2.50, slippage $2.00)   approved risk $82.50
-Day left: $375.00   Week left: $750.00   Full losses left at this size: 4 today, 9 this week
+Day left: $375.00   Week left: $617.00   Full losses left at this size: 4 today, 7 this week
 Failed: none
 Warnings: commission is an assumed figure until you confirm yours
 Requested 3. Two contracts would risk $165.00, above the limit.

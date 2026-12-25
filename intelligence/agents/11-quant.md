@@ -74,11 +74,13 @@ Metrics always reported together: win rate, average win and loss, expectancy, pr
 Publishes every test, including failures, with the same template. Sends conclusions to EVOLVE and the founder. Never sends a strategy to production.
 
 ## 12. Daily operating schedule
+The operating system does this while `blackline serve` runs. Times are New York time.
+
 | When | Work |
 |---|---|
-| After 16:10 ET | Research runs, outside trading hours |
-| Weekly | Score calibration and shadow results |
-| Monthly | Refresh data, review slippage against ECHO's fills |
+| Friday 17:40 | Report what untraded setups would have done |
+
+On request: research runs, outside trading hours, and the monthly comparison of assumed and real slippage.
 
 ## 13. Performance indicators
 - Tests with the hypothesis written first: 100%.

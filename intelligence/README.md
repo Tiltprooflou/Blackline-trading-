@@ -1,6 +1,6 @@
 # BLACKLINE Intelligence
 
-A private research, risk and review desk for one discretionary futures trader. Thirteen agents and a rules engine look for setups in NQ, ES, YM and GC, argue against them, size them, and grade the process afterwards. You make every decision and place every order.
+A private research, risk and review desk for one discretionary futures trader. Thirteen agents and a rules engine look for setups in NQ, ES, YM and GC, argue against them, size them, and grade the process afterwards. An operating system wakes each agent, passes its reports on and restarts what fails. You make every decision and place every order.
 
 **It is not connected to a market or a broker, and nothing here is production-ready.** It runs today on synthetic data and on files you give it. [docs/STATUS.md](docs/STATUS.md) lists what is implemented, tested and connected, part by part. No real-market backtest has been run, so there is no evidence yet that any setup makes money.
 
@@ -22,7 +22,7 @@ The demo page is the full command center on synthetic data.
 
 1. `blackline account 25000`, with your own size. It prints your limits. The size stays on your computer.
 2. Read `config/founder.yaml`. Lines marked PROPOSED are mine, not yours, so decide on each one. Replace the assumed commissions with the ones on your statement.
-3. `blackline serve`, then open http://127.0.0.1:8787.
+3. `blackline serve`, then open http://127.0.0.1:8787. This also starts the agents. Leave it running.
 
 ## Your risk rules
 
@@ -46,23 +46,43 @@ blackline status                                                    # what is le
 
 The Floor page has the same form. A trade you do not log cannot be counted, so the limits are only as good as your log. Fix a slip with `--fix ID`, or take a trade out with `blackline undo ID --why "..."`.
 
+## The agents work by themselves
+
+While `blackline serve` runs, each agent wakes on its own clock, on new bars and on what you log. The Agents page shows what every one of them did, what comes next, and a short list of what needs **you**. From a terminal:
+
+```bash
+blackline os                          # is everything working, and what needs me?
+blackline os reports                  # the newest reports
+blackline os run fortress.limits      # one job, now
+blackline os pause --why "holiday"    # stop them all. Resume with: blackline os resume
+blackline os restart TITAN            # put a parked agent back to work
+```
+
+- **Permissions.** Each agent reaches only what `config/os.yaml` grants. No permission exists for placing orders or changing limits.
+- **Errors.** A failed job is tried three times. After three failures in a row it is parked and you are told, and the other agents carry on.
+- **Sleep.** When your computer sleeps, the agents sleep. When it wakes they run what is still useful and list what they missed.
+- **Cost.** Every report is written by code, so running them costs nothing. Comments by Claude on three jobs (SPECTRE's levels, the briefing and the session close) are optional and off, with a daily cap in dollars.
+
+[docs/SCHEDULE.md](docs/SCHEDULE.md) lists every job and permission. **Without a licensed bar source, the agents that read the market have nothing to read** and say so. The calendar, readiness, limits, journal and review jobs work today.
+
 ## A trading day
 
 | When (ET) | Do | Command |
 |---|---|---|
-| Before the session | Review the day's events at the official sources | `blackline calendar show`, then `blackline calendar confirm` |
-| Before the session | Check yourself | `blackline readiness --sleep 7 --stress 2 --plan-written --calendar-reviewed` |
-| 19:50 and 09:50 | Get the brief | `blackline brief`, or ask Claude Code for the BLACKLINE brief |
+| 19:30 and 09:20 | See what ATLAS says needs you | the Agents page, or `blackline os` |
+| Before the session | Review the day's events at the official sources | the button on the Floor page, or `blackline calendar confirm` |
+| Before the session | Check yourself | the form on the Agents page, or `blackline readiness ...` |
+| 19:50 and 09:50 | Read the briefing, with a line from every agent | the Agents page, or ask Claude Code for the BLACKLINE brief |
 | Before any entry | Ask FORTRESS | `blackline check ...` |
 | At a decision | Record it, taken or not | `blackline decide PLAN taken --why "..."` |
 | When a trade closes | Log it. No other trade is approved until you do | `blackline trade ...`, or the form on the Floor page |
-| After the last trade | Read your process score | `blackline journal --day today` |
+| 12:20 and 23:15 | Read the session close: setups, trades, process score | the Agents page, or `blackline os reports` |
 
 ## Work with the agents
 
 Start Claude Code **from this folder**, so it finds the thirteen agents in `.claude/agents/`. Ask for "the BLACKLINE brief", or name an agent: "ask REAPER to attack a long in MNQ at 25,000". This needs no API key.
 
-The desk can also call the council itself through the Claude API. That is off by default. To turn it on, sign in, then set `enabled: true` in `config/agents.yaml`.
+The desk can also call the council itself through the Claude API. That is off by default. To turn it on, sign in, then set `enabled: true` in `config/agents.yaml`. For comments on the agents' reports, also set it under `write_ups` in `config/os.yaml`. Both cost money, and the reports sent for comment can contain your trades and limits.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -76,6 +96,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The thirteen phases, each with steps, tests and a checklist |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the parts fit and why |
 | [docs/PROTOCOLS.md](docs/PROTOCOLS.md) | How agents talk, disagree and escalate, and what happens on each failure |
+| [docs/SCHEDULE.md](docs/SCHEDULE.md) | Every agent's jobs, times and permissions |
 | [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | What to connect, what it costs, and the limits |
 | [docs/SETUPS.md](docs/SETUPS.md) | The eight entry models as exact rules |
 | [agents/](agents/) | Full specification of each agent. Copy-ready prompts are in [agents/prompts/](agents/prompts/) |

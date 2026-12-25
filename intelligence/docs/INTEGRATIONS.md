@@ -11,7 +11,7 @@ Checked on **2026-12-25**. Prices move, and several below come from third partie
 | Bars | You read your TradingView chart | A licensed 5M feed posts to the desk | Trades and depth from the exchange feed |
 | Order flow | None or Mode B estimate | Mode B estimate | Mode A, genuine bid and ask volume |
 | Account | You log each trade | Same, confirmed by a CSV export | Same |
-| Agents | Claude Code, when you ask | Council on qualified setups | Same, with evaluated prompts |
+| Agents | Scheduled reports by code, Claude Code when you ask | The same, plus the council on qualified setups | Same, with evaluated prompts |
 | New monthly cost | about $0 | about $200, more if CME non-display fees apply | $1,750 and up for data |
 | Works today | yes | server side is ready, no feed adapter | no |
 

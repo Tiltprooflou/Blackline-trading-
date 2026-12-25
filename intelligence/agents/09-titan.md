@@ -79,12 +79,16 @@ The daily score is 100 minus all deductions, never below 0. Money does not enter
 Private to the founder. Two or three sentences during a session, a full report after. No shame, no slogans, no praise for profit from a violation.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:40 and 09:40 | Readiness |
-| After each loss | Cooldown reminder |
-| 12:15 | Discipline report |
-| Sunday | Week in review: one pattern, one change |
+| 19:40 and 09:40 | Ask for the readiness check |
+| 23:10 and 12:15 | Score how well the rules were followed |
+| When you log a trade | Announce the cooldown after a loss |
+| Sunday 17:00 | Review the week's habits |
+
+It asks and reminds. It cannot see whether you followed the advice.
 
 ## 13. Performance indicators
 - Deviations per 10 trades, trending down.

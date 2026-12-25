@@ -11,6 +11,7 @@ import hmac
 import os
 import threading
 from collections import deque
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -19,11 +20,13 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import Field
 
-from . import ROOT, notify, state as st
-from .clock import NY
-from .config import Strict, founder, raw, scoring
-from .desk import Desk
-from .ledger import digest
+from . import ROOT, state as st
+from .clock import NY, trade_date
+from .config import Strict, founder, raw, scoring, var_dir
+from .desk import Desk, calendar_confirmed
+from .journal import readiness
+from .kernel import Kernel
+from .ledger import Ledger, digest
 
 LOCAL = {"127.0.0.1", "::1", "localhost", "testclient"}
 
@@ -55,24 +58,56 @@ class Size(Strict):
     size: float
 
 
+class Reviewed(Strict):
+    trade_date: str                 # the date the founder saw, so a click at 18:00 cannot confirm the next one
+
+
+class Ready(Strict):
+    sleep: float = Field(ge=0, le=24)
+    stress: int = Field(ge=1, le=5)
+    plan_written: bool
+    distractions: bool
+
+
+class Control(Strict):
+    action: Literal["pause", "resume", "restart", "run"]
+    target: str = Field(default="", max_length=60)
+    why: str = Field(default="", max_length=300)
+
+
 class Removal(Strict):
     id: str
     why: str = Field(max_length=500)
 
 
 def create(clock=lambda: datetime.now(NY)) -> FastAPI:
-    app = FastAPI(title="BLACKLINE", docs_url=None, redoc_url=None, openapi_url=None)
     lock = threading.Lock()                 # one desk, one writer
     cfg = founder()
     live, shadow, research = st.books()
     desk = Desk(cfg, scoring(), live, shadow)
-    app.state.live, app.state.result = live, None
     relayed: deque[dict] = deque(maxlen=50)
     seen: deque[str] = deque(maxlen=200)
     council = None
     if raw("agents.yaml")["enabled"]:
         from .agents import Council
         council = Council(live)
+    agents = Kernel(desk, Ledger(var_dir() / "os.db", "os"), feeds=lambda now: st.stored_feeds(live, now), stamp=st.bars_stamp, council=council, claude=council)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        """The agents work while the server runs. A second server on the same folder shows them but does not run them."""
+        stop = threading.Event()
+        if mine := agents.claim(var_dir() / "os.lock"):
+            worker = threading.Thread(target=agents.loop, args=(lock, clock, stop), name="agents", daemon=True)
+            worker.start()
+        else:
+            print("The agents already run in another window. This one only shows them.")
+        yield
+        stop.set()
+        if mine: worker.join(5)
+
+    app = FastAPI(title="BLACKLINE", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.live, app.state.agents = live, agents
 
     def founder_only(request: Request):
         token = os.environ.get("BLACKLINE_TOKEN")
@@ -87,12 +122,6 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
         # A page on another site cannot set this header, so it cannot act in the founder's name.
         if request.method != "GET" and request.headers.get("x-blackline") != "1":
             raise HTTPException(403, "missing X-Blackline header")
-
-    def run(now: datetime) -> dict:
-        feeds = st.stored_feeds(live, now)
-        app.state.result = r = desk.cycle(feeds, now, account=st.account(live, cfg, now), council=council)
-        notify.alert(r, live, now)
-        return r
 
     @app.exception_handler(ValueError)
     def bad_value(_, e):
@@ -116,12 +145,41 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
     def get_state():
         now = clock()
         with lock:
-            return st.snapshot(desk, st.stored_feeds(live, now), app.state.result, now, research=research, account=st.account(live, cfg, now), integrations=st.integrations()) | {"tradingview": list(relayed)}
+            return st.snapshot(desk, agents.market(now), agents.result, now, research=research, account=st.account(live, cfg, now), integrations=st.integrations()) | {"tradingview": list(relayed), "agents": agents.state(now)}
 
     @app.post("/api/cycle", dependencies=[Depends(founder_only)])
     def cycle():
         with lock:
-            return {"floor_state": run(clock())["floor_state"]}
+            return {"floor_state": agents.cycle(clock())["floor_state"]}
+
+    @app.post("/api/agents", dependencies=[Depends(founder_only)])
+    def control(c: Control):
+        now = clock()
+        with lock:
+            if c.action == "run":
+                return agents.run(c.target, now)
+            if c.action == "restart":
+                return {"restarted": agents.restart(c.target, now)}
+            agents.pause(now, c.why) if c.action == "pause" else agents.resume(now)
+            return {"paused": bool(agents.paused)}
+
+    @app.post("/api/calendar", dependencies=[Depends(founder_only)])
+    def reviewed(x: Reviewed):
+        now = clock()
+        if x.trade_date != trade_date(now).isoformat():
+            raise HTTPException(409, "a new trade date has started: look at its events first")
+        with lock:
+            live.append("calendar.confirmed", {"trade_date": x.trade_date, "by": "founder"}, "FOUNDER", ts=now)
+        return {"confirmed": x.trade_date}
+
+    @app.post("/api/readiness", dependencies=[Depends(founder_only)])
+    def ready(x: Ready):
+        now = clock()
+        with lock:
+            td = trade_date(now)
+            r = readiness(x.sleep, x.stress, x.plan_written, td in calendar_confirmed(live), x.distractions)
+            live.append("readiness", r | {"trade_date": td.isoformat()}, "TITAN", ts=now)
+        return r
 
     @app.post("/api/decide", dependencies=[Depends(founder_only)])
     def decide(c: Choice):
@@ -164,7 +222,8 @@ def create(clock=lambda: datetime.now(NY)) -> FastAPI:
             frames[m] = df.dropna(axis=1, how="all").astype(float)
         with lock:
             stored = [st.store_bars(live, m, df, b.source) for m, df in frames.items()]
-            return {"stored": stored, "floor_state": run(now)["floor_state"]}
+            agents.tick(now)                # new bars wake ATLAS at once
+            return {"stored": stored, "floor_state": agents.result["floor_state"] if agents.result and not agents.paused else "NO TRADE", "agents": "paused" if agents.paused else "awake"}
 
     @app.post("/relay/tradingview/{token}")
     async def relay(token: str, request: Request):

@@ -13,7 +13,7 @@ Thirteen phases. Each gate must pass before you rely on the next phase. **Built*
 | 7 Market analysis | Built | You: compare 20 levels with your chart |
 | 8 TradingView scanner | Built, not compiled there | You: paste and compile |
 | 9 Backtesting | Built, no real data | **You: buy history, then run one model** |
-| 10 Command center | Built | Use it |
+| 10 Command center and agent system | Built, run on synthetic days only | **You: leave it running for a week** |
 | 11 Integrations | Discord and bar intake built, nothing connected | Connect Discord first |
 | 12 Paper trading | Shadow desk built | Starts after phase 9 |
 | 13 Production | Not started | Needs every gate above |
@@ -287,15 +287,16 @@ Use your own commission instead of 0.62.
 - [ ] One model tested, with the result accepted even if it is bad
 - [ ] Holdout opened at most once
 
-## Phase 10: Command center
+## Phase 10: Command center and agent system
 
-**Objective.** The whole desk on one screen, with the evidence one click away.
+**Objective.** The agents work by themselves, and the whole desk is on one screen with the evidence one click away.
 
-**Components.** `server.py`, `state.py`, `dashboard/index.html`. All sixteen sections from the brief are in five views.
+**Components.** `kernel.py`, `jobs.py`, `server.py`, `state.py`, `dashboard/index.html`. All sixteen sections from the brief are in six views.
 
 | View | Sections |
 |---|---|
 | Floor | Executive briefing, account risk, market overview, calendar, regime |
+| Agents | What needs you, what each agent did and does next, their reports, pause |
 | Map | Liquidity map, multi-timeframe analysis |
 | Plans | Opportunity scanner, contrarian review, agent room, FORTRESS checks |
 | Review | Discipline score, payout milestone, performance, journal |
@@ -303,22 +304,25 @@ Use your own commission instead of 0.62.
 
 **Steps.**
 1. `blackline serve`, then open http://127.0.0.1:8787.
-2. For your phone, set `BLACKLINE_TOKEN` and use a private network or private HTTPS host.
+2. Leave it running through a week of your sessions. Work the "Needs you" list before each one.
+3. At the end of the week, check that the Agents page shows no missed or failed job you cannot explain.
+4. For your phone, set `BLACKLINE_TOKEN` and use a private network or private HTTPS host.
 
-**Code.** `blackline serve --port 8787`.
+**Code.** `blackline serve --port 8787`, `blackline os`.
 
-**Files.** `dashboard/index.html` is the whole page, with no build step.
+**Files.** `config/os.yaml` holds jobs, times and permissions. `dashboard/index.html` is the whole page, with no build step.
 
-**Configuration.** `BLACKLINE_TOKEN`.
+**Configuration.** `BLACKLINE_TOKEN`, `config/os.yaml`.
 
-**Tests.** `pytest tests/test_app.py`. The page was also checked in a browser at 1440, 760 and 390 pixels wide.
+**Tests.** `pytest tests/test_app.py tests/test_os.py`. The page was also checked in a browser at 1440, 760 and 390 pixels wide.
 
 **Expected outcome.** Every recommendation opens to its evidence, score, checks and objections.
 
-**Limitations.** One user. It refreshes every ten seconds, so it is not a price ticker.
+**Limitations.** One user. The page refreshes every ten seconds, so it is not a price ticker. The agents run only while the server runs and the computer is awake.
 
 **Checklist.**
 - [ ] Opens on your computer
+- [ ] One week with no unexplained missed or failed job
 - [ ] Opens on your phone through a private address
 
 ## Phase 11: External integrations

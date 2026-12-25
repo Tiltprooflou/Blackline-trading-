@@ -71,12 +71,12 @@ NQ, ES and YM count as one equity bet. Long the weakest index or short the stron
 Files one sealed `Report` per round. States the window and number of bars behind every correlation. Lists each unavailable input every time, so its absence is never mistaken for agreement.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:45 | Asia comparison |
-| 09:20 | Overnight relative strength |
-| 10:00 to 12:00 | Update on each candidate |
-| Weekly | Review which relationships changed |
+| 19:45 and 09:20 | Strongest and weakest index and changed relationships |
+| Every candidate | A sealed report for the council |
 
 ## 13. Performance indicators
 - Correlations quoted without window and sample: 0.

@@ -285,11 +285,43 @@ class App:
 
     def verify(self, a):
         bad = 0
-        for name, led in (("live", self.live), ("shadow", self.shadow), ("research", self.research)):
+        for name, led in (("live", self.live), ("shadow", self.shadow), ("research", self.research), ("agents", Ledger(var_dir() / "os.db", "os"))):
             ok, why = led.verify()
             bad |= not ok
             print(f"{name}: {why}")
         return int(bad)
+
+    def os(self, a):
+        """The agents' operating system, from a terminal. It shares its record with a running `blackline serve`."""
+        from .kernel import Kernel
+        now, k = datetime.now(NY), Kernel(self.desk, Ledger(var_dir() / "os.db", "os"), feeds=lambda t: st.stored_feeds(self.live, t), stamp=st.bars_stamp)
+        clock = lambda t: f"{datetime.fromisoformat(t).astimezone(NY):%a %H:%M}"
+        if a.action in ("run", "restart") and not a.target:
+            sys.exit(f"Name one: `blackline os {a.action} " + ("atlas.prep`" if a.action == "run" else "TITAN`"))
+        if a.action == "pause":
+            k.pause(now, a.why)
+            return print("Paused. No agent runs and no alert is sent until `blackline os resume`. Your limits still apply to every `blackline check`.")
+        if a.action == "resume":
+            k.resume(now)
+            return print("Resumed. " + ("The agents pick up what is still useful." if k.state(now)["running"] else "Start `blackline serve` to run them."))
+        if a.action == "restart":
+            hit = k.restart(a.target, now)
+            return print(f"Back at work: {', '.join(hit)}." if hit else f"Nothing of {a.target.upper()} is parked.")
+        if a.action == "run":
+            r = k.run(a.target, now)
+            rep = r["report"]
+            print(*([f"{rep['agent']}: {rep['headline']}"] + [f"  {x}" for x in rep["lines"]] if rep else ["Nothing new to report." if r["status"] == "DONE" else f"It failed: {r['why']}"]), sep="\n")
+            return int(r["status"] != "DONE")
+        s = k.state(now)
+        if a.action == "reports":
+            for r in s["reports"][:a.limit][::-1]:
+                print(f"{clock(r['at'])}  {r['agent']}: {r['headline']}", *(f"             {x}" for x in r["lines"]), sep="\n")
+            return
+        print("Agents   " + (f"PAUSED since {clock(s['paused']['at'])}. Run `blackline os resume`" if s["paused"] else f"working, last heartbeat {s['age_sec']}s ago" if s["running"] else "NOT RUNNING. Start them with `blackline serve`"))
+        if s["fault"]: print(f"FAULT    {s['fault']}")
+        for x in s["needs"]: print(f"{'NEEDS YOU' if x['blocks'] else 'you could'}  {x['text']}: {x['how']}")
+        for t in s["team"]:
+            print(f"{t['name']:<9}" + ("PARKED " + ", ".join(t["parked"]) if t["parked"] else f"last {clock(t['last']['at'])} {t['last']['why']}" if t["last"] else "has not run yet") + (f". Next {clock(t['next']['due'])} {t['next']['job']}" if t["next"] else ""))
 
     def docs(self, a):
         n = 0
@@ -316,12 +348,13 @@ class App:
 
 def generated() -> dict[Path, str]:
     from .agents import exports
+    from .kernel import Plan, markdown as schedule
     from .setups import markdown
     rows = "\n".join("| " + " | ".join(c) + " |" for c in st.COMPONENTS)
     status = ("# Component status\n\nGenerated from `blackline/state.py` by `blackline docs`.\n\n"
               "Every component below is designed. **None is connected to a live market or broker, and none is production-ready.**\n\n"
               f"| Component | Implemented | Tested | Connected | Needed before production |\n|---|---|---|---|---|\n{rows}\n")
-    return exports() | {ROOT / "docs/SETUPS.md": markdown() + "\n", ROOT / "docs/STATUS.md": status}
+    return exports() | {ROOT / "docs/SETUPS.md": markdown() + "\n", ROOT / "docs/STATUS.md": status, ROOT / "docs/SCHEDULE.md": schedule(Plan.model_validate(raw("os.yaml")))}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -367,9 +400,11 @@ def parser() -> argparse.ArgumentParser:
         flag("--open-holdout", "use the sealed data once"), arg("--hypothesis"))
     cmd("log", App.log, "read the audit record", arg("--kind"), arg("--ref"), arg("--limit", type=int, default=20), flag("--shadow", "the shadow book"))
     cmd("verify", App.verify, "check the audit chains")
-    cmd("docs", App.docs, "regenerate prompts, subagents, SETUPS.md and STATUS.md")
+    cmd("os", App.os, "the agents: what they do, what they need, pause them", arg("action", nargs="?", default="status", choices=["status", "reports", "run", "pause", "resume", "restart"]), arg("target", nargs="?", default="", help="a job for run, an agent or job for restart"),
+        arg("--why", default=""), arg("--limit", type=int, default=8))
+    cmd("docs", App.docs, "regenerate prompts, subagents, SCHEDULE.md, SETUPS.md and STATUS.md")
     cmd("demo", App.demo, "build the synthetic dashboard", arg("--out"))
-    cmd("serve", App.serve, "run the command center on this computer", arg("--host", default="127.0.0.1"), arg("--port", type=int, default=8787))
+    cmd("serve", App.serve, "run the agents and the command center on this computer", arg("--host", default="127.0.0.1"), arg("--port", type=int, default=8787))
     return ap
 
 

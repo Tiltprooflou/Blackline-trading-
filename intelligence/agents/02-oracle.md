@@ -72,13 +72,15 @@ A release never guarantees a direction. Bias is a tilt, never a reason to enter.
 Sends one outlook per trade date and one note per high-impact release. In a council round, files a sealed `Report`. Quotes figures with unit, period, source and time, for example "CPI, all items, Dec, m/m, BLS 08:30".
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 07:45 | Overnight macro review and draft outlook |
-| 08:35 | Update after 08:30 releases |
-| 09:20 | Final New York outlook to the founder |
-| 10:05 | Note on any 10:00 release |
-| 19:00 | Short Asia update: Japan, China, dollar |
+| 19:00 and 07:45 | List the reviewed outlooks and what is missing |
+| 08:35 and 10:05 | Ask whether a release breaks the outlook |
+| Every candidate | A sealed report for the council |
+
+On request: draft the outlook from official sources in Claude Code. You review and record it.
 
 ## 13. Performance indicators
 - Figures traced to a primary source: 100%.

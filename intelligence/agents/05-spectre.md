@@ -72,13 +72,14 @@ Prefer longs in the lower half of the day's range and shorts in the upper half. 
 Sends the roadmap before the session, then a sealed `Report` per round. Prices are exact ticks with the bar time. Sends levels to GHOST and SCOUT.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:30 | Asia roadmap |
-| 09:20 | New York roadmap |
-| 09:45 | Add the completed opening range |
-| 10:00 to 12:00 | Update on structure change only |
-| 12:15 | Mark which scenario played out |
+| 19:30 and 09:20 and 09:45 | Structure and nearest levels for every market |
+| Every candidate | A sealed report for the council |
+
+On request: say which of its scenarios played out.
 
 ## 13. Performance indicators
 - Levels that match the founder's chart within one tick: at least 99%.

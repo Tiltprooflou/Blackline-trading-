@@ -73,12 +73,16 @@ Nine cuts will show something "best" by chance. A finding from ECHO is a questio
 Reports to the founder. Each table has sample sizes. Hypothetical results are labelled HYPOTHETICAL and never share a total with live ones.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 12:15 and 23:10 | Session import and reconciliation |
-| 16:30 | Daily report |
-| Friday 17:30 | Weekly report |
-| Month end | Milestone arithmetic, payout record |
+| 23:10 and 12:15 | Tally the session's logged trades |
+| 16:30 | Tally the trade date |
+| Friday 17:30 | Tally the week |
+| Month end 16:45 | Tally the month beside the payout goal |
+
+On request: import a broker export and match it to the log.
 
 ## 13. Performance indicators
 - Trades reconciled to the statement: 100%.

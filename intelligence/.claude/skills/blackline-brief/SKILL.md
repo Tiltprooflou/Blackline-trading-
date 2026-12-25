@@ -7,8 +7,8 @@ description: Run the BLACKLINE desk before or during a trading session and give 
 
 Run every command from the `intelligence/` folder. The engine decides limits and states. You explain, challenge and report gaps.
 
-1. `blackline status`. If a feed or the calendar is not ready, no account size is set, a limit has stopped trading, or a taken trade has no result logged, lead with that and stop at step 6.
-2. `blackline brief`. Note every plan that is QUALIFIED or ARMED. If there is none, go to step 6.
+1. `blackline os` and `blackline status`. Pass on everything marked NEEDS YOU. If a feed or the calendar is not ready, no account size is set, a limit has stopped trading, or a taken trade has no result logged, lead with that and stop at step 6.
+2. `blackline brief`. Note every plan that is QUALIFIED or ARMED. `blackline os reports` has what the agents already reported, so build on it. If there is none, go to step 6.
 3. For each such plan, get REAPER's blind look first. Run `blackline packet <MARKET>`, then give the `blackline-reaper` agent only that output and ask for its first look. Do not mention that a plan exists.
 4. Now give `blackline-reaper` the plan and its own first look. In the same turn, give the packet and the plan to `blackline-spectre`, `blackline-ghost`, `blackline-compass` and `blackline-sentinel`. Do not show any agent another agent's answer.
 5. If an agent raises a significant or critical objection with evidence, file it: `blackline object <PLAN> <AGENT> <significant|critical> "<evidence>"`. This moves the plan to ARMED or REJECTED. If evidence later settles a significant objection, use `blackline resolve <PLAN> <AGENT>:objection "<evidence>"`, which runs the risk check again.

@@ -81,15 +81,18 @@ Agreement never moves a plan up. Only evidence that settles a named conflict doe
 Receives sealed `Report` objects. Sends the briefing to the founder and requests to agents. Never forwards one agent's report to another before the reveal. Alerts go out only for QUALIFIED plans, critical objections, system failures and risk alerts.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:30 | Asia preparation: status, calendar, limits left |
-| 19:50 | Asia briefing |
-| 23:00 | Close Asia, expire open plans |
-| 09:20 | New York preparation |
-| 09:50 | New York briefing |
-| 10:00 to 12:00 | A cycle on each closed 5M bar |
-| 12:15 | Session close: decisions, outcomes, open issues |
+| 19:30 and 09:20 | List what still needs you before entries open |
+| 19:50 and 09:50 | The session briefing |
+| 23:00 and 12:00 | Expire every open plan at the end of the session |
+| 23:15 and 12:20 | Close the session and collect every report |
+| Each new bar | Judge every market on each closed bar |
+| Every minute | Notice when bars stop and expire plans whose time has passed |
+
+On request: the briefing at any time with `blackline brief`.
 
 ## 13. Performance indicators
 - Briefings delivered before the window opens: 100%.
@@ -145,7 +148,7 @@ BLACKLINE BRIEFING  2027-02-02 10:25 ET   trade date 2027-02-02
 Floor state: QUALIFIED   Session: new_york   Entries allowed: yes
 Events: GREEN. no scheduled event nearby
 Data: all feeds fresh (SYNTHETIC)
-Risk: day +0.00, 375.00 of 375.00 left. Week +0.00, 750.00 of 750.00 left. At most 125.00 a trade, trade 1 of 3 next. Counts only what you logged.
+Risk: day +0.00, 375.00 of 375.00 left. Week -133.00, 617.00 of 750.00 left. At most 125.00 a trade, trade 1 of 3 next. Counts only what you logged.
 [QUALIFIED] NQ-20270202-1020-M7S  MNQ short 30402.25 stop 30441.25 target 30285.25 (3.0R)  score 90 A
     FORTRESS: REDUCE 3 to 1. One contract risks $82.50, the per-trade limit is $125.
     REAPER: minor. The stop is 0.4 ATR away, less than one normal 5M bar.

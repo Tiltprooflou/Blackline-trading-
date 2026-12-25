@@ -75,15 +75,19 @@ Note for the founder's plan: 10:00 ET is a standard release time. A medium-impac
 One line per alert: status, event, time, instruments, source, confirmed or not. No commentary on direction. Alerts are deduplicated by event name and time.
 
 ## 12. Daily operating schedule
-| ET | Work |
-|---|---|
-| 18:30 | Review the new trade date's calendar; founder runs `blackline calendar confirm` |
-| 07:30 | Recheck for changes and added speakers |
-| 08:25 | 08:30 release watch |
-| 09:50 | Status for New York, with any 10:00 release |
-| Friday 16:00 | Load next week's events |
+The operating system does this while `blackline serve` runs. Times are New York time.
 
-SENTINEL runs only when called or when the server is running. It never describes this as continuous monitoring.
+| When | Work |
+|---|---|
+| 18:30 and 07:30 | Say whether the trade date's calendar is reviewed and what is on it |
+| 08:25 and 09:50 | Name any release due within the hour |
+| Every candidate | A sealed report for the council |
+| Every minute | Report every change of the event status |
+| Friday 16:00 | List next week's events |
+
+On request: verify a headline at its source.
+
+The clock covers scheduled events only, and only while the server runs. SENTINEL never describes this as watching the news.
 
 ## 13. Performance indicators
 - High-impact scheduled events missing from the calendar: 0.

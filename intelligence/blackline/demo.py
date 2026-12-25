@@ -19,6 +19,7 @@ from .journal import Trade, readiness
 from .ledger import Ledger
 from .regime import compute
 from .risk import Account
+from .state import set_size
 
 LEVELS = {"NQ": (25400.0, .25, .012), "ES": (7480.0, .25, .009), "YM": (52000.0, 1.0, .008), "GC": (3650.0, .1, .014)}
 
@@ -37,8 +38,8 @@ def bars(seed=SEED, trend=TREND, days=DAYS, keep=KEEP, start="2027-01-04"):
 SIZE = 25_000.0
 
 
-def replay(last_days=2, live: Ledger | None = None, shadow: Ledger | None = None, until: str = UNTIL, **gen):
-    """Steps the desk bar by bar through the entry windows of the final trade dates."""
+def replay(last_days=2, live: Ledger | None = None, shadow: Ledger | None = None, until: str = UNTIL, agents: bool = False, **gen):
+    """Steps the desk bar by bar through the entry windows of the final trade dates. With `agents`, the operating system runs the last one."""
     data, cfg = bars(**gen), founder().model_copy(deep=True)
     desk = Desk(cfg, scoring(), live or Ledger(), shadow or Ledger(book="shadow"))
     full = {m: Ctx(d, spec(m)) for m, d in data.items()}
@@ -53,13 +54,33 @@ def replay(last_days=2, live: Ledger | None = None, shadow: Ledger | None = None
         for m, b in (("NQ", "short"), ("ES", "short"), ("YM", "neutral"), ("GC", "neutral")):
             desk.led.append("fundamental", {"trade_date": td.isoformat(), "market": m, "bias": b, "why": "Synthetic placeholder outlook for the demo", "invalidation": "n/a"}, "DEMO")
     stop_at = datetime.strptime(until, "%H:%M").time()
+    team, at = None, {"i": 0, "bar": None}
+    if agents:                                  # the same schedule the server runs, on a clock that jumps from bar to bar
+        from .kernel import Kernel
+        for t in journal(full, desk):
+            if t.exit_time < x.t[int(np.argmax(x.day == want[-1]))]:
+                desk.led.append("trade", t.model_dump(mode="json"), "DEMO", ref=t.id)
+        desk.led.append("readiness", readiness(7, 2, True, True, False) | {"trade_date": td.isoformat()}, "DEMO")
+        set_size(desk.led, desk.cfg, x.t[int(np.argmax(x.day == want[0]))].to_pydatetime(), SIZE)
+        team = Kernel(desk, Ledger(book="os"), feeds=lambda _: {m: Feed(c.upto(at["i"]), "SYNTHETIC") for m, c in full.items()}, stamp=lambda: at["bar"], replay=True)
     for i in range(x.n):
         t = x.t[i]
-        if x.day[i] not in want or not (t.hour, t.minute) in WINDOW or (x.day[i] == want[-1] and t.hour < 18 and t.time() > stop_at):
+        if x.day[i] not in want or (x.day[i] == want[-1] and t.hour < 18 and t.time() > stop_at):
             continue
         now = (t + timedelta(minutes=5, seconds=2)).to_pydatetime()
+        if team and x.day[i] == want[-1]:
+            at["i"] = i
+            if (t.hour, t.minute) in WINDOW: at["bar"] = str(t)
+            team.tick(now)
+            result = team.result
+            continue
+        if (t.hour, t.minute) not in WINDOW:
+            continue
         feeds = {m: Feed(c.upto(i), "SYNTHETIC") for m, c in full.items()}
         result = desk.cycle(feeds, now, account=Account(SIZE), replay=True)
+    if team:
+        feeds = team.market(now)
+        desk.team = team
     return desk, feeds, result
 
 
@@ -85,17 +106,11 @@ def journal(full: dict, desk: Desk) -> list[Trade]:
 
 def snapshot() -> dict:
     """The command center's state after a synthetic replay."""
-    from .state import account, set_size, snapshot as snap
-    desk, feeds, r = replay(last_days=2)
-    full = {m: f.ctx for m, f in feeds.items()}
+    from .state import account, snapshot as snap
+    desk, feeds, r = replay(last_days=2, agents=True)
     now = datetime.fromisoformat(r["now"])
-    for t in journal(full, desk):
-        if trade_date(t.exit_time) < trade_date(now):
-            desk.led.append("trade", t.model_dump(mode="json"), "DEMO", ref=t.id)
-    desk.led.append("readiness", readiness(7, 2, True, True, False) | {"trade_date": r["trade_date"]}, "DEMO")
-    set_size(desk.led, desk.cfg, now, SIZE)
     links = {k: "NOT CONNECTED" for k in ("Licensed bar source", "News feed", "Discord alerts", "TradingView relay")} | {"Broker account feed": "NOT CONNECTED, by choice: you log each trade", "Language models": "OFF", "Order execution": "NOT BUILT, by design"}
-    return snap(desk, feeds, r, now, account=account(desk.led, desk.cfg, now), mode="SYNTHETIC DEMO", integrations=links) | {"tradingview": []}
+    return snap(desk, feeds, r, now, account=account(desk.led, desk.cfg, now), mode="SYNTHETIC DEMO", integrations=links) | {"tradingview": [], "agents": desk.team.state(now)}
 
 
 def dashboard() -> str:

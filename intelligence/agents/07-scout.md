@@ -76,12 +76,13 @@ The models overlap. M1, M6 and M7 can fire on the same sweep. That is one idea, 
 Sends a `Candidate` with a unique id: market, bar time, model, side. The same id never alerts twice. An alert carries price, stop, target, size approved by FORTRESS, expiry time and the strongest objection.
 
 ## 12. Daily operating schedule
-| ET | Work |
+The operating system does this while `blackline serve` runs. Times are New York time.
+
+| When | Work |
 |---|---|
-| 19:50 to 23:00 | Scan. Alerts only from 20:00 |
-| 02:50 to 05:00 | Scan for research, shadow book only |
-| 09:50 to 12:00 | Scan. Alerts only from 10:00 |
-| 12:15 | List missed and rejected setups with outcomes |
+| 23:10 and 12:15 | List the session's setups and what became of them |
+
+In the 02:50 to 05:00 research window it scans too, for the shadow book only.
 
 ## 13. Performance indicators
 - Alerts with complete entry, stop, target and expiry: 100%.

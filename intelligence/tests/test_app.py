@@ -4,39 +4,13 @@ import shlex
 from datetime import datetime, timedelta
 
 import pytest
-import yaml
 from fastapi.testclient import TestClient
 
-from blackline import ROOT, agents, cli, config, demo, notify, server, state
+from blackline import ROOT, agents, cli, demo, notify, server, state
 from blackline.clock import NY
 from blackline.ledger import Ledger
 
 H = {"X-Blackline": "1"}
-
-
-@pytest.fixture(scope="module")
-def nq():
-    return demo.bars()["NQ"]
-
-
-@pytest.fixture
-def home(tmp_path, monkeypatch):
-    """A private copy of the configuration with one licensed source."""
-    c = tmp_path / "config"
-    c.mkdir()
-    for f in ("founder", "scoring", "contracts", "events", "agents"):
-        (c / f"{f}.yaml").write_text((ROOT / f"config/{f}.yaml").read_text())
-    f = yaml.safe_load((c / "founder.yaml").read_text())
-    f["data"]["licensed_sources"] = ["test-feed"]
-    (c / "founder.yaml").write_text(yaml.safe_dump(f))
-    monkeypatch.setenv("BLACKLINE_CONFIG", str(c))
-    monkeypatch.setenv("BLACKLINE_VAR", str(tmp_path / "var"))
-    for k in ("BLACKLINE_TOKEN", "BLACKLINE_RELAY_TOKEN", "BLACKLINE_DISCORD_WEBHOOK"):
-        monkeypatch.delenv(k, raising=False)
-    clear = lambda: [x.cache_clear() for x in (config.founder, config.scoring, config.raw)]
-    clear()
-    yield tmp_path
-    clear()
 
 
 def payload(df, source="test-feed"):

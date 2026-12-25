@@ -44,6 +44,30 @@ flowchart TD
 
 FORTRESS has no model in its decision path. Its agent explains decisions that the code has already made.
 
+## The operating system
+
+`kernel.py` runs the agents. `config/os.yaml` says who may do what, who hears from whom, and when each job runs. [SCHEDULE.md](SCHEDULE.md) is generated from it.
+
+```mermaid
+flowchart LR
+  T[Clock, New York time] --> K
+  B[New bars] --> K
+  R[What you log] --> K
+  K[Kernel: queue, retries, pause] --> J[One job of one agent]
+  G[Permissions] --> J
+  J --> P[Report] --> M[Mail to named agents]
+  M --> A[ATLAS: briefing and close]
+  J -. repeated errors .-> X[Parked, you are told]
+  P --> U[Agents page]
+  A --> U
+```
+
+- **Jobs are code.** The same facts give the same report, and it costs nothing. Claude may comment beside a report, never in its place.
+- **Permissions are checked when a job runs.** An agent that reaches further is refused and the attempt is recorded. This guards against mistakes. It is not a wall against hostile code on your computer.
+- **Mail follows fixed routes.** Nobody can write to REAPER, so it forms its view alone. Only TITAN reads your readiness answers.
+- **State is rebuilt from its record.** A crash or restart repeats no finished job and loses no waiting one. A second window shows the agents but cannot run them twice.
+- **The limits do not depend on it.** FORTRESS judges every check whether the agents run, are paused or have failed.
+
 ## Modules
 
 | File | Job |
@@ -53,7 +77,8 @@ FORTRESS has no model in its decision path. Its agent explains decisions that th
 | `features.py`, `regime.py`, `setups.py`, `scoring.py` | Market analysis on closed bars only |
 | `risk.py` | FORTRESS: 25 checks on a normal plan, limits from the account size, exact dollar risk, the largest allowed size |
 | `council.py`, `desk.py` | Blind reports, decision rules, plan life cycle |
-| `agents.py` | Optional Claude calls for the council |
+| `kernel.py`, `jobs.py` | The operating system, and what each agent does when it wakes |
+| `agents.py` | Optional Claude calls for the council and for comments |
 | `backtest.py`, `shadow.py` | Research and hypothetical results |
 | `journal.py` | Trades, performance, discipline, milestone |
 | `ledger.py` | Append-only records, each carrying the hash of the one before |
@@ -61,17 +86,18 @@ FORTRESS has no model in its decision path. Its agent explains decisions that th
 
 ## Data and memory
 
-Three SQLite files in `var/`, all append-only and hash-chained. `blackline verify` detects a changed, removed or reordered record. It cannot detect someone replacing the whole file, so keep a backup.
+Four SQLite files in `var/`, all append-only and hash-chained. `blackline verify` detects a changed, removed or reordered record. It cannot detect someone replacing the whole file, so keep a backup.
 
 | Book | Holds | Kept apart because |
 |---|---|---|
 | `live.db` | bars, decisions, reports, objections, your account size, trades, alerts, your notes | this is the audit record |
 | `shadow.db` | what untraded setups would have done | hypothetical results must never reach real performance. The code refuses to open one book as the other |
 | `research.db` | every variant tried, every holdout opened | the evidence bar rises with each try |
+| `os.db` | every job run, report, error and pause | it is about the agents, not about your trading |
 
 Agents have no private memory. What an agent "remembers" is a query on these books, so you can inspect it.
 
-SQLite is enough for one user and one writer. Move to PostgreSQL when a second process must write, not before.
+SQLite is enough for one user on one computer. Move to PostgreSQL when a second computer must write, not before.
 
 ## How a plan is judged
 
@@ -94,7 +120,7 @@ SQLite is enough for one user and one writer. Move to PostgreSQL when a second p
 
 | Question in the brief | Choice | Reason |
 |---|---|---|
-| Agent framework? | None. About 200 lines of Python plus Claude Code agents | Fixed rounds need no framework, and fewer parts fail |
+| Agent framework? | None. A small kernel in Python plus Claude Code agents | Fixed jobs and rounds need no framework, and fewer parts fail |
 | Thirteen model calls per setup? | Seven at most, and only for a plan that passed every hard rule | Most setups fail on arithmetic. Paying a model to discuss them adds cost and delay |
 | Let agents vote? | No | Agents reading the same bars agree for the same reason. Counting that as thirteen opinions is false confidence |
 | TradingView as the data feed? | No, display only | Its data licence. See [INTEGRATIONS.md](INTEGRATIONS.md) |
