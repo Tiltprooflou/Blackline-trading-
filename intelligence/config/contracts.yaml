@@ -1,0 +1,18 @@
+# Contract specifications. "checked" = when and where each was last confirmed.
+# slippage_ticks is an ASSUMPTION per side (rth / overnight) until ECHO has measured your real fills.
+checked: "2026-12-25"
+max_age_days: 120
+products:
+  NQ:  {name: E-mini Nasdaq-100,  market: NQ, tick: 0.25, tick_value: 5.00,  mini_equiv: 1.0, group: us_equity, months: HMUZ, micro: MNQ, slippage_ticks: {rth: 2, overnight: 3}, source: "CME Micro E-mini FAQ and contract specs"}
+  MNQ: {name: Micro E-mini Nasdaq-100, market: NQ, tick: 0.25, tick_value: 0.50, mini_equiv: 0.1, group: us_equity, months: HMUZ, slippage_ticks: {rth: 2, overnight: 3}, source: "CME Micro E-mini FAQ"}
+  ES:  {name: E-mini S&P 500,     market: ES, tick: 0.25, tick_value: 12.50, mini_equiv: 1.0, group: us_equity, months: HMUZ, micro: MES, slippage_ticks: {rth: 1, overnight: 1}, source: "CME contract specs"}
+  MES: {name: Micro E-mini S&P 500, market: ES, tick: 0.25, tick_value: 1.25, mini_equiv: 0.1, group: us_equity, months: HMUZ, slippage_ticks: {rth: 1, overnight: 1}, source: "CME Micro E-mini FAQ"}
+  YM:  {name: E-mini Dow,         market: YM, tick: 1.0,  tick_value: 5.00,  mini_equiv: 1.0, group: us_equity, months: HMUZ, micro: MYM, slippage_ticks: {rth: 2, overnight: 3}, source: "CME E-mini Dow contract specs: 1.00 point = $5.00"}
+  MYM: {name: Micro E-mini Dow,   market: YM, tick: 1.0,  tick_value: 0.50,  mini_equiv: 0.1, group: us_equity, months: HMUZ, slippage_ticks: {rth: 2, overnight: 3}, source: "CME Micro E-mini FAQ: 1 point = $0.50"}
+  GC:  {name: Gold,               market: GC, tick: 0.1,  tick_value: 10.00, mini_equiv: 1.0, group: gold, months: GJMQZ, micro: MGC, slippage_ticks: {rth: 2, overnight: 3}, source: "CME gold fact card (100 oz); confirm the 0.10 tick on the live spec page"}
+  MGC: {name: Micro Gold,         market: GC, tick: 0.1,  tick_value: 1.00,  mini_equiv: 0.1, group: gold, months: GJMQZ, slippage_ticks: {rth: 2, overnight: 3}, source: "CME Micro Gold overview: 10 oz, 0.10 tick = $1.00"}
+# Roll the quarterly index contracts this many calendar days before the third Friday (the usual volume roll).
+# Gold lists the liquid months only (October is thin). It is physically delivered: leave the front month before First Notice Day (last business day of the prior month).
+roll:
+  us_equity: {days_before_expiry: 8}
+  gold: {business_days_before_first_notice: 3}

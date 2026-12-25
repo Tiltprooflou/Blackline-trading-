@@ -1,0 +1,28 @@
+# Copy to config/accounts.yaml (gitignored) and fill in from your firm's own rules page.
+# FORTRESS rejects every trade on an account until verified_on is a date within max_verification_age_days.
+max_verification_age_days: 30
+accounts:
+  - id: eval-1
+    firm: "YOUR FIRM"
+    verified_on: null              # date you last checked these numbers against the firm's site
+    source_url: null               # the page you checked
+    starting_balance: 50000        # EXAMPLE
+    drawdown:
+      type: trailing_intraday      # trailing_intraday | trailing_eod | static
+      amount: 2000                 # EXAMPLE
+      locks_at: 50000              # floor stops trailing here. null = never locks
+    firm_daily_loss_limit: null    # null = the firm has none; your own limit still applies
+    max_minis: 5                   # EXAMPLE. Ten micros count as one mini
+    allowed_products: [MNQ, MES, MYM, MGC, NQ, ES, YM, GC]
+    flat_by: "16:10"               # ET
+    news_trading_allowed: null     # true | false | null (unknown = treated as not allowed)
+    automation_allowed: null       # informational. This system never sends orders
+    commission_per_side:           # all-in: commission + exchange + clearing + NFA, from a real statement
+      MNQ: null
+      MES: null
+      MYM: null
+      MGC: null
+      NQ: null
+      ES: null
+      YM: null
+      GC: null

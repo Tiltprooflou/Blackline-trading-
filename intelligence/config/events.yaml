@@ -1,0 +1,24 @@
+# Scheduled events, America/New_York. Only dates confirmed at the listed source are included.
+# This list is NOT complete. Review the day's calendar and run `blackline calendar confirm`
+# before trading: without that confirmation the event status is UNKNOWN and nothing can qualify.
+retrieved: "2026-12-25"
+events:
+  - {name: FOMC decision, at: "2027-01-27 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: FOMC decision, at: "2027-03-17 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: FOMC decision, at: "2027-04-28 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: FOMC decision, at: "2027-06-09 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: FOMC decision, at: "2027-07-28 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: FOMC decision, at: "2027-09-15 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: FOMC decision, at: "2027-11-17 14:00", impact: high, source: "federalreserve.gov release 2026-11-12 (tentative)"}
+  - {name: Employment Situation (Jan), at: "2027-02-05 08:30", impact: high, source: "bls.gov/schedule/2027"}
+  - {name: CPI (Jan), at: "2027-02-11 08:30", impact: high, source: "bls.gov/schedule/news_release/cpi.htm"}
+  - {name: CPI (Feb), at: "2027-03-10 08:30", impact: high, source: "bls.gov/schedule/news_release/cpi.htm"}
+unconfirmed:
+  - "Employment Situation (Feb): sources conflict between 2027-03-05 and 2027-03-09. Check bls.gov."
+# closed = no trading. early_halt = equity index futures halt early. confirmed: false means a
+# secondary source only; the system treats those dates as restricted until you confirm them at cmegroup.com.
+holidays:
+  - {date: "2026-12-25", kind: closed, name: Christmas Day, confirmed: false}
+  - {date: "2027-01-01", kind: closed, name: "New Year's Day", confirmed: false}
+  - {date: "2027-01-18", kind: early_halt, name: MLK Day, confirmed: false}
+  - {date: "2027-03-26", kind: closed, name: Good Friday, confirmed: true}

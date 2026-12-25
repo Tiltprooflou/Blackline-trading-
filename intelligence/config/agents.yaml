@@ -1,0 +1,8 @@
+# Language-model settings for `blackline brief --llm` and the server. Off until you turn it on.
+enabled: false
+model: claude-opus-5-6
+effort: medium            # low | medium | high | xhigh | max. Measure before raising it.
+timeout_sec: 90           # a market entry is valid for one 5M bar, so a late report is a missing report
+max_rounds_per_day: 6     # spend guard. A round is one call per member plus one for REAPER's blind first look
+council: [ORACLE, SENTINEL, COMPASS, SPECTRE, GHOST, REAPER]
+price_per_mtok: {input: 4.00, output: 20.00, cache_read: 0.20, checked: "2026-12-25"}   # USD, for the cost line in the log

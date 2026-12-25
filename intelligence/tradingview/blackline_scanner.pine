@@ -1,0 +1,270 @@
+//@version=6
+// BLACKLINE scanner. A visual aid for the founder's own chart.
+// It draws the engine's levels and marks four of its eight models (M1, M2, M4, M5) with the same rules on closed 5M bars.
+// It cannot see score, risk, events, intermarket or REAPER, so a marker here is never permission to trade.
+// TradingView data is licensed for display. Do not feed these alerts to a program that trades or sizes positions.
+// Status: not yet compiled in TradingView. docs/INTEGRATIONS.md says how it was checked.
+// Differs from the engine: sweeps here use the drawn levels only, not equal highs and lows or 15M swings.
+indicator("BLACKLINE scanner", "BLACKLINE", overlay = true, max_boxes_count = 60, max_labels_count = 200)
+
+// ---- inputs ----
+gLv = "Levels"
+showPrev = input.bool(true, "Previous day and week", group = gLv)
+showSess = input.bool(true, "Asia, London, opening range", group = gLv)
+showQuart = input.bool(true, "Day range quartiles", group = gLv)
+showVwap = input.bool(true, "Trade-date VWAP", group = gLv)
+showGaps = input.bool(true, "Fair value gaps", group = gLv)
+gMd = "Models"
+useM1 = input.bool(true, "M1 sweep and iFVG", group = gMd)
+useM2 = input.bool(true, "M2 iFVG retest", group = gMd)
+useM4 = input.bool(true, "M4 opening range retest", group = gMd)
+useM5 = input.bool(true, "M5 VWAP reclaim", group = gMd)
+onlyWindow = input.bool(true, "Only inside entry windows (20:00-23:00, 10:00-12:00 ET)", group = gMd)
+
+string TZ = "America/New_York"
+if barstate.isfirst and (not timeframe.isintraday or timeframe.multiplier != 5)
+    runtime.error("Use a 5-minute chart. The rules are defined on 5-minute bars.")
+
+// ---- clock ----
+int hh = hour(time, TZ)
+int mi = minute(time, TZ)
+int mod = (hh * 60 + mi - 1080 + 1440) % 1440        // minutes after 18:00 ET
+// The CME trade date starts at 18:00 ET. Count it in whole days, and weeks from Monday.
+int wall = timestamp("UTC", year(time, TZ), month(time, TZ), dayofmonth(time, TZ), hh, mi, 0)
+int tradeDay = int(math.floor((wall + 6 * 3600000) / 86400000))
+int tradeWeek = int(math.floor((tradeDay + 3) / 7))
+bool newDay = na(tradeDay[1]) or tradeDay != tradeDay[1]
+bool newWeek = na(tradeWeek[1]) or tradeWeek != tradeWeek[1]
+int sigMod = mod + 5                                  // entries happen after this bar closes
+bool inWindow = (sigMod >= 120 and sigMod < 300) or (sigMod >= 960 and sigMod < 1080)
+bool may = barstate.isconfirmed and (not onlyWindow or inWindow)
+
+float a = ta.sma(ta.tr(true), 14)
+float body = math.abs(close - open)
+
+// ---- levels ----
+var float dHi = na
+var float dLo = na
+var float pdh = na
+var float pdl = na
+var float wHi = na
+var float wLo = na
+var float pwh = na
+var float pwl = na
+if newDay
+    pdh := dHi
+    pdl := dLo
+    dHi := high
+    dLo := low
+else
+    dHi := math.max(dHi, high)
+    dLo := math.min(dLo, low)
+if newWeek
+    pwh := wHi
+    pwl := wLo
+    wHi := high
+    wLo := low
+else
+    wHi := math.max(nz(wHi, high), high)
+    wLo := math.min(nz(wLo, low), low)
+
+// High and low of a time range. They appear only after the range has ended.
+rangeOf(int startMin, int endMin) =>
+    var float hi = na
+    var float lo = na
+    var float outHi = na
+    var float outLo = na
+    if newDay
+        hi := na
+        lo := na
+        outHi := na
+        outLo := na
+    if mod >= startMin and mod < endMin
+        hi := na(hi) ? high : math.max(hi, high)
+        lo := na(lo) ? low : math.min(lo, low)
+    if mod + 5 >= endMin and not na(hi) and na(outHi)
+        outHi := hi
+        outLo := lo
+    [outHi, outLo]
+
+[asH, asL] = rangeOf(0, 480)         // Asia, 18:00 to 02:00
+[ldH, ldL] = rangeOf(480, 840)       // London, 02:00 to 08:00
+[orH, orL] = rangeOf(930, 945)       // Opening range, 09:30 to 09:45
+
+// ---- VWAP of the trade date ----
+var float pv = 0.0
+var float vv = 0.0
+if newDay
+    pv := 0.0
+    vv := 0.0
+pv += hlc3 * volume
+vv += volume
+float vw = vv > 0 ? pv / vv : close
+
+// Volume against the median of the same time of day on the last 20 trade dates.
+var array<float> hist = array.new<float>(288 * 20, na)
+var array<int> seen = array.new<int>(288, 0)
+int slot = int(mod / 5)
+float base = na
+int cnt = seen.get(slot)
+if cnt >= 3
+    array<float> past = array.new<float>()
+    for k = 0 to math.min(cnt, 20) - 1
+        past.push(hist.get(slot * 20 + k))
+    base := past.median()
+if barstate.isconfirmed
+    hist.set(slot * 20 + cnt % 20, volume)
+    seen.set(slot, cnt + 1)
+float relVol = na(base) or base == 0 ? 1.0 : volume / base
+
+// ---- sweeps: price trades through a level and closes back within 3 bars ----
+float lo3 = ta.lowest(low, 3)
+float hi3 = ta.highest(high, 3)
+float maxC = ta.highest(close, 9)
+float minC = ta.lowest(close, 9)
+float tk = syminfo.mintick
+sweepLow(float lv) =>
+    not na(lv) and maxC[3] > lv and lo3 <= lv - tk and close > lv and (close[1] <= lv or low <= lv - tk)
+sweepHigh(float lv) =>
+    not na(lv) and minC[3] < lv and hi3 >= lv + tk and close < lv and (close[1] >= lv or high >= lv + tk)
+
+bool s1 = sweepLow(pdl)
+bool s2 = sweepLow(pwl)
+bool s3 = sweepLow(asL)
+bool s4 = sweepLow(ldL)
+bool s5 = sweepLow(orL)
+bool h1 = sweepHigh(pdh)
+bool h2 = sweepHigh(pwh)
+bool h3 = sweepHigh(asH)
+bool h4 = sweepHigh(ldH)
+bool h5 = sweepHigh(orH)
+bool sweptLow = s1 or s2 or s3 or s4 or s5
+bool sweptHigh = h1 or h2 or h3 or h4 or h5
+var int lastLow = -9999
+var int lastHigh = -9999
+if sweptLow
+    lastLow := bar_index
+if sweptHigh
+    lastHigh := bar_index
+int sinceLow = bar_index - lastLow
+int sinceHigh = bar_index - lastHigh
+
+// ---- fair value gaps and their inversion ----
+type Gap
+    int side                    // 1 bullish, -1 bearish
+    float top
+    float bot
+    int born
+    int inverted = na
+    bool retested = false
+    box view = na
+
+var array<Gap> gaps = array.new<Gap>()
+bool m1Long = false
+bool m1Short = false
+bool m2Long = false
+bool m2Short = false
+
+if barstate.isconfirmed and bar_index > 20
+    for i = gaps.size() - 1 to 0
+        if gaps.size() == 0
+            break
+        Gap g = gaps.get(i)
+        bool gone = bar_index - g.born >= 96
+        if na(g.inverted)
+            if (g.side == 1 and close < g.bot) or (g.side == -1 and close > g.top)
+                g.inverted := bar_index
+                if not na(g.view)
+                    g.view.set_bgcolor(color.new(color.silver, 92))
+                    g.view.set_border_style(line.style_dotted)
+                if g.side == -1 and sinceLow <= 12 and g.born >= lastLow - 12 and bar_index - g.born <= 36
+                    m1Long := true
+                if g.side == 1 and sinceHigh <= 12 and g.born >= lastHigh - 12 and bar_index - g.born <= 36
+                    m1Short := true
+        else
+            if (g.side == 1 and close > g.top) or (g.side == -1 and close < g.bot)
+                gone := true
+            else if not g.retested and bar_index > g.inverted
+                bool touchLong = g.side == -1 and low <= g.top
+                bool touchShort = g.side == 1 and high >= g.bot
+                if touchLong or touchShort
+                    g.retested := true
+                    bool fresh = bar_index - g.inverted <= 24
+                    if touchLong and fresh and close > g.top and close > open
+                        m2Long := true
+                    if touchShort and fresh and close < g.bot and close < open
+                        m2Short := true
+        if gone
+            if not na(g.view)
+                g.view.delete()
+            gaps.remove(i)
+        else if not na(g.view)
+            g.view.set_right(bar_index)
+    float need = math.max(2 * syminfo.mintick, 0.15 * a[1])
+    if low - high[2] >= need
+        gaps.push(Gap.new(1, low, high[2], bar_index, view = showGaps ? box.new(bar_index - 1, low, bar_index, high[2], border_color = color.new(color.silver, 70), bgcolor = color.new(color.silver, 86)) : na))
+    else if low[2] - high >= need
+        gaps.push(Gap.new(-1, low[2], high, bar_index, view = showGaps ? box.new(bar_index - 1, low[2], bar_index, high, border_color = color.new(color.silver, 70), bgcolor = color.new(color.silver, 86)) : na))
+
+// ---- M4: first retest after a close outside the opening range ----
+var int orUp = na
+var int orDn = na
+var bool upDone = false
+var bool dnDone = false
+if newDay
+    orUp := na
+    orDn := na
+    upDone := false
+    dnDone := false
+bool m4Long = false
+bool m4Short = false
+if barstate.isconfirmed and mod >= 945 and not na(orH)
+    if not na(orUp) and not upDone and low <= orH + 0.1 * a
+        upDone := true
+        m4Long := close > orH and mod <= 1050
+    if not na(orDn) and not dnDone and high >= orL - 0.1 * a
+        dnDone := true
+        m4Short := close < orL and mod <= 1050
+    if na(orUp) and close > orH
+        orUp := bar_index
+    if na(orDn) and close < orL
+        orDn := bar_index
+
+// ---- M5: six closes on one side of VWAP, then a close across it on volume ----
+bool below = close[1] < vw[1] and close[2] < vw[2] and close[3] < vw[3] and close[4] < vw[4] and close[5] < vw[5] and close[6] < vw[6]
+bool above = close[1] > vw[1] and close[2] > vw[2] and close[3] > vw[3] and close[4] > vw[4] and close[5] > vw[5] and close[6] > vw[6]
+bool sameDay = mod >= 35
+float slope = (vw - vw[6]) / a
+bool m5Long = barstate.isconfirmed and sameDay and below and close > vw and relVol >= 1.2 and slope > -0.05
+bool m5Short = barstate.isconfirmed and sameDay and above and close < vw and relVol >= 1.2 and slope < 0.05
+
+// ---- output ----
+string up = (useM1 and m1Long ? "M1 " : "") + (useM2 and m2Long ? "M2 " : "") + (useM4 and m4Long ? "M4 " : "") + (useM5 and m5Long ? "M5 " : "")
+string dn = (useM1 and m1Short ? "M1 " : "") + (useM2 and m2Short ? "M2 " : "") + (useM4 and m4Short ? "M4 " : "") + (useM5 and m5Short ? "M5 " : "")
+color upC = color.rgb(42, 168, 143)
+color dnC = color.rgb(232, 112, 106)
+if may and up != ""
+    label.new(bar_index, low, up, style = label.style_label_up, color = upC, textcolor = color.black, size = size.small)
+if may and dn != ""
+    label.new(bar_index, high, dn, style = label.style_label_down, color = dnC, textcolor = color.black, size = size.small)
+
+plot(showPrev ? pdh : na, "Previous day high", color.silver, 1, plot.style_linebr)
+plot(showPrev ? pdl : na, "Previous day low", color.silver, 1, plot.style_linebr)
+plot(showPrev ? pwh : na, "Previous week high", color.white, 2, plot.style_linebr)
+plot(showPrev ? pwl : na, "Previous week low", color.white, 2, plot.style_linebr)
+plot(showSess ? asH : na, "Asia high", color.gray, 1, plot.style_linebr)
+plot(showSess ? asL : na, "Asia low", color.gray, 1, plot.style_linebr)
+plot(showSess ? ldH : na, "London high", color.gray, 1, plot.style_linebr)
+plot(showSess ? ldL : na, "London low", color.gray, 1, plot.style_linebr)
+plot(showSess ? orH : na, "Opening range high", color.orange, 1, plot.style_linebr)
+plot(showSess ? orL : na, "Opening range low", color.orange, 1, plot.style_linebr)
+plot(showVwap ? vw : na, "VWAP", color.white, 1)
+float rng = dHi - dLo
+plot(showQuart ? dLo + rng * 0.25 : na, "Day 25%", color.new(color.gray, 60), 1, plot.style_circles)
+plot(showQuart ? dLo + rng * 0.50 : na, "Day 50%", color.new(color.gray, 40), 1, plot.style_circles)
+plot(showQuart ? dLo + rng * 0.75 : na, "Day 75%", color.new(color.gray, 60), 1, plot.style_circles)
+
+// One alert for everything: create it with "Any alert() function call". Essential allows few alerts, so one is enough.
+if may and (up != "" or dn != "")
+    string side = up != "" and dn != "" ? "both directions" : up != "" ? "long" : "short"
+    alert("BLACKLINE " + syminfo.ticker + " " + side + " " + str.trim(up + dn) + " at " + str.tostring(close, format.mintick) + ". Look, then ask FORTRESS. This is not an entry signal.", alert.freq_once_per_bar_close)

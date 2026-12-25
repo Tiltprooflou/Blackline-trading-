@@ -1,0 +1,23 @@
+# BLACKLINE setup quality engine. EXPERIMENTAL weights from the founder's brief.
+# A score is a checklist total. It is not a probability of winning.
+version: 1
+weights:
+  htf_alignment: 15
+  market_structure: 15
+  liquidity_event: 15
+  entry_confirmation: 15
+  order_flow: 10
+  location: 10
+  intermarket: 5
+  session_timing: 5
+  fundamental: 5
+  reward_risk: 5
+grades:            # lower bound
+  A+: 95
+  A: 90
+  B: 80
+  C: 70
+  REJECT: 0
+# Mode B order flow is computed from the same OHLCV bars as every other price category,
+# so it can earn at most this share of the order_flow weight.
+mode_b_order_flow_cap: 0.5

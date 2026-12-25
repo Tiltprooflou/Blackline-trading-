@@ -1,0 +1,55 @@
+# Founder operating preferences. Every value here is configurable.
+# Lines marked PROPOSED were not in the founder's brief. See docs/FINDINGS.md for why they exist.
+version: 1
+
+risk:
+  max_daily_loss_usd: 450          # per account, measured over the CME trade date (18:00 to 17:00 ET)
+  max_risk_per_trade_usd: 150      # PROPOSED: the brief has no per-trade cap, so one trade could spend the whole day. null = off
+  max_trades_per_session: 3
+  cooldown_after_loss_min: 5
+  stop_after_win_grades: ["A+"]    # a winner of this engine grade, or one you tag A+ yourself, ends the trade date
+  min_reward_risk: 2.0             # gross, planned
+  preferred_reward_risk: 3.0
+  max_open_theses: 1
+  no_size_up_after_loss: true
+  enforce_entry_windows: true
+
+# Baseline size. A proposal above this is an "unauthorized increase" and is rejected
+# until you change the number here yourself.
+baseline_contracts:
+  MNQ: 3
+  MES: 3
+  MYM: 5
+  MGC: 2
+  NQ: 0
+  ES: 0
+  YM: 0
+  GC: 0
+
+# America/New_York. "trade" windows allow entries, "research" windows only watch.
+sessions:
+  asia:     {monitor: ["19:50", "23:00"], entry_from: "20:00", mode: trade}
+  london:   {monitor: ["02:50", "05:00"], entry_from: "03:00", mode: research}
+  new_york: {monitor: ["09:50", "12:00"], entry_from: "10:00", mode: trade}
+
+instruments: [NQ, ES, YM, GC]
+
+alerts:
+  min_score: 80
+  uncertain_regime_extra: 5        # PROPOSED: demand more evidence when the regime is unclear
+
+data:
+  max_bar_age_sec: 120             # after a bar should have closed
+  max_account_age_sec: 300
+  # Only sources you hold a licence to process by machine. TradingView is display-only
+  # (docs/INTEGRATIONS.md), so it must not be listed here.
+  licensed_sources: []
+
+events:
+  high:   {before_min: 15, after_min: 10}
+  medium: {before_min: 2,  after_min: 5}
+  same_day_yellow_min: 120
+
+milestone:
+  monthly_payout_usd: 3000         # business objective. Never used by the risk engine and never a daily quota.
+  profit_split: 0.90               # ASSUMPTION: replace with your firm's split
