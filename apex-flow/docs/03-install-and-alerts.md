@@ -1,0 +1,143 @@
+# Install, alerts and Discord
+
+## Install the Indicator (3 minutes)
+
+1. Open a **5-minute** chart of `CME_MINI:NQ1!`, `CME_MINI:ES1!`, `CBOT_MINI:YM1!` or `COMEX:GC1!`. Micros work too.
+2. Open **Pine Editor** at the bottom of TradingView. Choose **Create new → Indicator**.
+3. Delete everything in the editor. Paste the whole Indicator file.
+4. Press **Save**, then **Add to chart**.
+5. In chart settings, turn on **extended (electronic) trading hours**. Without the overnight session, the Asia, London and overnight levels stay empty.
+
+6. Give the dashboard room so it never covers the newest candles: **chart settings → Canvas → Margins → Right**, and set it to about 40 bars. You can also move or hide each panel in the indicator's settings.
+
+Do the same for the Scanner on any one 5-minute CME chart. The Research strategy is also pasted the same way, on its own chart layout.
+
+**If TradingView shows an error**, copy the red text with its line number. That is all that is needed to fix it.
+
+**Live data.** CME real-time data is a separate TradingView subscription. Without it your chart and alerts are delayed.
+
+## Read the chart
+
+| Mark | Meaning |
+|---|---|
+| Red circle under price | Sellers were absorbed. Bigger means more effort for less result |
+| Green circle above price | Buyers were absorbed |
+| `EXH` | Estimated exhaustion |
+| `TRAP` | Estimated trapped traders |
+| `×` | Liquidity sweep |
+| Amber box | A setup is armed or retracing |
+| Dashed amber box | Inverted fair value gap |
+| Green or red flag, such as `04 B 88` | Entry confirmed: model 04, grade B, score 88. Hover for the full breakdown |
+| Dashed lines | Advisory stop and targets. Reference only |
+
+If nothing is happening, turn on **Diagnostics panel**. It shows what each model found, where candidates stopped, and why the engine is quiet.
+
+## Phone alerts
+
+1. Click **Alert** (or press Alt + A).
+2. **Condition:** `APEX FLOW 1.1`, then **Any alert() function call**.
+3. **Expiration:** the longest your plan allows. Put a reminder in your calendar to renew it.
+4. **Notifications:** turn on **Notify in app**.
+5. Create.
+
+By default you get confirmed entries scoring 80 or more, plus invalidations. Location, sweep, absorption, exhaustion, trapped, developing and armed alerts are in the indicator's **Alerts** settings, off by default to keep your phone quiet.
+
+**TradingView alerts remember the settings from the moment they were created.** After changing a setting, delete the alert and create it again.
+
+## Discord alerts
+
+1. In Discord: **Server settings → Integrations → Webhooks → New webhook**. Pick the channel and copy the URL. Treat it like a password.
+2. In the indicator settings, set **Message format** to **Discord webhook JSON**.
+3. Create an alert as above. Under **Notifications**, turn on **Webhook URL** and paste the Discord URL.
+
+TradingView needs two-factor authentication on your account before it will send webhooks.
+
+**Want both phone and Discord?** Create the phone alert first on `Mobile text`. Then switch the setting to Discord and create the second alert. Each keeps its own format.
+
+## What arrives
+
+**Phone** (from a test run on synthetic data):
+
+```
+BLACKLINE APEX FLOW
+
+Instrument: YM
+Session: Asia
+Direction: LONG
+Model: Trapped Trader Reversal
+Technical Grade: B
+Technical Score: 89/100
+
+Market Context: Mixed · Balanced market
+Liquidity: ORL swept
+Order Flow: Estimated trapped sellers
+Location: ORL
+Confirmation: Bullish structure break
+Execution: First retracement held
+
+Suggested Entry: 45632
+Structural Invalidation: 45584
+Potential Target 1: 45637 SWING H
+Potential Target 2: 46056 PVAH
+
+Reason:
+Concentrated sellers could not move price and are now offside. Buyers
+confirmed control on the other side of their zone.
+
+Strongest opposing argument:
+Recent buyer absorption sits against this long
+
+Status: Awaiting trader decision.
+All risk information is advisory only.
+ID YM-M04-L-260806-0150
+```
+
+The first target in that example is only 5 points away. It is still sent, because target distance has no say in a signal.
+
+**Discord entry card** (the script builds this, nothing to paste):
+
+```json
+{
+  "username": "BLACKLINE APEX FLOW",
+  "embeds": [{
+    "title": "YM LONG · Trapped Trader Reversal",
+    "description": "Concentrated sellers could not move price and are now offside. Buyers confirmed control on the other side of their zone.",
+    "color": 1096065,
+    "fields": [
+      {"name": "Grade", "value": "B · 89/100", "inline": true},
+      {"name": "Session", "value": "Asia", "inline": true},
+      {"name": "Market context", "value": "Mixed · Balanced market", "inline": true},
+      {"name": "Liquidity", "value": "ORL swept", "inline": true},
+      {"name": "Order flow", "value": "Estimated trapped sellers", "inline": true},
+      {"name": "Confirmation", "value": "Bullish structure break", "inline": true},
+      {"name": "Strongest opposing argument", "value": "Recent buyer absorption sits against this long", "inline": false},
+      {"name": "Setup ID", "value": "YM-M04-L-260806-0150", "inline": false}
+    ],
+    "footer": {"text": "Awaiting trader decision. Risk information is advisory only. Order flow is estimated."}
+  }]
+}
+```
+
+**Template for your own TradingView alerts**, such as a price level. Paste it into the alert's Message box:
+
+```json
+{"username":"BLACKLINE APEX FLOW","embeds":[{"title":"{{ticker}} level alert","description":"Price {{close}} at {{timenow}}","color":16098596,"footer":{"text":"Awaiting trader decision."}}]}
+```
+
+## Which alerts to create on Essential
+
+| Alert | Script | Covers |
+|---|---|---|
+| 1 | Scanner, Discord format | NQ, ES, YM and GC entries for the coalition channel |
+| 2 | Scanner, Mobile format | The same four on your phone |
+| 3 | Indicator on your main market | Invalidations and early-stage events |
+
+TradingView pauses any alert that fires more than 15 times in 3 minutes. The Indicator groups minor events into one message per bar to stay well below that.
+
+## Run the research strategy
+
+1. Add it to a 5-minute chart and let it load.
+2. Read **its own table**, not the Strategy Tester tab. TradingView's tester holds one position at a time. The table counts every signal, including ones that arrive during an open trade.
+3. Set **Out-of-sample begins** before you look at anything. Tune only on data before that date.
+4. Change **Results table** to view by model, session, regime or score.
+5. Set commission and slippage to your real costs. The defaults are $4.50 round turn and 2 ticks per side.

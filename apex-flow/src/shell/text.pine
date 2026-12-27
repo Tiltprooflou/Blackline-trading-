@@ -93,7 +93,7 @@ f_qAccept(Eng e, Ctx x) =>
     string r = x.accSt > 0 ? "Accepting above prior value" : x.accSt < 0 ? "Accepting below prior value" : "Trading inside or testing prior value"
     if not na(b)
         string st = b.state == 2 ? "rejected" : b.state == 3 ? "consumed" : b.state == 4 ? "accepted through" : b.state == 5 ? "failed break" : "being tested"
-        r := b.nm + " " + st + ": " + f_kfm(b.tVol) + " vol, est. delta " + f_kfm(b.tDelta) + ", " + str.tostring(b.tBars) + " bars"
+        r := b.nm + " " + st + ": " + f_kfm(b.tVol) + " vol, est. delta " + f_kfm(b.tDelta) + ", " + str.tostring(b.tBars) + (b.tBars == 1 ? " bar" : " bars")
     r
 
 f_qPart(Ctx x) =>

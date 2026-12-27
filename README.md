@@ -14,6 +14,8 @@ Weekly simulated futures trading competitions and leagues.
 
 Everything that decides results runs on the server: prices, fills, P&L, the daily loss limit and trailing drawdown, rankings and league points. The browser only displays them and sends orders.
 
+**Apex Flow** ([`apex-flow/`](apex-flow/README.md)) is separate from the website: TradingView scripts that detect and score order flow setups for manual decisions.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.5 or newer.
