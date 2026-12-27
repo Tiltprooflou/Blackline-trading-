@@ -1,0 +1,2002 @@
+//@version=6
+// ═════════════════════════════════════════════════════════════════════════════
+//  BLACKLINE APEX FLOW 1.1 · RESEARCH STRATEGY
+//  Same engine as the indicator, byte for byte. Adds a signal ledger that
+//  records EVERY qualified signal, including those that occur while another
+//  simulated trade is open, and compares five exits on the same signals.
+//
+//  Research tool. Past simulated results do not predict future results.
+//
+//  GENERATED FILE — edit src/ and run: node tools/build.mjs
+// ═════════════════════════════════════════════════════════════════════════════
+strategy("BLACKLINE APEX FLOW 1.1 · Research", "APEX FLOW Research", overlay = true, max_bars_back = 500, initial_capital = 250000, default_qty_type = strategy.fixed, default_qty_value = 1, pyramiding = 0, commission_type = strategy.commission.cash_per_contract, commission_value = 2.25, slippage = 2, margin_long = 5, margin_short = 5, process_orders_on_close = false)
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION A · ENGINE INPUTS  (technical only — nothing here concerns risk)
+// ═════════════════════════════════════════════════════════════════════════════
+const string TZ = "America/New_York"
+
+const string G1 = "1 · ENGINE"
+string iSens   = input.string("Balanced", "Signal sensitivity", options = ["Selective", "Balanced", "Aggressive"], group = G1, tooltip = "Scales every participation and displacement threshold together. Selective = fewer, stronger events. Aggressive = more events.")
+string iConf   = input.string("Balanced", "Confirmation style", options = ["Early", "Balanced", "Strict"], group = G1, tooltip = "Early: entry when the setup arms.\nBalanced: entry at the zone, or on the first retracement that holds.\nStrict: always waits for a retracement, and arming needs displacement or a structure break.")
+string iDelta  = input.string("Statistical (BVC)", "Delta estimator", options = ["Statistical (BVC)", "Candle direction", "Close location"], group = G1, tooltip = "How intrabar volume is split into buyers and sellers. All three are ESTIMATES. TradingView Essential does not provide bid/ask executions.")
+string iLtf    = input.timeframe("1", "Intrabar timeframe", group = G1, tooltip = "1 minute is the finest timeframe on Essential.")
+int    iPiv    = input.int(3, "Swing strength (bars)", minval = 2, maxval = 10, group = G1)
+int    iAcc    = input.int(4, "Closes beyond a level = acceptance", minval = 2, maxval = 12, group = G1)
+int    iExp    = input.int(24, "Setup expiry before entry (bars)", minval = 6, maxval = 120, group = G1, tooltip = "How long the underlying thesis stays valid while it waits for confirmation.")
+
+const string G2 = "2 · ENTRY MODELS"
+bool iM1  = input.bool(true, "01 Absorption Reversal", group = G2)
+bool iM2  = input.bool(true, "02 Exhaustion Reversal", group = G2)
+bool iM3  = input.bool(true, "03 VWAP Continuation", group = G2)
+bool iM4  = input.bool(true, "04 Trapped Trader Reversal", group = G2)
+bool iM6A = input.bool(true, "06A iFVG Classic Inversion", group = G2)
+bool iM6B = input.bool(true, "06B iFVG Confirmed Retest", group = G2)
+bool iM7  = input.bool(true, "07 Failed Auction Reversal", group = G2)
+bool iM8  = input.bool(true, "08 Liquidity Sweep Continuation", group = G2, tooltip = "Model 05 (Liquidity Wall Reaction) needs genuine market depth. Pine Script has no depth feed, so it is disabled rather than imitated.")
+
+const string G3 = "3 · SCORING WEIGHTS"
+float iW1 = input.float(15, "Market regime alignment", minval = 0, group = G3)
+float iW2 = input.float(10, "Higher timeframe context", minval = 0, group = G3)
+float iW3 = input.float(15, "Significant price location", minval = 0, group = G3)
+float iW4 = input.float(10, "Liquidity interaction", minval = 0, group = G3)
+float iW5 = input.float(20, "Order flow evidence", minval = 0, group = G3)
+float iW6 = input.float(15, "Aggression confirmation", minval = 0, group = G3)
+float iW7 = input.float(10, "Market structure confirmation", minval = 0, group = G3)
+float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, tooltip = "If the weights do not add to 100 the total is rescaled to 100. No risk, stop, target or R:R term exists in the score.")
+
+const string G4 = "4 · VALUE & OPTIONS CONTEXT"
+float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4)
+bool   iOpt  = input.bool(false, "Use my options levels", group = G4, tooltip = "Pine has no options-positioning feed. Paste levels from your own provider, converted to futures prices. Left off, options context reads N/A.")
+string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4)
+string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4)
+string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4)
+string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4)
+
+float SENS   = iSens == "Selective" ? 1.2 : iSens == "Aggressive" ? 0.8 : 1.0
+int   DMODE  = iDelta == "Statistical (BVC)" ? 0 : iDelta == "Candle direction" ? 1 : 2
+int   CONF   = iConf == "Early" ? 0 : iConf == "Strict" ? 2 : 1
+float WSUM   = math.max(iW1 + iW2 + iW3 + iW4 + iW5 + iW6 + iW7 + iW8, 0.0001)
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION B · TYPES
+// ═════════════════════════════════════════════════════════════════════════════
+// Confirmed higher-timeframe context (always one closed bar behind).
+type Htf
+    int   t
+    int   trend = 0
+    int   brk = 0
+    float sh
+    float sl
+    float gbT
+    float gbB
+    float gsT
+    float gsB
+    float dmT
+    float dmB
+    float spT
+    float spB
+    float pd = 0.5
+
+// Estimated order flow for one bar.
+type Flow
+    float buy = 0.0
+    float sell = 0.0
+    float delta = 0.0
+    float d1 = 0.0
+    float d2 = 0.0
+    float cHi
+    float cLo
+    float cDelta = 0.0
+    int   n = 0
+    int   tier = 0
+
+// Volume-at-price profile with 30-minute time brackets.
+type Profile
+    int   b0
+    float step = 1.0
+    array<float> vol
+    array<int>   tpo
+    array<int>   last
+    int   poc = 0
+    float total = 0.0
+
+// A price level and the business conducted there.
+type Level
+    string nm
+    float  p
+    int    side = 0
+    float  w = 0.0
+    int    cls = 0
+    bool   dyn = false
+    int    born = 0
+    int    bDir = 0
+    int    bBar = 0
+    int    beyond = 0
+    float  bExt
+    float  bDelta = 0.0
+    int    state = 0
+    float  tVol = 0.0
+    float  tDelta = 0.0
+    int    tBars = 0
+    int    lastT = 0
+
+// Fair value gap, or inverted gap once a candle closes through it.
+type Gap
+    float top
+    float bot
+    int   dir
+    int   born
+    int   bornT
+    bool  inv = false
+    int   invBar = 0
+
+// Concentrated one-sided participation that has not yet been resolved.
+type Inv
+    float hi
+    float lo
+    int   dir
+    int   born
+    float ext
+    float pw = 0.0
+    float qLoc = 0.0
+    string locNm = ""
+
+// Reaction zone: absorption (1), mitigation block (2), breaker (3).
+type Zone
+    float top
+    float bot
+    int   dir
+    int   born
+    int   bornT
+    int   kind
+    float pw = 0.0
+
+type Loc
+    float q = 0.0
+    string nm = "none"
+    float best = 0.0
+    int   n = 0
+    array<bool> seen
+
+// One independently tracked opportunity.
+type Setup
+    string id
+    int    model
+    int    style = 0
+    int    dir
+    int    stage = 4
+    int    born
+    int    bornT
+    int    stageBar
+    float  anchor
+    float  zTop
+    float  zBot
+    float  trig
+    float  invalid
+    bool   retest = false
+    bool   done = false
+    float  lead
+    float  qReg = 0.0
+    float  qHtf = 0.0
+    float  qLoc = 0.0
+    float  qLiq = 0.0
+    float  qOF = 0.0
+    float  qAgg = 0.0
+    float  qStr = 0.0
+    float  qExe = 0.0
+    string locNm = "none"
+    string liqNm = "none"
+    string ofNm = "none"
+    float  sumD = 0.0
+    int    nD = 0
+    float  pkD = 0.0
+    float  score = 0.0
+    float  entry
+    int    entryBar
+    int    entryT
+    string reg = ""
+    string ses = ""
+    int    nCon = 0
+    float  conSev = 0.0
+    string conTop = "No material contradiction found"
+    string con = ""
+    string wait = ""
+    string trace = ""
+    string why = ""
+
+// Everything the engine knows about the current bar.
+type Ctx
+    int   bi
+    int   t
+    float o
+    float h
+    float l
+    float c
+    float v
+    float pc
+    float atr
+    int   tier = 0
+    int   nI = 0
+    float delta = 0.0
+    float buy = 0.0
+    float sell = 0.0
+    float dAvg = 1.0
+    float dInt = 0.0
+    float relVol = 1.0
+    float relBuy = 1.0
+    float relSell = 1.0
+    float cvd = 0.0
+    float cvdS = 0.0
+    float prsB = 50.0
+    float prsS = 50.0
+    float eff = 0.0
+    float part = 1.0
+    int   disp = 0
+    int   dispR = 0
+    int   trend = 0
+    int   brk = 0
+    int   mBrk = 0
+    float sh
+    float sl
+    float vwD
+    float sdD = 0.0
+    float vwW
+    float sdW = 0.0
+    float vwS
+    float sdS = 0.0
+    float vwA
+    float sdA = 0.0
+    float slope = 0.0
+    string vwSt = "n/a"
+    int   ses = 0
+    int   mins = 0
+    float absL = 0.0
+    float absS = 0.0
+    float exhL = 0.0
+    float exhS = 0.0
+    float trpL = 0.0
+    float trpS = 0.0
+    float rAbsL = 0.0
+    float rAbsS = 0.0
+    float rExhL = 0.0
+    float rExhS = 0.0
+    float rTrpL = 0.0
+    float rTrpS = 0.0
+    float swL = 0.0
+    float swS = 0.0
+    string swLn = ""
+    string swSn = ""
+    float swLx
+    float swSx
+    float swLp
+    float swSp
+    bool  faL = false
+    bool  faS = false
+    float faLx
+    float faSx
+    float faD = 0.0
+    float qLocL = 0.0
+    float qLocS = 0.0
+    string nLocL = "none"
+    string nLocS = "none"
+    bool  hzL = false
+    bool  hzS = false
+    float dPoc
+    float dVah
+    float dVal
+    int   reg = 0
+    int   regDir = 0
+    float regQ = 0.0
+    float er = 0.0
+    int   accSt = 0
+    float hh
+    float ll
+    bool  newD = false
+    bool  newW = false
+
+type Evt
+    int    kind
+    int    dir
+    string msg
+    float  pw = 0.0
+    float  p1
+    float  p2
+    Setup  s
+
+// Persistent engine state. One instance per instrument.
+type Eng
+    array<Level> lv
+    array<Gap>   gaps
+    array<Inv>   invs
+    array<Zone>  zones
+    array<Setup> live
+    array<Setup> hist
+    array<Evt>   evt
+    array<int>   cSp
+    array<int>   cAr
+    array<int>   cEn
+    array<int>   cIv
+    array<int>   cEx
+    array<float> slot
+    Profile cur
+    int   swLb = 0
+    int   swSb = 0
+    float swLw = 0.0
+    float swSw = 0.0
+    float swLe
+    float swSe
+    string swLn = "none"
+    string swSn = "none"
+    bool  pbL = false
+    bool  pbS = false
+    int   scL = 0
+    int   scS = 0
+    int   scLb = 0
+    int   scSb = 0
+    string scLn = ""
+    string scSn = ""
+    string prof = "n/a"
+    float spTop
+    float spBot
+    int   lastEv = 0
+    int   ifL = 0
+    int   ifS = 0
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION C · MARKET ANALYSIS FUNCTIONS
+// ═════════════════════════════════════════════════════════════════════════════
+f_c01(float a) => math.max(0.0, math.min(1.0, nz(a)))
+
+f_dirTxt(int d) => d > 0 ? "LONG" : d < 0 ? "SHORT" : "FLAT"
+
+f_tick(float p, float tick) => tick > 0 ? math.round(p / tick) * tick : p
+
+// Logistic approximation of the normal CDF. Used by bulk volume classification.
+f_cdf(float z) => 1.0 / (1.0 + math.exp(-1.702 * math.max(-20.0, math.min(20.0, z))))
+
+// Estimated share of volume initiated by buyers in one bar (0 to 1).
+f_buyShare(float o, float h, float l, float c, float pc, float sig) =>
+    float rng = h - l
+    float clv = rng > 0 ? ((c - l) - (h - c)) / rng : 0.0
+    float z   = sig > 0 ? (c - nz(pc, o)) / sig : 0.0
+    float d   = c > o ? 1.0 : c < o ? 0.0 : c > nz(pc, o) ? 1.0 : c < nz(pc, o) ? 0.0 : 0.5
+    DMODE == 0 ? f_cdf(z) : DMODE == 1 ? d : 0.5 + 0.5 * clv
+
+// Splits a bar into estimated buy and sell volume using its intrabars.
+// tier 2 = intrabar estimate, tier 1 = chart-bar estimate, tier 0 = no volume.
+f_flow(float o, float h, float l, float c, float v, array<float> ao, array<float> ah, array<float> al, array<float> ac, array<float> av) =>
+    var float s2 = na
+    var float lpc = na
+    float sig1 = ta.stdev(c - c[1], 50)
+    Flow f = Flow.new()
+    int n = na(ac) ? 0 : ac.size()
+    float best = 0.0
+    if n > 0
+        for i = 0 to n - 1
+            float io = ao.get(i)
+            float ih = ah.get(i)
+            float il = al.get(i)
+            float ic = ac.get(i)
+            float iv = nz(av.get(i))
+            float ch = ic - nz(lpc, io)
+            float sg = na(s2) ? math.max(ih - il, math.abs(ch)) : math.sqrt(s2)
+            float bs = f_buyShare(io, ih, il, ic, lpc, sg)
+            float idl = iv * (2.0 * bs - 1.0)
+            f.buy   += iv * bs
+            f.sell  += iv * (1.0 - bs)
+            f.delta += idl
+            if i < n / 2.0
+                f.d1 += idl
+            else
+                f.d2 += idl
+            if math.abs(idl) > best
+                best := math.abs(idl)
+                f.cHi := ih
+                f.cLo := il
+                f.cDelta := idl
+            s2 := na(s2) ? ch * ch : s2 + 0.02 * (ch * ch - s2)
+            lpc := ic
+        f.n := n
+        f.tier := n >= 2 ? 2 : 1
+    if f.buy + f.sell <= 0 and nz(v) > 0
+        float bs = f_buyShare(o, h, l, c, c[1], sig1)
+        f.buy    := v * bs
+        f.sell   := v * (1.0 - bs)
+        f.delta  := v * (2.0 * bs - 1.0)
+        f.cHi    := math.max(o, c)
+        f.cLo    := math.min(o, c)
+        f.cDelta := f.delta
+        f.tier   := 1
+    if f.buy + f.sell <= 0
+        f.tier := 0
+    f
+
+// Swing structure: last confirmed swings, trend state and structure breaks.
+// brk: 1 = break of structure, 2 = change of character. Sign is direction.
+f_struct(float h, float l, float c, simple int len) =>
+    var float sh = na
+    var float sl = na
+    var int shB = na
+    var int slB = na
+    var bool shX = false
+    var bool slX = false
+    var int trend = 0
+    int brk = 0
+    float ph = ta.pivothigh(h, len, len)
+    float pl = ta.pivotlow(l, len, len)
+    if not na(ph)
+        sh := ph
+        shB := bar_index - len
+        shX := false
+    if not na(pl)
+        sl := pl
+        slB := bar_index - len
+        slX := false
+    if not na(sh) and not shX and c > sh
+        brk := trend >= 0 ? 1 : 2
+        trend := 1
+        shX := true
+    else if not na(sl) and not slX and c < sl
+        brk := trend <= 0 ? -1 : -2
+        trend := -1
+        slX := true
+    [trend, sh, sl, brk, shB, slB, ph, pl]
+
+// Runs inside each higher timeframe. Every field is offset by one bar, so the
+// caller only ever receives values from a CLOSED higher-timeframe candle.
+f_htf() =>
+    [trend, sh, sl, brk, _a, _b, _c, _d] = f_struct(high, low, close, 2)
+    float a = ta.atr(14)
+    var float bT = na
+    var float bB = na
+    var float sT = na
+    var float sB = na
+    var float dT = na
+    var float dB = na
+    var float uT = na
+    var float uB = na
+    var float xT = na
+    var float xB = na
+    var float yT = na
+    var float yB = na
+    if low - high[2] > 0.15 * a
+        bT := low
+        bB := high[2]
+    if low[2] - high > 0.15 * a
+        sT := low[2]
+        sB := high
+    if close < bB
+        bT := na
+        bB := na
+    if close > sT
+        sT := na
+        sB := na
+    if close < open
+        xT := high
+        xB := low
+    if close > open
+        yT := high
+        yB := low
+    if brk > 0
+        dT := xT
+        dB := xB
+    if brk < 0
+        uT := yT
+        uB := yB
+    if close < dB
+        dT := na
+        dB := na
+    if close > uT
+        uT := na
+        uB := na
+    float r = sh - sl
+    float pd = r > 0 ? (close - sl) / r : 0.5
+    Htf.new(time[1], nz(trend[1]), nz(brk[1]), sh[1], sl[1], bT[1], bB[1], sT[1], sB[1], dT[1], dB[1], uT[1], uB[1], nz(pd[1], 0.5))
+
+// Resettable volume-weighted mean and standard deviation.
+f_vwap(float src, float vol, bool rst) =>
+    var float a = 0.0
+    var float b = 0.0
+    var float d = 0.0
+    if rst
+        a := 0.0
+        b := 0.0
+        d := 0.0
+    float w = nz(vol)
+    a += src * w
+    b += w
+    d += src * src * w
+    float m = b > 0 ? a / b : src
+    float s = b > 0 ? math.sqrt(math.max(d / b - m * m, 0.0)) : 0.0
+    [m, s]
+
+// High and low of a session. Only sessions observed from their first bar are
+// reported, so a chart that loads mid-session never yields a false level.
+f_sessHL(bool inS, float h, float l) =>
+    var float ch = na
+    var float cl = na
+    var float ph = na
+    var float pl = na
+    bool st = inS and not inS[1] and bar_index > 0
+    bool en = not inS and inS[1]
+    if en
+        ph := na(ch) ? ph : ch
+        pl := na(cl) ? pl : cl
+        ch := na
+        cl := na
+    if st
+        ch := h
+        cl := l
+    else if inS and not na(ch)
+        ch := math.max(ch, h)
+        cl := math.min(cl, l)
+    [ph, pl]
+
+// 1 Asia  2 London  3 Pre-market  4 Opening range  5 New York  6 Afternoon  7 Late
+f_session(int m, int rS, int rE) =>
+    m >= 1080 or m < 120 ? 1 : m < 480 ? 2 : m < rS ? 3 : m < rS + 30 ? 4 : m < math.min(780, rE) ? 5 : m < rE ? 6 : 7
+
+f_sesTxt(int s) =>
+    s == 1 ? "Asia" : s == 2 ? "London" : s == 3 ? "Pre-market" : s == 4 ? "NY Opening Range" : s == 5 ? "New York" : s == 6 ? "NY Afternoon" : "Late session"
+
+// 1 = equity index, 2 = metals, 3 = other.
+f_family(string root) =>
+    root == "NQ" or root == "MNQ" or root == "ES" or root == "MES" or root == "YM" or root == "MYM" or root == "RTY" or root == "M2K" ? 1 : root == "GC" or root == "MGC" or root == "SI" or root == "SIL" or root == "HG" or root == "MHG" ? 2 : 3
+
+// ── VOLUME PROFILE ───────────────────────────────────────────────────────────
+f_profNew(float step) => Profile.new(na, step, array.new<float>(), array.new<int>(), array.new<int>(), 0, 0.0)
+
+f_profAdd(Profile p, float hi, float lo, float vol, int per) =>
+    if not na(hi) and not na(lo) and p.step > 0
+        int i0 = int(math.floor(lo / p.step))
+        int i1 = math.min(int(math.floor(hi / p.step)), i0 + 119)
+        if na(p.b0)
+            p.b0 := i0
+        while p.b0 > i0 and p.vol.size() < 1500
+            p.vol.unshift(0.0)
+            p.tpo.unshift(0)
+            p.last.unshift(0)
+            p.b0 := p.b0 - 1
+            p.poc := p.poc + 1
+        while p.b0 + p.vol.size() <= i1 and p.vol.size() < 1500
+            p.vol.push(0.0)
+            p.tpo.push(0)
+            p.last.push(0)
+        float each = nz(vol) / (i1 - i0 + 1)
+        int sz = p.vol.size()
+        for k = i0 - p.b0 to i1 - p.b0
+            if k >= 0 and k < sz
+                float nv = p.vol.get(k) + each
+                p.vol.set(k, nv)
+                if p.last.get(k) != per
+                    p.last.set(k, per)
+                    p.tpo.set(k, p.tpo.get(k) + 1)
+                if nv > p.vol.get(p.poc)
+                    p.poc := k
+        p.total := p.total + nz(vol)
+    p.total
+
+f_profPx(Profile p, int k) => (p.b0 + k + 0.5) * p.step
+
+// Value area: expands outward from the point of control one row at a time.
+f_profVA(Profile p, float pct) =>
+    float vah = na
+    float val = na
+    float poc = na
+    int n = p.vol.size()
+    if n > 2 and p.total > 0
+        int up = p.poc
+        int dn = p.poc
+        float acc = p.vol.get(p.poc)
+        float goal = p.total * pct / 100.0
+        while acc < goal and (up < n - 1 or dn > 0)
+            float vu = up < n - 1 ? p.vol.get(up + 1) : -1.0
+            float vd = dn > 0 ? p.vol.get(dn - 1) : -1.0
+            if vu >= vd
+                up += 1
+                acc += vu
+            else
+                dn -= 1
+                acc += vd
+        vah := (p.b0 + up + 1) * p.step
+        val := (p.b0 + dn) * p.step
+        poc := f_profPx(p, p.poc)
+    [vah, val, poc]
+
+// Strongest high-volume and low-volume nodes away from the point of control.
+f_profNodes(Profile p) =>
+    float hv = na
+    float lv = na
+    int n = p.vol.size()
+    if n > 12 and p.total > 0
+        float avg = p.total / n
+        float bh = avg * 1.15
+        float bl = avg * 0.75
+        for k = 3 to n - 4
+            float m = (p.vol.get(k - 1) + p.vol.get(k) + p.vol.get(k + 1)) / 3.0
+            float a = (p.vol.get(k - 3) + p.vol.get(k - 2)) / 2.0
+            float b = (p.vol.get(k + 2) + p.vol.get(k + 3)) / 2.0
+            if math.abs(k - p.poc) > math.max(3, int(n * 0.12))
+                if m > bh and m > a and m > b
+                    bh := m
+                    hv := f_profPx(p, k)
+                if m < bl and m < a and m < b
+                    bl := m
+                    lv := f_profPx(p, k)
+    [hv, lv]
+
+// Auction quality at the extremes. A poor extreme was visited in two or more
+// 30-minute brackets with no tail. An excess extreme ended in a clean tail.
+f_profAuction(Profile p) =>
+    int n = p.tpo.size()
+    int hiT = 0
+    int loT = 0
+    float sT = na
+    float sB = na
+    if n > 6
+        while hiT < n - 1 and p.tpo.get(n - 1 - hiT) <= 1
+            hiT += 1
+        while loT < n - 1 and p.tpo.get(loT) <= 1
+            loT += 1
+        int run = 0
+        int bestR = 2
+        for k = loT to n - 1 - hiT
+            if p.tpo.get(k) <= 1
+                run += 1
+                if run > bestR
+                    bestR := run
+                    sT := (p.b0 + k + 1) * p.step
+                    sB := (p.b0 + k + 1 - run) * p.step
+            else
+                run := 0
+    [hiT, loT, sT, sB]
+
+// ── LEVEL BOOK ───────────────────────────────────────────────────────────────
+f_lvl(string nm, int side, float w, int cls) => Level.new(nm, na, side, w, cls)
+
+f_engNew() =>
+    Eng e = Eng.new(array.new<Level>(), array.new<Gap>(), array.new<Inv>(), array.new<Zone>(), array.new<Setup>(), array.new<Setup>(), array.new<Evt>(), array.new<int>(9, 0), array.new<int>(9, 0), array.new<int>(9, 0), array.new<int>(9, 0), array.new<int>(9, 0), array.new<float>(1440, na), f_profNew(1.0))
+    e.lv.push(f_lvl("PDH", 1, 1.0, 1))
+    e.lv.push(f_lvl("PDL", -1, 1.0, 1))
+    e.lv.push(f_lvl("PWH", 1, 1.0, 1))
+    e.lv.push(f_lvl("PWL", -1, 1.0, 1))
+    e.lv.push(f_lvl("ONH", 1, 0.9, 1))
+    e.lv.push(f_lvl("ONL", -1, 0.9, 1))
+    e.lv.push(f_lvl("ASIA H", 1, 0.85, 1))
+    e.lv.push(f_lvl("ASIA L", -1, 0.85, 1))
+    e.lv.push(f_lvl("LDN H", 1, 0.85, 1))
+    e.lv.push(f_lvl("LDN L", -1, 0.85, 1))
+    e.lv.push(f_lvl("PREV NY H", 1, 0.9, 1))
+    e.lv.push(f_lvl("PREV NY L", -1, 0.9, 1))
+    e.lv.push(f_lvl("PVAH", 1, 0.9, 3))
+    e.lv.push(f_lvl("PVAL", -1, 0.9, 3))
+    e.lv.push(f_lvl("PPOC", 0, 0.75, 3))
+    e.lv.push(f_lvl("ORH", 1, 0.75, 2))
+    e.lv.push(f_lvl("ORL", -1, 0.75, 2))
+    e.lv.push(f_lvl("4H HIGH", 1, 0.95, 1))
+    e.lv.push(f_lvl("4H LOW", -1, 0.95, 1))
+    e.lv.push(f_lvl("1H HIGH", 1, 0.8, 1))
+    e.lv.push(f_lvl("1H LOW", -1, 0.8, 1))
+    e.lv.push(f_lvl("PREV HVN", 0, 0.65, 4))
+    e.lv.push(f_lvl("PREV LVN", 0, 0.6, 4))
+    e.lv.push(f_lvl("GAMMA FLIP", 0, 0.7, 5))
+    e.lv.push(f_lvl("CALL WALL", 1, 0.85, 5))
+    e.lv.push(f_lvl("PUT WALL", -1, 0.85, 5))
+    e
+
+f_setLvl(Eng e, int i, float p, int bi) =>
+    Level L = e.lv.get(i)
+    if not na(p) and (na(L.p) or L.p != p)
+        L.p := p
+        L.born := bi
+        L.bDir := 0
+        L.beyond := 0
+        L.state := 0
+        L.tVol := 0.0
+        L.tDelta := 0.0
+        L.tBars := 0
+    i
+
+f_emit(Eng e, int kind, int dir, string msg, float pw, float p1, float p2) =>
+    e.evt.push(Evt.new(kind, dir, msg, pw, p1, p2))
+    e.evt.size()
+
+// Registers a swing as internal liquidity, or upgrades a match to EQH / EQL.
+f_addSwing(Eng e, float p, int side, int bi, float atr) =>
+    bool hit = false
+    int n = e.lv.size()
+    if not na(p) and n > 26
+        for i = 26 to n - 1
+            Level L = e.lv.get(i)
+            if L.side == side and L.state <= 1 and math.abs(L.p - p) <= 0.12 * atr
+                hit := true
+                L.nm := side > 0 ? "EQH" : "EQL"
+                L.w := 0.85
+                L.p := side > 0 ? math.max(L.p, p) : math.min(L.p, p)
+    if not na(p) and not hit
+        e.lv.push(Level.new(side > 0 ? "SWING H" : "SWING L", p, side, 0.55, 2, true, bi))
+        if e.lv.size() > 42
+            e.lv.remove(26)
+    e.lv.size()
+
+// Tracks each excursion through a level and classifies how it resolves:
+// 2 sweep and reversal, 3 consumption, 4 breakout and acceptance, 5 failed breakout.
+f_levels(Eng e, Ctx x) =>
+    int n = e.lv.size()
+    if n > 0
+        for i = n - 1 to 0
+            Level L = e.lv.get(i)
+            bool kill = false
+            if not na(L.p) and not na(x.pc)
+                if math.min(math.abs(x.l - L.p), math.abs(x.h - L.p)) <= 0.35 * x.atr or (x.l <= L.p and x.h >= L.p)
+                    if x.bi - L.lastT > 12
+                        L.tVol := 0.0
+                        L.tDelta := 0.0
+                        L.tBars := 0
+                    L.tVol := L.tVol + x.v
+                    L.tDelta := L.tDelta + x.delta
+                    L.tBars := L.tBars + 1
+                    L.lastT := x.bi
+                    if L.state == 0
+                        L.state := 1
+                if L.bDir == 0
+                    int d = x.pc <= L.p and x.h > L.p ? 1 : x.pc >= L.p and x.l < L.p ? -1 : 0
+                    if d != 0
+                        L.bDir := d
+                        L.bBar := x.bi
+                        L.beyond := 0
+                        L.bExt := d > 0 ? x.h : x.l
+                        L.bDelta := 0.0
+                if L.bDir != 0
+                    int d = L.bDir
+                    L.bExt := d > 0 ? math.max(L.bExt, x.h) : math.min(L.bExt, x.l)
+                    L.bDelta := L.bDelta + x.delta
+                    if d * (x.c - L.p) > 0
+                        L.beyond := L.beyond + 1
+                        if L.beyond >= iAcc
+                            L.state := 4
+                            L.bDir := 0
+                            kill := L.dyn
+                        else if L.beyond == 1 and x.disp == d and x.delta * d > 0
+                            L.state := 3
+                    else
+                        bool own = L.side == 0 or L.side == d
+                        float pw = L.w * (own ? 1.0 : 0.6) * (L.cls == 4 or L.side == 0 ? 0.6 : 1.0)
+                        L.state := L.beyond >= 2 ? 5 : 2
+                        L.bDir := 0
+                        kill := L.dyn and own
+                        if L.cls != 4
+                            if d < 0 and pw > x.swL
+                                x.swL := pw
+                                x.swLn := L.nm + (L.state == 5 ? " failed breakdown" : own ? " swept" : " reclaimed")
+                                x.swLx := L.bExt
+                                x.swLp := L.p
+                            if d > 0 and pw > x.swS
+                                x.swS := pw
+                                x.swSn := L.nm + (L.state == 5 ? " failed breakout" : own ? " swept" : " lost")
+                                x.swSx := L.bExt
+                                x.swSp := L.p
+                        if i == 13 and d < 0
+                            x.faL := true
+                            x.faLx := L.bExt
+                            x.faD := L.bDelta
+                        if i == 12 and d > 0
+                            x.faS := true
+                            x.faSx := L.bExt
+                            x.faD := L.bDelta
+                if L.dyn and x.bi - L.born > 400
+                    kill := true
+            if kill
+                e.lv.remove(i)
+    n
+
+// ── LOCATION QUALITY ─────────────────────────────────────────────────────────
+// A level counts as support when price reached it and has not closed through it.
+// Confluence adds credit only across DIFFERENT classes of evidence.
+f_locAdd(Loc k, float p, float w, string nm, int cls, int dir, float ext, float c, float atr) =>
+    if not na(p) and math.abs(ext - p) <= 0.35 * atr and dir * (c - p) >= -0.10 * atr
+        if not k.seen.get(cls)
+            k.seen.set(cls, true)
+            k.n := k.n + 1
+        if w > k.best
+            k.best := w
+            k.nm := nm
+    k.n
+
+f_locZone(Loc k, float top, float bot, float w, string nm, int cls, int dir, float ext, float c, float atr) =>
+    if not na(top) and not na(bot) and ext <= top + 0.15 * atr and ext >= bot - 0.15 * atr and dir * (c - (dir > 0 ? bot : top)) >= 0
+        if not k.seen.get(cls)
+            k.seen.set(cls, true)
+            k.n := k.n + 1
+        if w > k.best
+            k.best := w
+            k.nm := nm
+    k.n
+
+f_loc(Eng e, Ctx x, int dir, Htf h4, Htf h1) =>
+    Loc k = Loc.new(seen = array.new<bool>(12, false))
+    float ext = dir > 0 ? x.l : x.h
+    for L in e.lv
+        f_locAdd(k, L.p, L.w, L.nm, L.cls, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.vwD, 0.6, "Daily VWAP", 6, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.vwW, 0.7, "Weekly VWAP", 6, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.vwA, 0.6, "Anchored VWAP", 6, dir, ext, x.c, x.atr)
+    if x.sdD > 0.5 * x.atr
+        f_locAdd(k, x.vwD - dir * x.sdD, 0.55, "VWAP 1 SD", 6, dir, ext, x.c, x.atr)
+        f_locAdd(k, x.vwD - dir * 2.0 * x.sdD, 0.8, "VWAP 2 SD", 6, dir, ext, x.c, x.atr)
+        f_locAdd(k, x.vwD - dir * 3.0 * x.sdD, 0.9, "VWAP 3 SD", 6, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.dPoc, 0.6, "Developing POC", 3, dir, ext, x.c, x.atr)
+    f_locAdd(k, dir > 0 ? x.dVal : x.dVah, 0.65, dir > 0 ? "Developing VAL" : "Developing VAH", 3, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h4.gbT : h4.gsT, dir > 0 ? h4.gbB : h4.gsB, 0.8, "4H fair value gap", 7, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h4.dmT : h4.spT, dir > 0 ? h4.dmB : h4.spB, 0.85, dir > 0 ? "4H demand" : "4H supply", 7, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h1.gbT : h1.gsT, dir > 0 ? h1.gbB : h1.gsB, 0.65, "1H fair value gap", 8, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h1.dmT : h1.spT, dir > 0 ? h1.dmB : h1.spB, 0.7, dir > 0 ? "1H demand" : "1H supply", 8, dir, ext, x.c, x.atr)
+    for z in e.zones
+        if z.dir == dir and z.born < x.bi - 2
+            f_locZone(k, z.top, z.bot, 0.6, z.kind == 1 ? "Absorption zone" : z.kind == 2 ? "Mitigation zone" : "Breaker zone", 9, dir, ext, x.c, x.atr)
+    k.q := k.best > 0 ? f_c01(k.best + 0.10 * (math.min(k.n, 4) - 1)) : 0.0
+    k
+
+// ── MARKET REGIME (price-and-volume proxy, not dealer positioning) ───────────
+f_regTxt(int r) =>
+    switch r
+        1 => "Bullish expansion"
+        2 => "Bearish expansion"
+        3 => "Balanced market"
+        4 => "Accumulation candidate"
+        5 => "Distribution candidate"
+        6 => "Mean reversion"
+        7 => "Breakout"
+        8 => "Exhaustion"
+        9 => "Transitional market"
+        => "Uncertain market"
+
+// Fit between an entry model's thesis and the current regime, 0 to 1.
+f_regFit(int model, int dir, int r, int rd) =>
+    bool cont = model == 3 or model == 8
+    float q = 0.45
+    if r == 1 or r == 2 or r == 7
+        int rs = r == 1 ? 1 : r == 2 ? -1 : rd
+        q := cont ? (rs == dir ? 1.0 : 0.10) : model == 6 ? (rs == dir ? 0.95 : 0.35) : (rs == dir ? 0.75 : 0.25)
+    else if r == 3
+        q := cont ? 0.45 : 0.85
+    else if r == 4 or r == 5
+        int rs = r == 4 ? 1 : -1
+        q := cont ? (rs == dir ? 0.65 : 0.25) : (rs == dir ? 1.0 : 0.30)
+    else if r == 6
+        q := cont ? 0.40 : 0.95
+    else if r == 8
+        q := cont ? (rd == dir ? 0.75 : 0.30) : (rd == dir ? 1.0 : 0.50)
+    else if r == 9
+        q := cont ? 0.55 : 0.70
+    q
+
+// Scores nine competing descriptions of the auction and keeps the strongest.
+// A challenger must beat the incumbent by a margin, which stops flicker.
+f_regime(bool go, Ctx x, float c, float vw, float sd, float slope, float erS, float volx, bool inVal, int accUp, int accDn, int orS, int rot, float absN, float cvdS, float pos48, float rvA, int trend, int t15, int brk, bool dispB) =>
+    var int cur = 0
+    var int curD = 0
+    float er = math.abs(erS)
+    float flat = f_c01((0.32 - er) / 0.32)
+    // A pullback inside a 15-minute trend is still that trend while VWAP holds.
+    float bull = 0.38 * f_c01(erS / 0.45) + 0.22 * f_c01(slope / 0.5) + 0.10 * (c > vw ? 1.0 : 0.0) + 0.20 * (t15 == 1 and c > vw ? 1.0 : 0.0) + 0.10 * f_c01((volx - 0.8) / 0.5)
+    float bear = 0.38 * f_c01(-erS / 0.45) + 0.22 * f_c01(-slope / 0.5) + 0.10 * (c < vw ? 1.0 : 0.0) + 0.20 * (t15 == -1 and c < vw ? 1.0 : 0.0) + 0.10 * f_c01((volx - 0.8) / 0.5)
+    int bd = accUp >= 3 and accUp <= 14 and orS >= 0 ? 1 : accDn >= 3 and accDn <= 14 and orS <= 0 ? -1 : 0
+    float brkS = bd == 0 ? 0.0 : 0.30 + 0.20 * f_c01(rvA / 1.5) + 0.25 * f_c01(erS * bd / 0.45) + 0.15 * (orS == bd ? 1.0 : 0.0) + 0.10 * (dispB ? 1.0 : 0.0)
+    float bal = 0.45 * flat + 0.30 * (inVal ? 1.0 : 0.0) + 0.25 * f_c01(1.0 - math.abs(slope) / 0.35)
+    float mr = 0.35 * flat + 0.30 * f_c01(rot / 4.0) + 0.35 * f_c01((math.abs(c - vw) / math.max(sd, 0.0001) - 0.5) / 1.5) * (er < 0.35 ? 1.0 : 0.3)
+    float acc = 0.35 * flat + 0.35 * f_c01(absN / 0.12) + 0.15 * (cvdS > 0 ? 1.0 : 0.0) + 0.15 * (pos48 < 0.45 ? 1.0 : 0.0)
+    float dis = 0.35 * flat + 0.35 * f_c01(-absN / 0.12) + 0.15 * (cvdS < 0 ? 1.0 : 0.0) + 0.15 * (pos48 > 0.55 ? 1.0 : 0.0)
+    float exq = math.max(x.rExhL, x.rExhS)
+    float exh = exq > 0 ? 0.45 + 0.40 * exq + 0.15 * f_c01(math.abs(c - vw) / math.max(sd, 0.0001) / 2.5) : 0.0
+    bool lostV = t15 == 1 and c < vw or t15 == -1 and c > vw
+    float trn = 0.35 + 0.20 * (math.abs(brk) == 2 ? 1.0 : 0.0) + 0.25 * (trend != t15 and lostV ? 1.0 : 0.0)
+    float unc = 0.42 + (rvA < 0.5 ? 0.2 : 0.0) + (x.tier == 0 ? 0.4 : 0.0)
+    array<float> s = array.from(unc, bull, bear, bal, acc, dis, mr, brkS, exh, trn)
+    int bi = 0
+    for i = 1 to 9
+        if s.get(i) > s.get(bi)
+            bi := i
+    if go and (s.get(bi) > s.get(cur) + 0.07 or s.get(cur) < 0.40)
+        cur := bi
+        curD := bi == 1 ? 1 : bi == 2 ? -1 : bi == 7 ? bd : bi == 8 ? (x.rExhL >= x.rExhS ? 1 : -1) : bi == 4 ? 1 : bi == 5 ? -1 : 0
+    [cur, curD, f_c01(s.get(cur))]
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION D · SETUP DETECTION, SCORING AND CONTRADICTION
+//  Pine resolves names strictly top to bottom. The trade-planning module sits
+//  BELOW this section, so nothing here is able to read a risk setting.
+// ═════════════════════════════════════════════════════════════════════════════
+f_modTxt(int m, int st) =>
+    switch m
+        1 => "Absorption Reversal"
+        2 => "Exhaustion Reversal"
+        3 => "VWAP Continuation"
+        4 => "Trapped Trader Reversal"
+        6 => st == 1 ? "iFVG Classic Inversion" : "iFVG Confirmed Retest"
+        7 => "Failed Auction Reversal"
+        8 => "Liquidity Sweep Continuation"
+        => "None"
+
+f_stgTxt(int s) =>
+    switch s
+        2 => "Significant location detected"
+        3 => "Liquidity interaction detected"
+        4 => "Order flow developing"
+        5 => "Confirmation pending"
+        6 => "Setup armed"
+        7 => "Retracement detected"
+        8 => "Entry confirmed"
+        9 => "Technically invalidated"
+        10 => "Expired"
+        => "Monitoring"
+
+f_grade(float s) => s >= 95 ? "A+" : s >= 90 ? "A" : s >= 80 ? "B" : s >= 70 ? "C" : "D"
+
+f_stage(Setup s, int stg, Ctx x) =>
+    s.stage := stg
+    s.stageBar := x.bi
+    s.trace := s.trace + (s.trace == "" ? "" : " > ") + str.tostring(stg) + "@" + str.format_time(x.t, "HH:mm", TZ)
+    stg
+
+// Higher-timeframe agreement. Disagreement lowers the score, never removes the
+// setup, and a reversal from a genuine higher-timeframe zone keeps half credit.
+f_htfFit(int dir, Htf h4, Htf h1, Htf m15, bool hz) =>
+    float q4 = na(h4.t) ? 0.0 : h4.trend == dir ? 1.0 : h4.trend == 0 ? 0.5 : 0.0
+    float q1 = na(h1.t) ? 0.0 : h1.trend == dir ? 1.0 : h1.trend == 0 ? 0.5 : 0.0
+    float qm = na(m15.t) ? 0.0 : m15.trend == dir ? 1.0 : m15.trend == 0 ? 0.5 : 0.0
+    float q = 0.35 * q4 + 0.35 * q1 + 0.30 * qm
+    if not na(h4.t)
+        q += dir > 0 and h4.pd < 0.45 or dir < 0 and h4.pd > 0.55 ? 0.15 : 0.0
+    hz ? math.max(f_c01(q), 0.55) : f_c01(q)
+
+// Creates an opportunity, or merges evidence into one born from the same event.
+// Nothing here checks positions, prior outcomes or how many setups are active.
+f_spawn(Eng e, Ctx x, string root, int model, int style, int dir, float anchor, float zTop, float zBot, float trig, float invalid, bool retest, int stg, float qOF, string ofNm, float qLoc, string locNm, float qLiq, string liqNm) =>
+    Setup hit = na
+    for s in e.live
+        if s.model == model and s.style == style and s.dir == dir and s.stage < 6 and x.bi - s.born <= 6
+            hit := s
+    if na(hit)
+        string id = root + "-M0" + str.tostring(model) + (style == 1 ? "A" : style == 2 ? "B" : "") + (dir > 0 ? "-L-" : "-S-") + str.format_time(x.t, "yyMMdd-HHmm", TZ)
+        hit := Setup.new(id, model, style, dir, stg, x.bi, x.t, x.bi, anchor, zTop, zBot, trig, invalid, retest, false, dir > 0 ? x.h : x.l)
+        hit.trace := ""
+        if dir > 0 and e.scL >= 2 or dir < 0 and e.scS >= 2
+            hit.trace := dir > 0 ? (e.scL >= 3 ? "2 > 3" : "2") : (e.scS >= 3 ? "2 > 3" : "2")
+        f_stage(hit, stg, x)
+        e.live.push(hit)
+        if e.live.size() > 60
+            e.live.shift()
+        e.cSp.set(model, e.cSp.get(model) + 1)
+    else
+        hit.anchor := dir > 0 ? math.min(hit.anchor, anchor) : math.max(hit.anchor, anchor)
+        hit.zTop := zTop
+        hit.zBot := zBot
+        hit.trig := trig
+        hit.invalid := dir > 0 ? math.min(hit.invalid, invalid) : math.max(hit.invalid, invalid)
+    if qOF >= hit.qOF
+        hit.qOF := qOF
+        hit.ofNm := ofNm
+    if qLoc >= hit.qLoc
+        hit.qLoc := qLoc
+        hit.locNm := locNm
+    if qLiq >= hit.qLiq
+        hit.qLiq := qLiq
+        hit.liqNm := liqNm
+    hit
+
+// Technical score, 0 to 100. Eight inputs, all evidence. No risk term exists.
+f_score(Setup s, Ctx x, Htf h4, Htf h1, Htf m15) =>
+    float cap = x.tier == 2 ? 1.0 : x.tier == 1 ? 0.6 : 0.0
+    s.qReg := f_regFit(s.model, s.dir, x.reg, x.regDir)
+    s.qHtf := f_htfFit(s.dir, h4, h1, m15, s.dir > 0 ? x.hzL : x.hzS)
+    float cum = s.nD > 0 ? s.sumD / (math.sqrt(s.nD) * x.dAvg) : 0.0
+    // Follow-through since the evidence: net delta, the strongest opposing push,
+    // and a deduction when the current bar's delta leans the wrong way.
+    s.qAgg := cap * f_c01(0.55 * f_c01(cum / 1.4) + 0.45 * f_c01(s.pkD / 2.0) - 0.20 * f_c01(-x.dInt * s.dir / 1.3))
+    float rng = x.h - x.l
+    float loc = rng > 0 ? (s.dir > 0 ? x.c - x.l : x.h - x.c) / rng : 0.5
+    float edge = s.dir > 0 ? s.zTop : s.zBot
+    s.qExe := f_c01(0.5 * loc / 0.75 + 0.5 * f_c01(1.4 - math.abs(x.c - edge) / x.atr))
+    s.score := math.round(100.0 * (iW1 * s.qReg + iW2 * s.qHtf + iW3 * s.qLoc + iW4 * s.qLiq + iW5 * math.min(s.qOF, cap) + iW6 * s.qAgg + iW7 * s.qStr + iW8 * s.qExe) / WSUM)
+    s.score
+
+f_con(Setup s, float sev, string msg) =>
+    s.nCon := s.nCon + 1
+    s.con := s.con + (s.con == "" ? "" : "; ") + msg
+    if sev > s.conSev
+        s.conSev := sev
+        s.conTop := msg
+    s.nCon
+
+// Collects the evidence AGAINST a setup. Informational: it never changes the
+// score and never hides the opportunity.
+f_contra(Eng e, Setup s, Ctx x, Htf h4, Htf h1, Htf m15) =>
+    int d = s.dir
+    string side = d > 0 ? "buying" : "selling"
+    s.nCon := 0
+    s.conSev := 0.0
+    s.con := ""
+    s.conTop := "No material contradiction found"
+    if h4.trend == -d and h1.trend == -d
+        f_con(s, 0.90, "4H and 1H structure both point the other way")
+    else if h4.trend == -d
+        f_con(s, 0.55, "4H structure points the other way")
+    else if h1.trend == -d
+        f_con(s, 0.50, "1H structure points the other way")
+    if (d > 0 ? x.rAbsS : x.rAbsL) >= 0.45
+        f_con(s, 0.85, d > 0 ? "Recent buyer absorption sits against this long" : "Recent seller absorption sits against this short")
+    if x.cvdS * d < -0.35
+        f_con(s, 0.75, "Estimated CVD is moving against the trade")
+    if x.reg == (d > 0 ? 2 : 1)
+        f_con(s, 0.80, "Regime is " + str.lower(f_regTxt(x.reg)))
+    if x.relVol < 0.75
+        f_con(s, 0.60, "Participation is below normal for this time of day")
+    if s.qLiq > 0 and s.qStr < 0.5
+        f_con(s, 0.65, "Liquidity was taken but there is no displacement or structure break yet")
+    if x.slope * d < -0.35 and s.model != 3
+        f_con(s, 0.45, "VWAP is sloping against the trade")
+    if s.qAgg < 0.35
+        f_con(s, 0.70, "Follow-through " + side + " is weak")
+    bool opp = d > 0 ? (not na(h1.spB) and h1.spB >= x.c and h1.spB - x.c < 0.8 * x.atr or not na(h4.spB) and h4.spB >= x.c and h4.spB - x.c < 0.8 * x.atr) : (not na(h1.dmT) and h1.dmT <= x.c and x.c - h1.dmT < 0.8 * x.atr or not na(h4.dmT) and h4.dmT <= x.c and x.c - h4.dmT < 0.8 * x.atr)
+    if opp
+        f_con(s, 0.58, d > 0 ? "Higher-timeframe supply is directly overhead" : "Higher-timeframe demand is directly below")
+    if x.accSt == -d
+        f_con(s, 0.68, d > 0 ? "Market has been accepting price below prior value" : "Market has been accepting price above prior value")
+    if x.tier < 2
+        f_con(s, 0.40, "Delta comes from whole bars only, so order flow evidence is capped")
+    if s.qLiq == 0
+        f_con(s, 0.30, "No liquidity was taken before the entry")
+    s.nCon
+
+// Moves one opportunity through its lifecycle on a closed bar.
+f_advance(Eng e, Setup s, Ctx x, Htf h4, Htf h1, Htf m15) =>
+    int d = s.dir
+    float pExt = d > 0 ? x.l : x.h
+    float pLead = d > 0 ? x.h : x.l
+    int age = x.bi - s.born
+    if s.stage < 8
+        s.nD := s.nD + (age > 0 or s.stage >= 5 ? 1 : 0)
+        s.sumD := s.sumD + (age > 0 or s.stage >= 5 ? x.delta * d : 0.0)
+        s.pkD := age > 0 or s.stage >= 5 ? math.max(s.pkD, x.dInt * d) : s.pkD
+        float br = x.brk * d == 2 ? 0.95 : x.brk * d == 1 ? 0.85 : x.mBrk * d > 0 ? 0.65 : 0.0
+        float dq = x.disp == d ? 0.60 : 0.0
+        float nq = br > 0 and dq > 0 ? math.min(1.0, br + 0.15) : math.max(br, dq)
+        // A continuation needs its trend intact, not a new structure break.
+        if nq > 0 and (s.model == 3 or s.model == 8) and x.trend == d
+            nq := math.min(1.0, nq + 0.25)
+        s.qStr := math.max(s.qStr, nq)
+        float nLiq = d > 0 ? x.swL : x.swS
+        if nLiq > s.qLiq
+            s.qLiq := nLiq
+            s.liqNm := d > 0 ? x.swLn : x.swSn
+        float nLoc = d > 0 ? x.qLocL : x.qLocS
+        if s.stage < 6 and nLoc > s.qLoc
+            s.qLoc := nLoc
+            s.locNm := d > 0 ? x.nLocL : x.nLocS
+        // The evidence low (or high) may extend while the thesis is still alive.
+        if s.stage < 6 and s.model != 4 and s.model != 6 and age > 0 and d * (s.anchor - pExt) > 0
+            s.anchor := pExt
+            s.trig := d > 0 ? math.min(s.trig, x.h) : math.max(s.trig, x.l)
+        if s.stage >= 6
+            s.lead := d > 0 ? math.max(s.lead, x.h) : math.min(s.lead, x.l)
+    if d * (x.c - s.invalid) < 0
+        s.why := "Closed beyond structural invalidation"
+        e.cIv.set(s.model, e.cIv.get(s.model) + 1)
+        bool was = s.stage >= 6
+        f_stage(s, 9, x)
+        s.done := true
+        if was
+            e.evt.push(Evt.new(9, d, "Technical invalidation", s.score, s.invalid, na, s))
+    else if s.stage < 8 and age > iExp
+        s.why := s.stage >= 6 ? "Moved on without a valid retracement" : "Confirmation never arrived"
+        e.cEx.set(s.model, e.cEx.get(s.model) + 1)
+        f_stage(s, 10, x)
+        s.done := true
+    else if s.stage == 8 and x.bi - s.entryBar > 36
+        s.done := true
+    else if s.stage < 8
+        bool enter = false
+        bool flow = x.dInt * d > 0 or s.sumD > 0
+        bool thr = d * (x.c - s.trig) > 0
+        bool strict = CONF < 2 or x.disp == d or s.qStr >= 0.6
+        if s.stage < 6
+            if thr and flow and strict
+                f_stage(s, 6, x)
+                s.lead := pLead
+                s.invalid := s.model == 6 ? s.invalid : s.anchor - d * 0.15 * x.atr
+                e.cAr.set(s.model, e.cAr.get(s.model) + 1)
+                e.evt.push(Evt.new(7, d, "Setup armed", s.score, s.trig, na, s))
+                float away = d * (x.c - (d > 0 ? s.zTop : s.zBot))
+                enter := CONF == 0 and not s.retest or CONF == 1 and not s.retest and away <= 0.7 * x.atr
+            else
+                if s.stage == 4 and (flow or thr) and age > 0
+                    f_stage(s, 5, x)
+                s.wait := not thr ? "a close " + (d > 0 ? "above " : "below ") + str.tostring(s.trig, format.mintick) : not flow ? "estimated delta to turn " + (d > 0 ? "positive" : "negative") : "displacement or a structure break"
+        else
+            float edge = d > 0 ? s.zTop : s.zBot
+            float fib = s.lead - 0.30 * (s.lead - s.anchor)
+            float lim = s.retest ? edge : d > 0 ? math.max(edge + 0.1 * x.atr, fib) : math.min(edge - 0.1 * x.atr, fib)
+            if s.stage == 6 and d * (lim - pExt) >= 0 and x.bi > s.stageBar
+                f_stage(s, 7, x)
+            if s.stage == 7
+                float rg = x.h - x.l
+                float cl = rg > 0 ? (d > 0 ? x.c - x.l : x.h - x.c) / rg : 0.5
+                float ref = s.model == 4 ? edge - d * 0.1 * x.atr : s.model == 6 ? (s.zTop + s.zBot) / 2.0 : d > 0 ? s.zBot : s.zTop
+                bool hold = d * (x.c - ref) > 0
+                enter := hold and cl >= 0.5 and (CONF == 2 ? x.dInt * d > 0 and d * (x.c - x.pc) > 0 : x.dInt * d > -0.35)
+                s.wait := "the retracement to hold and close " + (d > 0 ? "strong" : "weak")
+            else
+                s.wait := "a retracement toward " + str.tostring(lim, format.mintick)
+        f_score(s, x, h4, h1, m15)
+        if enter
+            f_stage(s, 8, x)
+            s.entry := x.c
+            s.entryBar := x.bi
+            s.entryT := x.t
+            s.reg := f_regTxt(x.reg)
+            s.ses := f_sesTxt(x.ses)
+            s.wait := ""
+            f_contra(e, s, x, h4, h1, m15)
+            e.cEn.set(s.model, e.cEn.get(s.model) + 1)
+            e.evt.push(Evt.new(8, d, "Entry confirmed", s.score, s.entry, s.invalid, s))
+    s.stage
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION E · ENGINE — one call per instrument, every call fully independent
+// ═════════════════════════════════════════════════════════════════════════════
+f_optLvl(string raw, int k) =>
+    float r = na
+    if str.length(raw) > 0
+        array<string> a = str.split(raw, ",")
+        if a.size() > k
+            r := str.tonumber(str.trim(a.get(k)))
+    r
+
+f_engine(bool go, string root, float tick, int t, float o, float h, float l, float c, float v, array<float> ao, array<float> ah, array<float> al, array<float> ac, array<float> av, Htf h4, Htf h1, Htf m15) =>
+    var Eng e = f_engNew()
+    e.evt.clear()
+    int fam = f_family(root)
+
+    // ── Clock. The futures trade date rolls at 18:00 New York time.
+    int mins = hour(t, TZ) * 60 + minute(t, TZ)
+    int td   = dayofmonth(t + 21600000, TZ)
+    int wk   = weekofyear(t + 21600000, TZ)
+    bool newD = not na(td[1]) and td != td[1]
+    bool newW = not na(wk[1]) and wk != wk[1]
+    int rS   = fam == 2 ? 500 : 570
+    int rE   = fam == 2 ? 810 : 960
+    int ses  = f_session(mins, rS, rE)
+    bool rth = mins >= rS and mins < rE
+    bool on  = mins >= 1080 or mins < rS
+
+    // ── Volatility and participation, normalised for time of day.
+    float tr   = math.max(h - l, math.max(math.abs(h - nz(c[1], c)), math.abs(l - nz(c[1], c))))
+    float atrR = ta.rma(tr, 14)
+    float atr  = math.max(nz(atrR[1], nz(atrR, h - l)), tick)
+    float volx = ta.ema(tr, 6) / math.max(ta.ema(tr, 60), tick)
+    float sma  = ta.sma(nz(v), 20)
+    float base = nz(sma[1], nz(v))
+    float slotV = e.slot.get(mins)
+    float ref  = na(slotV) ? base : 0.5 * (slotV + base)
+    float relV = ref > 0 ? nz(v) / ref : 0.0
+    if go
+        e.slot.set(mins, na(slotV) ? nz(v) : slotV + 0.2 * (nz(v) - slotV))
+
+    // ── Estimated order flow.
+    Flow f = f_flow(o, h, l, c, v, ao, ah, al, ac, av)
+    float dl   = f.delta
+    float byV  = f.buy
+    float slV  = f.sell
+    float dAv0 = ta.ema(math.abs(dl), 50)
+    float dAvg = math.max(nz(dAv0[1], math.abs(dl)), 0.0001)
+    float bAv0 = ta.ema(byV, 50)
+    float sAv0 = ta.ema(slV, 50)
+    float dInt = dl / dAvg
+    float rBuy = byV / math.max(nz(bAv0[1], byV), 0.0001) * (relV > 0 and base > 0 ? relV / math.max(nz(v) / base, 0.0001) : 1.0)
+    float rSel = slV / math.max(nz(sAv0[1], slV), 0.0001) * (relV > 0 and base > 0 ? relV / math.max(nz(v) / base, 0.0001) : 1.0)
+    float cvd  = ta.cum(dl)
+    float cvdS = (cvd - nz(cvd[6], cvd)) / (6.0 * dAvg)
+    float eB   = ta.ema(byV, 8)
+    float eS   = ta.ema(slV, 8)
+    float selE = ta.ema(slV, 4)
+    float buyE = ta.ema(byV, 4)
+    float part = ta.ema(relV, 4) / math.max(ta.ema(relV, 20), 0.01)
+    float rvA  = ta.sma(relV, 12)
+
+    // ── Structure and displacement.
+    [trend, sh, sl, brk, shB, slB, ph, pl] = f_struct(h, l, c, iPiv)
+    [mTr, mSh, mSl, mBrk, _q1, _q2, _q3, _q4] = f_struct(h, l, c, 2)
+    float body = math.abs(c - o)
+    bool d1 = body >= 0.9 * atr * SENS and body >= 0.55 * (h - l)
+    bool d2 = math.abs(c - nz(o[1], o)) >= 1.4 * atr * SENS and (c - o) * (nz(c[1], c) - nz(o[1], o)) > 0
+    int disp = d1 or d2 ? (c > o ? 1 : -1) : 0
+    int dispU = ta.barssince(disp == 1)
+    int dispD = ta.barssince(disp == -1)
+    float hi20 = ta.highest(h, 20)
+    float lo20 = ta.lowest(l, 20)
+    float hi48 = ta.highest(h, 48)
+    float lo48 = ta.lowest(l, 48)
+    float hh3  = ta.highest(h, 3)
+    float ll3  = ta.lowest(l, 3)
+
+    // ── VWAP family.
+    float src = (h + l + c) / 3.0
+    bool sesSt = ses != nz(ses[1], ses) and (ses == 1 or ses == 2 or ses == 4)
+    [vwD, sdD] = f_vwap(src, v, newD)
+    [vwW, sdW] = f_vwap(src, v, newW)
+    [vwS, sdS] = f_vwap(src, v, sesSt)
+    float cPV = ta.cum(src * nz(v))
+    float cV  = ta.cum(nz(v))
+    float cP2 = ta.cum(src * src * nz(v))
+    var float hPV = 0.0
+    var float hV  = 0.0
+    var float hP2 = 0.0
+    var float lPV = 0.0
+    var float lV  = 0.0
+    var float lP2 = 0.0
+    float pvB = nz(cPV[iPiv + 1])
+    float vB  = nz(cV[iPiv + 1])
+    float p2B = nz(cP2[iPiv + 1])
+    if not na(ph)
+        hPV := pvB
+        hV  := vB
+        hP2 := p2B
+    if not na(pl)
+        lPV := pvB
+        lV  := vB
+        lP2 := p2B
+    // Anchored VWAP starts at the swing that launched the current structural leg.
+    var float aPV = 0.0
+    var float aV  = 0.0
+    var float aP2 = 0.0
+    if math.abs(brk) == 2
+        aPV := brk > 0 ? lPV : hPV
+        aV  := brk > 0 ? lV : hV
+        aP2 := brk > 0 ? lP2 : hP2
+    float aN  = cV - aV
+    float vwA = aN > 0 ? (cPV - aPV) / aN : na
+    float sdA = aN > 0 ? math.sqrt(math.max((cP2 - aP2) / aN - vwA * vwA, 0.0)) : 0.0
+    float slope = (vwD - nz(vwD[6], vwD)) / atr
+    bool above = c > vwD
+    int aboveN = int(math.sum(above ? 1.0 : 0.0, 20))
+    int rot = int(math.sum(above != above[1] ? 1.0 : 0.0, 36))
+    float pvw = nz(vwD[1], vwD)
+    string vwSt = c > vwD and c[1] <= pvw ? "Reclaimed" : c < vwD and c[1] >= pvw ? "Lost" : sdD < 0.6 * atr ? "Compressed" : c > vwD and l <= vwD + 0.15 * atr ? "Held as support" : c < vwD and h >= vwD - 0.15 * atr ? "Rejected as resistance" : c > vwD ? (slope > 0.15 ? "Above, rising" : "Above, flat") : (slope < -0.15 ? "Below, falling" : "Below, flat")
+
+    // ── Session, day and week extremes. Partial history is never reported.
+    [asH, asL] = f_sessHL(ses == 1, h, l)
+    [loH, loL] = f_sessHL(ses == 2, h, l)
+    [nyH, nyL] = f_sessHL(rth, h, l)
+    [onH, onL] = f_sessHL(on, h, l)
+    [orH, orL] = f_sessHL(mins >= rS and mins < rS + 30, h, l)
+    var float dH = na
+    var float dL = na
+    var float wH = na
+    var float wL = na
+    var float pdH = na
+    var float pdL = na
+    var float pwH = na
+    var float pwL = na
+    var float dRng = na
+    var float dOpen = na
+    if newW
+        pwH := na(wH) ? pwH : wH
+        pwL := na(wL) ? pwL : wL
+        wH := h
+        wL := l
+    else if not na(wH)
+        wH := math.max(wH, h)
+        wL := math.min(wL, l)
+
+    // ── Volume at price, rebuilt every trade date.
+    var float pVAH = na
+    var float pVAL = na
+    var float pPOC = na
+    var float pHVN = na
+    var float pLVN = na
+    if newD
+        pdH := na(dH) ? pdH : dH
+        pdL := na(dL) ? pdL : dL
+        if not na(dH)
+            dRng := na(dRng) ? dH - dL : dRng + 0.3 * (dH - dL - dRng)
+            [zVah, zVal, zPoc] = f_profVA(e.cur, iVa)
+            [zHv, zLv] = f_profNodes(e.cur)
+            [zHt, zLt, zSt, zSb] = f_profAuction(e.cur)
+            pVAH := zVah
+            pVAL := zVal
+            pPOC := zPoc
+            pHVN := zHv
+            pLVN := zLv
+            e.spTop := zSt
+            e.spBot := zSb
+            e.prof := (zHt == 0 ? "Poor high (unfinished)" : zHt >= 3 ? "Excess high" : "Normal high") + " / " + (zLt == 0 ? "Poor low (unfinished)" : zLt >= 3 ? "Excess low" : "Normal low")
+        dH := h
+        dL := l
+        dOpen := o
+        float raw = na(dRng) ? atr * 0.3 : dRng / 80.0
+        e.cur := f_profNew(math.max(tick, math.ceil(raw / tick) * tick))
+    else if not na(dH)
+        dH := math.max(dH, h)
+        dL := math.min(dL, l)
+    if ses != nz(ses[1], ses) and ses == 4
+        dOpen := o
+    int per = int(math.floor(t / 1800000.0) % 100000)
+    int na1 = na(ac) ? 0 : ac.size()
+    if not na(dH)
+        if na1 > 0
+            for i = 0 to na1 - 1
+                f_profAdd(e.cur, ah.get(i), al.get(i), av.get(i), per)
+        else
+            f_profAdd(e.cur, h, l, v, per)
+    [dVah, dVal, dPoc] = f_profVA(e.cur, iVa)
+
+    // ── Level book.
+    if go
+        f_setLvl(e, 0, pdH, bar_index)
+        f_setLvl(e, 1, pdL, bar_index)
+        f_setLvl(e, 2, pwH, bar_index)
+        f_setLvl(e, 3, pwL, bar_index)
+        f_setLvl(e, 4, onH, bar_index)
+        f_setLvl(e, 5, onL, bar_index)
+        f_setLvl(e, 6, asH, bar_index)
+        f_setLvl(e, 7, asL, bar_index)
+        f_setLvl(e, 8, loH, bar_index)
+        f_setLvl(e, 9, loL, bar_index)
+        f_setLvl(e, 10, nyH, bar_index)
+        f_setLvl(e, 11, nyL, bar_index)
+        f_setLvl(e, 12, pVAH, bar_index)
+        f_setLvl(e, 13, pVAL, bar_index)
+        f_setLvl(e, 14, pPOC, bar_index)
+        f_setLvl(e, 15, orH, bar_index)
+        f_setLvl(e, 16, orL, bar_index)
+        f_setLvl(e, 17, h4.sh, bar_index)
+        f_setLvl(e, 18, h4.sl, bar_index)
+        f_setLvl(e, 19, h1.sh, bar_index)
+        f_setLvl(e, 20, h1.sl, bar_index)
+        f_setLvl(e, 21, pHVN, bar_index)
+        f_setLvl(e, 22, pLVN, bar_index)
+        if iOpt
+            string raw = fam == 2 ? iOptG : root == "ES" or root == "MES" ? iOptE : root == "NQ" or root == "MNQ" ? iOptN : root == "YM" or root == "MYM" ? iOptY : ""
+            f_setLvl(e, 23, f_optLvl(raw, 0), bar_index)
+            f_setLvl(e, 24, f_optLvl(raw, 1), bar_index)
+            f_setLvl(e, 25, f_optLvl(raw, 2), bar_index)
+
+    // ── Acceptance outside prior value, opening range state.
+    int accUp = int(nz(ta.barssince(na(pVAH) or c <= pVAH), 0))
+    int accDn = int(nz(ta.barssince(na(pVAL) or c >= pVAL), 0))
+    int orS = na(orH) or not rth ? 0 : c > orH ? 1 : c < orL ? -1 : 0
+
+    // ── Absorption: effort without result, on one bar and on a three-bar cluster.
+    float lowW = (math.min(o, c) - l) / math.max(h - l, tick)
+    float upW  = (h - math.max(o, c)) / math.max(h - l, tick)
+    float prg1 = (c - nz(c[1], o)) / atr
+    float prg3 = (c - nz(c[3], o)) / atr
+    float rv3  = ta.sma(relV, 3)
+    float rs3  = ta.sma(rSel, 3)
+    float rb3  = ta.sma(rBuy, 3)
+    float d3   = math.sum(dl, 3) / dAvg
+    bool aL1 = relV >= 1.25 * SENS and rSel >= 1.15 * SENS and prg1 >= -0.20 and (dl < 0 or f.d1 < -0.25 * dAvg or lowW >= 0.40)
+    bool aS1 = relV >= 1.25 * SENS and rBuy >= 1.15 * SENS and prg1 <= 0.20 and (dl > 0 or f.d1 > 0.25 * dAvg or upW >= 0.40)
+    bool aL3 = rv3 >= 1.15 * SENS and rs3 >= 1.10 * SENS and d3 <= -0.9 * SENS and prg3 >= -0.30 and c >= l + 0.35 * (h - l)
+    bool aS3 = rv3 >= 1.15 * SENS and rb3 >= 1.10 * SENS and d3 >= 0.9 * SENS and prg3 <= 0.30 and c <= h - 0.35 * (h - l)
+    float absL = f.tier == 0 ? 0.0 : aL1 ? 0.40 * f_c01((relV - 0.7) / 1.1) + 0.35 * f_c01((rSel - 0.6) / 1.0) + 0.25 * f_c01((prg1 + 0.35) / 0.35) : aL3 ? 0.85 * (0.40 * f_c01((rv3 - 0.7) / 0.8) + 0.35 * f_c01(-d3 / 2.5) + 0.25 * f_c01((prg3 + 0.45) / 0.45)) : 0.0
+    float absS = f.tier == 0 ? 0.0 : aS1 ? 0.40 * f_c01((relV - 0.7) / 1.1) + 0.35 * f_c01((rBuy - 0.6) / 1.0) + 0.25 * f_c01((0.35 - prg1) / 0.35) : aS3 ? 0.85 * (0.40 * f_c01((rv3 - 0.7) / 0.8) + 0.35 * f_c01(d3 / 2.5) + 0.25 * f_c01((0.45 - prg3) / 0.45)) : 0.0
+    // One bar can print both signatures. Keep the side with the stronger case.
+    if absL > 0 and absS > 0
+        if absL >= absS
+            absS := 0.0
+        else
+            absL := 0.0
+
+    // ── Exhaustion: a new extreme that estimated CVD refuses to confirm.
+    var float plP = na
+    var float plC = na
+    var float plE = na
+    var int   plB = 0
+    var float phP = na
+    var float phC = na
+    var float phE = na
+    var int   phB = 0
+    float cvO = cvd[iPiv]
+    float seO = selE[iPiv]
+    float beO = buyE[iPiv]
+    bool stretchL = hi20 - l >= 2.5 * atr or l <= vwD - 2.0 * sdD and sdD > atr
+    bool stretchS = h - lo20 >= 2.5 * atr or h >= vwD + 2.0 * sdD and sdD > atr
+    bool divL = not na(plP) and bar_index - plB <= 60 and l < plP and cvd > plC
+    bool divS = not na(phP) and bar_index - phB <= 60 and h > phP and cvd < phC
+    float exhL = f.tier > 0 and l <= lo20 and stretchL and divL ? 0.55 + 0.25 * (selE < nz(plE, selE) ? 1.0 : 0.0) + 0.20 * f_c01((hi20 - l) / atr / 5.0) : 0.0
+    float exhS = f.tier > 0 and h >= hi20 and stretchS and divS ? 0.55 + 0.25 * (buyE < nz(phE, buyE) ? 1.0 : 0.0) + 0.20 * f_c01((h - lo20) / atr / 5.0) : 0.0
+    if not na(pl)
+        plP := pl
+        plC := cvO
+        plE := seO
+        plB := bar_index - iPiv
+    if not na(ph)
+        phP := ph
+        phC := cvO
+        phE := beO
+        phB := bar_index - iPiv
+
+    // ── Pack the bar.
+    Ctx x = Ctx.new(bar_index, t, o, h, l, c, nz(v), c[1], atr, f.tier, f.n, dl, byV, slV, dAvg, dInt, relV, rBuy, rSel, cvd, cvdS)
+    float press = nz((eB - eS) / math.max(eB + eS, 0.0001))
+    float prog8 = (c - nz(c[8], c)) / (atr * 2.8)
+    x.prsB := 100.0 * f_c01(0.5 + 1.1 * press + 0.18 * math.max(-1.0, math.min(1.0, prog8)))
+    x.prsS := 100.0 - x.prsB
+    x.eff := math.abs(prg1) / math.max(relV, 0.2)
+    x.part := part
+    x.disp := disp
+    x.dispR := math.min(nz(dispU, 999), nz(dispD, 999)) > 3 ? 0 : nz(dispU, 999) < nz(dispD, 999) ? 1 : -1
+    x.trend := trend
+    x.brk := brk
+    x.mBrk := mBrk
+    x.sh := sh
+    x.sl := sl
+    x.vwD := vwD
+    x.sdD := sdD
+    x.vwW := vwW
+    x.sdW := sdW
+    x.vwS := vwS
+    x.sdS := sdS
+    x.vwA := vwA
+    x.sdA := sdA
+    x.slope := slope
+    x.vwSt := vwSt
+    x.ses := ses
+    x.mins := mins
+    x.absL := absL
+    x.absS := absS
+    x.exhL := exhL
+    x.exhS := exhS
+    x.rAbsL := ta.highest(absL, 12)
+    x.rAbsS := ta.highest(absS, 12)
+    x.rExhL := ta.highest(exhL, 12)
+    x.rExhS := ta.highest(exhS, 12)
+    x.dVah := dVah
+    x.dVal := dVal
+    x.dPoc := dPoc
+    x.accSt := accUp >= iAcc ? 1 : accDn >= iAcc ? -1 : 0
+    x.newD := newD
+    x.newW := newW
+    x.hh := hi20
+    x.ll := lo20
+    float path = math.sum(math.abs(c - nz(c[1], c)), 24)
+    float erS = path > 0 ? (c - nz(c[24], c)) / path : 0.0
+    x.er := erS
+
+    // ── Levels and location. Liquidity events are classified here.
+    if go
+        f_levels(e, x)
+        f_addSwing(e, ph, 1, bar_index, atr)
+        f_addSwing(e, pl, -1, bar_index, atr)
+    Loc kL = f_loc(e, x, 1, h4, h1)
+    Loc kS = f_loc(e, x, -1, h4, h1)
+    x.qLocL := kL.q
+    x.qLocS := kS.q
+    x.nLocL := kL.nm
+    x.nLocS := kS.nm
+    x.hzL := kL.seen.get(7) or kL.seen.get(1)
+    x.hzS := kS.seen.get(7) or kS.seen.get(1)
+    if go and x.swL > 0
+        e.swLb := bar_index
+        e.swLw := x.swL
+        e.swLe := x.swLx
+        e.swLn := x.swLn
+    if go and x.swS > 0
+        e.swSb := bar_index
+        e.swSw := x.swS
+        e.swSe := x.swSx
+        e.swSn := x.swSn
+
+    // ── Trapped participants: concentrated aggression left on the wrong side.
+    float tQL = 0.0
+    float tQS = 0.0
+    Inv tL = na
+    Inv tS = na
+    if go and e.invs.size() > 0
+        for i = e.invs.size() - 1 to 0
+            Inv z = e.invs.get(i)
+            int zd = z.dir
+            float nExt = zd > 0 ? math.max(z.ext, h) : math.min(z.ext, l)
+            if nExt != z.ext
+                z.ext := nExt
+                z.qLoc := math.max(z.qLoc, zd > 0 ? kS.q : kL.q)
+                z.locNm := (zd > 0 ? kS.q : kL.q) >= z.qLoc ? (zd > 0 ? kS.nm : kL.nm) : z.locNm
+            float far = zd > 0 ? z.lo : z.hi
+            float near = zd > 0 ? z.hi : z.lo
+            bool trapped = zd * (far - c) > 0.05 * atr
+            bool worked = zd * (z.ext - near) > 1.3 * atr
+            if trapped and not worked
+                float q = 0.45 * f_c01(z.pw / 2.2) + 0.25 * f_c01(zd * (far - c) / (0.6 * atr)) + 0.30 * f_c01(1.2 - zd * (z.ext - near) / atr)
+                if zd < 0 and q > tQL
+                    tQL := q
+                    tL := z
+                if zd > 0 and q > tQS
+                    tQS := q
+                    tS := z
+            if trapped or worked or bar_index - z.born > 14
+                e.invs.remove(i)
+    x.trpL := tQL
+    x.trpS := tQS
+    x.rTrpL := ta.highest(tQL, 12)
+    x.rTrpS := ta.highest(tQS, 12)
+    if go and f.tier > 0 and math.abs(dInt) >= 1.4 * SENS and relV >= 1.1 * SENS and not na(f.cHi)
+        int zd = dl > 0 ? 1 : -1
+        bool same = f.cDelta * zd > 0
+        float zh = same ? f.cHi : math.max(o, c)
+        float zl = same ? f.cLo : math.min(o, c)
+        e.invs.push(Inv.new(zh, zl, zd, bar_index, zd > 0 ? h : l, math.abs(dInt), zd > 0 ? kS.q : kL.q, zd > 0 ? kS.nm : kL.nm))
+
+    // ── Fair value gaps and inversions.
+    // One inversion is taken per sweep. A new sweep is new evidence; a second gap
+    // from the same sweep is not. This rule never looks at earlier setups.
+    Gap iL = na
+    Gap iS = na
+    bool upB1 = c > o and (body >= 0.5 * atr * SENS or disp == 1 or nz(dispU, 999) <= 2)
+    bool dnB1 = c < o and (body >= 0.5 * atr * SENS or disp == -1 or nz(dispD, 999) <= 2)
+    if go and e.gaps.size() > 0
+        for i = e.gaps.size() - 1 to 0
+            Gap g = e.gaps.get(i)
+            bool dead = bar_index - g.born > (g.inv ? 80 : 160)
+            if not g.inv
+                if g.dir < 0 and c > g.top
+                    g.inv := true
+                    g.invBar := bar_index
+                    if na(iL) and upB1 and e.swLb != e.ifL and e.swLb >= g.born - 10 and e.swLb <= g.born + 24 and bar_index - e.swLb <= 24
+                        iL := g
+                else if g.dir > 0 and c < g.bot
+                    g.inv := true
+                    g.invBar := bar_index
+                    if na(iS) and dnB1 and e.swSb != e.ifS and e.swSb >= g.born - 10 and e.swSb <= g.born + 24 and bar_index - e.swSb <= 24
+                        iS := g
+            else if g.dir < 0 and c < g.bot or g.dir > 0 and c > g.top
+                dead := true
+            if dead
+                e.gaps.remove(i)
+    float h2 = h[2]
+    float l2 = l[2]
+    int t1 = t[1]
+    bool imp = math.abs(nz(c[1], c) - nz(o[1], o)) >= 0.5 * atr * SENS
+    if go and imp and l - h2 >= 0.20 * atr * SENS
+        e.gaps.push(Gap.new(l, h2, 1, bar_index - 1, t1))
+    if go and imp and l2 - h >= 0.20 * atr * SENS
+        e.gaps.push(Gap.new(l2, h, -1, bar_index - 1, t1))
+    if e.gaps.size() > 60
+        e.gaps.shift()
+
+    // ── Reaction zones: absorption, mitigation (origin of a break), breaker.
+    var float dnT = na
+    var float dnB = na
+    var int   dnI = na
+    var float upT = na
+    var float upB = na
+    var int   upI = na
+    if go
+        if e.zones.size() > 0
+            for i = e.zones.size() - 1 to 0
+                Zone z = e.zones.get(i)
+                bool thru = z.dir > 0 ? c < z.bot : c > z.top
+                if thru and z.kind == 2
+                    z.kind := 3
+                    z.dir := -z.dir
+                    z.born := bar_index
+                else if thru or bar_index - z.born > 240
+                    e.zones.remove(i)
+        if absL >= 0.45
+            e.zones.push(Zone.new(math.min(o, c), l, 1, bar_index, t, 1, absL))
+        if absS >= 0.45
+            e.zones.push(Zone.new(h, math.max(o, c), -1, bar_index, t, 1, absS))
+        if brk > 0 and not na(dnT)
+            e.zones.push(Zone.new(dnT, dnB, 1, bar_index, dnI, 2, 0.5))
+        if brk < 0 and not na(upT)
+            e.zones.push(Zone.new(upT, upB, -1, bar_index, upI, 2, 0.5))
+        if e.zones.size() > 24
+            e.zones.shift()
+        if c < o
+            dnT := h
+            dnB := l
+            dnI := t
+        if c > o
+            upT := h
+            upB := l
+            upI := t
+
+    // ── Regime.
+    float absN = ta.ema(absL - absS, 20)
+    float pos48 = hi48 > lo48 ? (c - lo48) / (hi48 - lo48) : 0.5
+    bool inVal = not na(pVAH) and c <= pVAH and c >= pVAL
+    [rg, rgD, rgQ] = f_regime(go, x, c, vwD, sdD, slope, erS, volx, inVal, accUp, accDn, orS, rot, absN, cvdS, pos48, rvA, trend, m15.trend, brk, x.dispR != 0)
+    x.reg := rg
+    x.regDir := rgD
+    x.regQ := rgQ
+
+    // ── Radar: lifecycle stages 2 and 3, before any model has evidence.
+    if go
+        if x.swL > 0
+            e.scL := 3
+            e.scLb := bar_index
+            e.scLn := x.swLn
+            f_emit(e, 2, 1, "Liquidity sweep: " + x.swLn, x.swL, x.swLp, x.swLx)
+        else if x.qLocL >= 0.70 and e.scL < 2
+            e.scL := 2
+            e.scLb := bar_index
+            e.scLn := x.nLocL
+            f_emit(e, 1, 1, "Support reached: " + x.nLocL, x.qLocL, l, na)
+        else if bar_index - e.scLb > 12
+            e.scL := 0
+        if x.swS > 0
+            e.scS := 3
+            e.scSb := bar_index
+            e.scSn := x.swSn
+            f_emit(e, 2, -1, "Liquidity sweep: " + x.swSn, x.swS, x.swSp, x.swSx)
+        else if x.qLocS >= 0.70 and e.scS < 2
+            e.scS := 2
+            e.scSb := bar_index
+            e.scSn := x.nLocS
+            f_emit(e, 1, -1, "Resistance reached: " + x.nLocS, x.qLocS, h, na)
+        else if bar_index - e.scSb > 12
+            e.scS := 0
+        if absL >= 0.45
+            f_emit(e, 3, 1, "Estimated seller absorption", absL, l, h)
+        if absS >= 0.45
+            f_emit(e, 3, -1, "Estimated buyer absorption", absS, h, l)
+        if exhL > 0
+            f_emit(e, 4, 1, "Estimated seller exhaustion", exhL, l, na)
+        if exhS > 0
+            f_emit(e, 4, -1, "Estimated buyer exhaustion", exhS, h, na)
+        if tQL > 0
+            f_emit(e, 5, 1, "Trapped sellers (estimated)", tQL, tL.hi, tL.lo)
+        if tQS > 0
+            f_emit(e, 5, -1, "Trapped buyers (estimated)", tQS, tS.hi, tS.lo)
+
+    // ── Setup detection. Each block is independent of every other block.
+    float swLq = bar_index - e.swLb <= 14 ? e.swLw : 0.0
+    float swSq = bar_index - e.swSb <= 14 ? e.swSw : 0.0
+    float d3dn = d3 < 0 ? f_c01(-d3 / 1.5) : 0.0
+    float d3up = d3 > 0 ? f_c01(d3 / 1.5) : 0.0
+    int spawned = e.cSp.sum()
+    if go and bar_index > 60
+        // 01 Absorption Reversal
+        if iM1 and absL >= 0.45 and x.qLocL >= 0.40
+            f_spawn(e, x, root, 1, 0, 1, math.min(l, nz(l[1], l)), (h + l) / 2.0, math.min(l, nz(l[1], l)), h, l - 0.5 * atr, false, 4, f_c01(1.15 * absL + 0.2 * x.rExhL), "Estimated seller absorption", x.qLocL, x.nLocL, swLq, e.swLn)
+        if iM1 and absS >= 0.45 and x.qLocS >= 0.40
+            f_spawn(e, x, root, 1, 0, -1, math.max(h, nz(h[1], h)), math.max(h, nz(h[1], h)), (h + l) / 2.0, l, h + 0.5 * atr, false, 4, f_c01(1.15 * absS + 0.2 * x.rExhS), "Estimated buyer absorption", x.qLocS, x.nLocS, swSq, e.swSn)
+        // 02 Exhaustion Reversal
+        if iM2 and exhL > 0
+            f_spawn(e, x, root, 2, 0, 1, l, l + 0.6 * atr, l, hh3, l - 0.6 * atr, false, 4, f_c01(exhL + 0.25 * x.rAbsL), "Estimated CVD divergence, selling fading", x.qLocL, x.nLocL, swLq, e.swLn)
+        if iM2 and exhS > 0
+            f_spawn(e, x, root, 2, 0, -1, h, h, h - 0.6 * atr, ll3, h + 0.6 * atr, false, 4, f_c01(exhS + 0.25 * x.rAbsS), "Estimated CVD divergence, buying fading", x.qLocS, x.nLocS, swSq, e.swSn)
+        // 03 VWAP Continuation
+        int vL = (trend == 1 ? 1 : 0) + (m15.trend == 1 ? 1 : 0) + (h1.trend == 1 ? 1 : 0)
+        int vS = (trend == -1 ? 1 : 0) + (m15.trend == -1 ? 1 : 0) + (h1.trend == -1 ? 1 : 0)
+        if h - vwD >= 0.9 * atr and l > vwD + 0.25 * atr
+            e.pbL := true
+        if vwD - l >= 0.9 * atr and h < vwD - 0.25 * atr
+            e.pbS := true
+        if e.pbL and l <= vwD + 0.20 * atr
+            if iM3 and vL >= 2 and slope > 0.05 and aboveN >= 13 and c > vwD - 0.6 * atr
+                f_spawn(e, x, root, 3, 0, 1, l, vwD + 0.3 * atr, vwD - 0.5 * atr, h, vwD - 1.1 * atr, false, 4, f_c01(0.40 + 0.35 * d3dn + 0.20 * (c > vwD ? 1.0 : 0.0) + 0.4 * x.rAbsL), "Countertrend selling failed at VWAP", math.max(x.qLocL, 0.7), x.qLocL >= 0.7 ? x.nLocL : "Daily VWAP", swLq, e.swLn)
+            e.pbL := false
+        if e.pbS and h >= vwD - 0.20 * atr
+            if iM3 and vS >= 2 and slope < -0.05 and aboveN <= 7 and c < vwD + 0.6 * atr
+                f_spawn(e, x, root, 3, 0, -1, h, vwD + 0.5 * atr, vwD - 0.3 * atr, l, vwD + 1.1 * atr, false, 4, f_c01(0.40 + 0.35 * d3up + 0.20 * (c < vwD ? 1.0 : 0.0) + 0.4 * x.rAbsS), "Countertrend buying failed at VWAP", math.max(x.qLocS, 0.7), x.qLocS >= 0.7 ? x.nLocS : "Daily VWAP", swSq, e.swSn)
+            e.pbS := false
+        // 04 Trapped Trader Reversal
+        if iM4 and tQL >= 0.45
+            f_spawn(e, x, root, 4, 0, 1, math.min(tL.ext, l), tL.hi, tL.lo, tL.hi, math.min(tL.ext, l) - 0.15 * atr, false, 5, f_c01(1.1 * tQL + 0.25 * x.rAbsL), "Estimated trapped sellers", tL.qLoc, tL.locNm, swLq, e.swLn)
+        if iM4 and tQS >= 0.45
+            f_spawn(e, x, root, 4, 0, -1, math.max(tS.ext, h), tS.hi, tS.lo, tS.lo, math.max(tS.ext, h) + 0.15 * atr, false, 5, f_c01(1.1 * tQS + 0.25 * x.rAbsS), "Estimated trapped buyers", tS.qLoc, tS.locNm, swSq, e.swSn)
+        // 06 BLACKLINE iFVG Precision Entry, both styles run side by side
+        float evL = math.max(x.rAbsL, math.max(x.rExhL, x.rTrpL))
+        float evS = math.max(x.rAbsS, math.max(x.rExhS, x.rTrpS))
+        string evLn = evL == 0 ? "No absorption or exhaustion seen" : evL == x.rAbsL ? "Estimated seller absorption" : evL == x.rExhL ? "Estimated seller exhaustion" : "Estimated trapped sellers"
+        string evSn = evS == 0 ? "No absorption or exhaustion seen" : evS == x.rAbsS ? "Estimated buyer absorption" : evS == x.rExhS ? "Estimated buyer exhaustion" : "Estimated trapped buyers"
+        if not na(iL)
+            e.ifL := e.swLb
+            float lq = math.max(0.55, e.swLw * 0.95)
+            if iM6A
+                f_spawn(e, x, root, 6, 1, 1, e.swLe, iL.top, iL.bot, iL.top, e.swLe - 0.15 * atr, false, 5, f_c01(1.1 * evL), evLn, lq, e.swLn, e.swLw, e.swLn)
+            if iM6B
+                f_spawn(e, x, root, 6, 2, 1, iL.bot, iL.top, iL.bot, iL.top, iL.bot - 0.10 * atr, true, 5, f_c01(1.1 * evL), evLn, lq, e.swLn, e.swLw, e.swLn)
+        if not na(iS)
+            e.ifS := e.swSb
+            float lq = math.max(0.55, e.swSw * 0.95)
+            if iM6A
+                f_spawn(e, x, root, 6, 1, -1, e.swSe, iS.top, iS.bot, iS.bot, e.swSe + 0.15 * atr, false, 5, f_c01(1.1 * evS), evSn, lq, e.swSn, e.swSw, e.swSn)
+            if iM6B
+                f_spawn(e, x, root, 6, 2, -1, iS.top, iS.top, iS.bot, iS.bot, iS.top + 0.10 * atr, true, 5, f_c01(1.1 * evS), evSn, lq, e.swSn, e.swSw, e.swSn)
+        // 07 Failed Auction Reversal
+        if iM7 and x.faL
+            f_spawn(e, x, root, 7, 0, 1, x.faLx, pVAL + 0.2 * atr, x.faLx, pVAL, x.faLx - 0.15 * atr, false, 5, f_c01(0.35 + 0.35 * f_c01(-x.faD / dAvg / 1.5) + 0.35 * math.max(x.rAbsL, x.rTrpL)), "Breakdown sellers failed to hold below value", math.max(x.qLocL, 0.9), "PVAL", math.max(swLq, 0.8), "Auction below value failed")
+        if iM7 and x.faS
+            f_spawn(e, x, root, 7, 0, -1, x.faSx, x.faSx, pVAH - 0.2 * atr, pVAH, x.faSx + 0.15 * atr, false, 5, f_c01(0.35 + 0.35 * f_c01(x.faD / dAvg / 1.5) + 0.35 * math.max(x.rAbsS, x.rTrpS)), "Breakout buyers failed to hold above value", math.max(x.qLocS, 0.9), "PVAH", math.max(swSq, 0.8), "Auction above value failed")
+        // 08 Liquidity Sweep Continuation
+        if iM8 and x.swL > 0 and vL + (slope > 0.10 ? 1 : 0) >= 2 and (m15.trend == 1 or h1.trend == 1) and slope > -0.05
+            f_spawn(e, x, root, 8, 0, 1, x.swLx, x.swLp + 0.2 * atr, x.swLx, math.max(x.swLp, (h + l) / 2.0), x.swLx - 0.4 * atr, false, 4, f_c01(0.40 + 0.30 * f_c01(rSel - 0.6) + 0.20 * f_c01(lowW / 0.5) + 0.35 * math.max(x.rAbsL, x.rTrpL)), "Countertrend selling failed after the sweep", math.max(x.qLocL, 0.55), x.qLocL >= 0.55 ? x.nLocL : x.swLn, x.swL, x.swLn)
+        if iM8 and x.swS > 0 and vS + (slope < -0.10 ? 1 : 0) >= 2 and (m15.trend == -1 or h1.trend == -1) and slope < 0.05
+            f_spawn(e, x, root, 8, 0, -1, x.swSx, x.swSx, x.swSp - 0.2 * atr, math.min(x.swSp, (h + l) / 2.0), x.swSx + 0.4 * atr, false, 4, f_c01(0.40 + 0.30 * f_c01(rBuy - 0.6) + 0.20 * f_c01(upW / 0.5) + 0.35 * math.max(x.rAbsS, x.rTrpS)), "Countertrend buying failed after the sweep", math.max(x.qLocS, 0.55), x.qLocS >= 0.55 ? x.nLocS : x.swSn, x.swS, x.swSn)
+        // Advance every open opportunity.
+        if e.live.size() > 0
+            for i = e.live.size() - 1 to 0
+                Setup s = e.live.get(i)
+                bool fresh = s.born == bar_index and s.score == 0
+                f_advance(e, s, x, h4, h1, m15)
+                if fresh and s.stage < 6
+                    e.evt.push(Evt.new(6, s.dir, "Setup developing", s.score, s.trig, na, s))
+                if s.done
+                    e.live.remove(i)
+                    e.hist.push(s)
+                    if e.hist.size() > 80
+                        e.hist.shift()
+        if e.cSp.sum() > spawned
+            e.lastEv := bar_index
+    [e, x]
+
+// The opportunity most deserving of attention: confirmed first, then the most
+// advanced, then technical score, then freshness.
+f_best(Eng e, int bi, float minS) =>
+    Setup r = na
+    float bk = -1.0
+    if e.live.size() > 0
+        for s in e.live
+            float k = (s.stage == 8 ? (bi - s.entryBar <= 12 ? 9.0 : 4.0) : float(s.stage)) * 1000.0 + s.score - (bi - s.born) * 0.5
+            if k > bk and (s.stage < 8 or s.score >= minS)
+                bk := k
+                r := s
+    r
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  DATA FEED — chart symbol. Higher timeframes return closed candles only.
+// ═════════════════════════════════════════════════════════════════════════════
+if timeframe.in_seconds() > 900 or not timeframe.isintraday
+    runtime.error("BLACKLINE APEX FLOW runs on 1 to 15 minute charts. 5 minutes is the primary execution timeframe.")
+
+Htf R4 = request.security(syminfo.tickerid, "240", f_htf(), lookahead = barmerge.lookahead_on)
+Htf R1 = request.security(syminfo.tickerid, "60", f_htf(), lookahead = barmerge.lookahead_on)
+Htf RM = request.security(syminfo.tickerid, "15", f_htf(), lookahead = barmerge.lookahead_on)
+[LO, LH, LL, LC, LV] = request.security_lower_tf(syminfo.tickerid, iLtf, [open, high, low, close, volume], ignore_invalid_timeframe = true)
+Htf H4 = na(R4) ? Htf.new() : R4
+Htf H1 = na(R1) ? Htf.new() : R1
+Htf HM = na(RM) ? Htf.new() : RM
+
+[E, X] = f_engine(barstate.isconfirmed, syminfo.root, syminfo.mintick, time, open, high, low, close, volume, LO, LH, LL, LC, LV, H4, H1, HM)
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION F · SIMULATED TRADE MANAGEMENT AND LEDGER
+//  Downstream of the engine. Nothing here can change a signal.
+// ═════════════════════════════════════════════════════════════════════════════
+const string S1 = "9 · SIMULATION (does not affect signals)"
+float  sMin   = input.float(80, "Minimum technical score to record", minval = 0, maxval = 100, group = S1)
+int    sBuf   = input.int(2, "Stop buffer beyond invalidation (ticks)", minval = 0, group = S1)
+string sExit  = input.string("2R", "Exit used for Strategy Tester orders", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1)
+int    sHold  = input.int(24, "Time exit (bars)", minval = 2, maxval = 300, group = S1)
+int    sMax   = input.int(96, "Maximum holding period, all exits (bars)", minval = 6, maxval = 500, group = S1)
+float  sCom   = input.float(4.5, "Ledger commission, round turn ($ per contract)", minval = 0, group = S1)
+float  sSlip  = input.float(2, "Ledger slippage per side (ticks)", minval = 0, group = S1)
+int    sSplit = input.time(timestamp("2026-10-01T00:00:00"), "Out-of-sample begins", group = S1, tooltip = "Tune settings only on data before this date. Judge them only on data after it.")
+string sView  = input.string("Exit comparison", "Results table", options = ["Exit comparison", "By model", "By session", "By regime", "By score", "In vs out of sample"], group = S1)
+string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1)
+bool   sOrd   = input.bool(true, "Place Strategy Tester orders", group = S1)
+
+type Rec
+    int    model
+    int    dir
+    int    ses
+    int    reg
+    float  score
+    int    t
+    int    bar
+    float  entry
+    float  stop
+    float  risk
+    float  tgt
+    float  cost = 0.0
+    float  mfe = 0.0
+    float  mae = 0.0
+    bool   live = true
+    bool   overlap = false
+    array<float> r
+
+const int NX = 5
+f_xIdx(string s) => s == "1R" ? 0 : s == "2R" ? 1 : s == "3R" ? 2 : s == "Structural" ? 3 : 4
+
+var array<Rec> LED = array.new<Rec>()
+var array<Rec> OPN = array.new<Rec>()
+var int VOID = 0
+var int SEEN = 0
+
+// Resolves one open record against this bar's intrabars. If a stop and a target
+// fall inside the same intrabar, the stop is assumed to have filled first.
+f_resolve(Rec q, float o, float h, float l, float c, int bi) =>
+    int d = q.dir
+    float adv = d > 0 ? l : h
+    float fav = d > 0 ? h : l
+    q.mfe := math.max(q.mfe, d * (fav - q.entry) / q.risk)
+    q.mae := math.max(q.mae, d * (q.entry - adv) / q.risk)
+    bool stopHit = d * (q.stop - adv) >= 0
+    for k = 0 to NX - 1
+        if na(q.r.get(k))
+            if stopHit
+                float fill = d * (q.stop - o) > 0 ? o : q.stop
+                q.r.set(k, d * (fill - q.entry) / q.risk - q.cost)
+            else
+                float tp = k <= 2 ? q.entry + d * (k + 1.0) * q.risk : k == 3 ? q.tgt : na
+                if not na(tp) and d * (fav - tp) >= 0
+                    q.r.set(k, d * (tp - q.entry) / q.risk - q.cost)
+    bi
+
+float TK = syminfo.mintick
+float PV = syminfo.pointvalue
+
+// 1. Fill signals from the previous bar at this bar's open.
+if OPN.size() > 0
+    for i = OPN.size() - 1 to 0
+        Rec q = OPN.get(i)
+        if na(q.entry)
+            q.entry := open + q.dir * sSlip * TK
+            q.risk := q.dir * (q.entry - q.stop)
+            q.bar := bar_index
+            if q.risk <= 0
+                VOID += 1
+                q.live := false
+                OPN.remove(i)
+            else
+                q.cost := (sCom / PV + sSlip * TK) / q.risk
+                if not na(q.tgt) and q.dir * (q.tgt - q.entry) <= 0
+                    q.tgt := na
+
+// 2. Walk open records through this bar.
+int nIb = na(LC) ? 0 : LC.size()
+if OPN.size() > 0
+    for i = OPN.size() - 1 to 0
+        Rec q = OPN.get(i)
+        if nIb > 0
+            for j = 0 to nIb - 1
+                f_resolve(q, LO.get(j), LH.get(j), LL.get(j), LC.get(j), bar_index)
+        else
+            f_resolve(q, open, high, low, close, bar_index)
+        int held = bar_index - q.bar
+        float mark = q.dir * (close - q.entry) / q.risk - q.cost
+        if held >= sHold and na(q.r.get(4))
+            q.r.set(4, mark)
+        bool allX = true
+        for k = 0 to NX - 1
+            if na(q.r.get(k))
+                if held >= sMax
+                    q.r.set(k, mark)
+                else
+                    allX := false
+        if allX
+            q.live := false
+            OPN.remove(i)
+
+// 3. Record every qualified signal from this bar, whatever is already open.
+f_nextLiq(Eng e, int dir, float from) =>
+    float best = na
+    for L in e.lv
+        if L.side == dir and L.state != 4 and not na(L.p) and dir * (L.p - from) > 0
+            if na(best) or dir * (best - L.p) > 0
+                best := L.p
+    best
+
+Setup SIG = na
+for v in E.evt
+    if v.kind == 8 and v.s.score >= sMin
+        Setup s = v.s
+        SEEN += 1
+        Rec q = Rec.new(s.model, s.dir, X.ses, X.reg, s.score, time, bar_index, na, s.invalid - s.dir * sBuf * TK, na, f_nextLiq(E, s.dir, s.entry + s.dir * 0.25 * X.atr))
+        q.overlap := OPN.size() > 0
+        q.r := array.new<float>(NX, na)
+        LED.push(q)
+        OPN.push(q)
+        if na(SIG)
+            SIG := s
+        else if s.score > SIG.score
+            SIG := s
+
+// 4. Strategy Tester orders. One position at a time, by TradingView convention.
+//    The ledger above is the complete record.
+if sOrd and not na(SIG) and strategy.position_size == 0
+    int d = SIG.dir
+    float stp = SIG.invalid - d * sBuf * TK
+    float rk = d * (close - stp)
+    if rk > 0
+        int xk = f_xIdx(sExit)
+        float tp = xk <= 2 ? close + d * (xk + 1.0) * rk : xk == 3 ? f_nextLiq(E, d, close + d * 0.25 * X.atr) : na
+        strategy.entry("APEX", d > 0 ? strategy.long : strategy.short, comment = "0" + str.tostring(SIG.model) + " " + str.tostring(SIG.score, "#"))
+        strategy.exit("X", "APEX", stop = stp, limit = tp)
+if strategy.position_size != 0 and bar_index - strategy.opentrades.entry_bar_index(strategy.opentrades - 1) >= (sExit == "Time" ? sHold : sMax)
+    strategy.close("APEX", comment = "time")
+
+for v in E.evt
+    if v.kind == 8 and v.s.score >= sMin
+        label.new(bar_index, v.dir > 0 ? low : high, "0" + str.tostring(v.s.model) + " " + str.tostring(v.s.score, "#"), xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, v.dir > 0 ? #10B981 : #DC2648, v.dir > 0 ? label.style_label_up : label.style_label_down, color.white, size.small, tooltip = v.s.id + "\n" + f_modTxt(v.s.model, v.s.style) + "\nOpposing: " + v.s.conTop)
+
+// ── Results ──────────────────────────────────────────────────────────────────
+type Stat
+    int   n = 0
+    int   w = 0
+    float sum = 0.0
+    float gp = 0.0
+    float gl = 0.0
+    float eq = 0.0
+    float pk = 0.0
+    float dd = 0.0
+    float mfe = 0.0
+    float mae = 0.0
+
+f_stAdd(Stat a, Rec q, int k) =>
+    float r = q.r.get(k)
+    if not na(r)
+        a.n := a.n + 1
+        a.w := a.w + (r > 0 ? 1 : 0)
+        a.sum := a.sum + r
+        a.gp := a.gp + math.max(r, 0.0)
+        a.gl := a.gl + math.max(-r, 0.0)
+        a.eq := a.eq + r
+        a.pk := math.max(a.pk, a.eq)
+        a.dd := math.max(a.dd, a.pk - a.eq)
+        a.mfe := a.mfe + q.mfe
+        a.mae := a.mae + q.mae
+    a.n
+
+f_score5(float s) => s >= 95 ? 0 : s >= 90 ? 1 : s >= 80 ? 2 : s >= 70 ? 3 : 4
+
+f_keyTxt(string view, int g) =>
+    switch view
+        "By model" => "0" + str.tostring(g + 1) + " " + (g == 4 ? "Needs depth data" : g == 5 ? "iFVG Precision Entry" : f_modTxt(g + 1, 0))
+        "By session" => f_sesTxt(g + 1)
+        "By regime" => f_regTxt(g)
+        "By score" => g == 0 ? "A+  95 to 100" : g == 1 ? "A   90 to 94" : g == 2 ? "B   80 to 89" : g == 3 ? "C   70 to 79" : "D   below 70"
+        "In vs out of sample" => g == 0 ? "In sample" : "Out of sample"
+        => g == 0 ? "1R target" : g == 1 ? "2R target" : g == 2 ? "3R target" : g == 3 ? "Structural target" : "Time exit"
+
+f_key(string view, Rec q) =>
+    switch view
+        "By model" => q.model - 1
+        "By session" => q.ses - 1
+        "By regime" => q.reg
+        "By score" => f_score5(q.score)
+        "In vs out of sample" => q.t < sSplit ? 0 : 1
+        => 0
+
+var table tRes = table.new(position.top_right, 9, 14, #0A0A0B, #2A2A2E, 1, #2A2A2E, 1)
+if barstate.islast
+    int kx = f_xIdx(sViewX)
+    int rows = sView == "Exit comparison" ? NX : sView == "By model" ? 8 : sView == "By session" ? 7 : sView == "By regime" ? 10 : sView == "By score" ? 5 : 2
+    array<Stat> st = array.new<Stat>()
+    for i = 0 to rows - 1
+        st.push(Stat.new())
+    int ovl = 0
+    if LED.size() > 0
+        for q in LED
+            if q.overlap
+                ovl += 1
+            if sView == "Exit comparison"
+                for k = 0 to NX - 1
+                    f_stAdd(st.get(k), q, k)
+            else
+                f_stAdd(st.get(f_key(sView, q)), q, kx)
+    float days = math.max((time - nz(LED.size() > 0 ? LED.first().t : na, time)) / 86400000.0, 1.0)
+    tRes.cell(0, 0, "APEX FLOW LEDGER · " + sView, text_color = color.white, text_size = size.small, text_halign = text.align_left)
+    tRes.merge_cells(0, 0, 8, 0)
+    array<string> hd = array.from("Group", "Signals", "Win %", "Expectancy R", "Profit factor", "Max DD (R)", "Avg MFE R", "Avg MAE R", "Net R")
+    for i = 0 to 8
+        tRes.cell(i, 1, hd.get(i), text_color = #A8ADB5, text_size = size.small)
+    for i = 0 to rows - 1
+        Stat a = st.get(i)
+        bool some = a.n > 0
+        color tc = not some ? #6B7078 : a.sum > 0 ? #10B981 : #DC2648
+        tRes.cell(0, i + 2, f_keyTxt(sView, i), text_color = color.white, text_size = size.small, text_halign = text.align_left)
+        tRes.cell(1, i + 2, str.tostring(a.n), text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(2, i + 2, some ? str.tostring(100.0 * a.w / a.n, "#.#") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(3, i + 2, some ? str.tostring(a.sum / a.n, "#.##") : "-", text_color = tc, text_size = size.small)
+        tRes.cell(4, i + 2, some ? (a.gl > 0 ? str.tostring(a.gp / a.gl, "#.##") : "no losses") : "-", text_color = tc, text_size = size.small)
+        tRes.cell(5, i + 2, some ? str.tostring(a.dd, "#.#") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(6, i + 2, some ? str.tostring(a.mfe / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(7, i + 2, some ? str.tostring(a.mae / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(8, i + 2, some ? str.tostring(a.sum, "#.#") : "-", text_color = tc, text_size = size.small)
+    tRes.cell(0, 13, str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven.", text_color = #F5A524, text_size = size.small, text_halign = text.align_left)
+    tRes.merge_cells(0, 13, 8, 13)
