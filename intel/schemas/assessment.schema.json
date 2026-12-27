@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Specialist assessment",
+  "description": "Round 1. One specialist, one market, one time. Written before any other report is visible, then sealed.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "agent": {
+      "type": "string"
+    },
+    "desk": {
+      "enum": [
+        "YM",
+        "NQ",
+        "ES",
+        "GC"
+      ]
+    },
+    "side": {
+      "enum": [
+        1,
+        -1
+      ]
+    },
+    "instrument": {
+      "type": "string"
+    },
+    "contract": {
+      "type": "string"
+    },
+    "at": {
+      "type": "integer",
+      "description": "Decision time, Unix milliseconds"
+    },
+    "fresh": {
+      "type": "object",
+      "properties": {
+        "bar": {
+          "type": "integer",
+          "description": "Close time of the newest bar used"
+        },
+        "source": {
+          "type": "string"
+        },
+        "real": {
+          "type": "boolean",
+          "description": "false when prices are simulated"
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bar",
+        "source",
+        "real",
+        "stale"
+      ],
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "string"
+    },
+    "regime": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "CONFIRMED",
+        "FORMING",
+        "UNSUPPORTED"
+      ]
+    },
+    "thesis": {
+      "type": "string"
+    },
+    "needs": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "When unsupported: what would make the case"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Setup type"
+    },
+    "support": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "src": {
+            "type": "string",
+            "description": "Name of the underlying fact. Two agents citing the same src count once"
+          },
+          "fam": {
+            "enum": [
+              "structure",
+              "liquidity",
+              "flow",
+              "imbalance",
+              "momentum",
+              "value",
+              "intermarket",
+              "macro"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "src",
+          "fam",
+          "text",
+          "w"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "contra": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "src": {
+            "type": "string",
+            "description": "Name of the underlying fact. Two agents citing the same src count once"
+          },
+          "fam": {
+            "enum": [
+              "structure",
+              "liquidity",
+              "flow",
+              "imbalance",
+              "momentum",
+              "value",
+              "intermarket",
+              "macro"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "src",
+          "fam",
+          "text",
+          "w"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "zone": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "number"
+      },
+      "description": "Entry zone, low and high"
+    },
+    "entry": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "market",
+        "limit",
+        "stop",
+        null
+      ]
+    },
+    "trigger": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "invalid": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stop": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "risk": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Entry to stop, in points"
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string"
+          },
+          "r": {
+            "type": "number",
+            "description": "Distance in multiples of the risk"
+          }
+        },
+        "required": [
+          "price",
+          "label",
+          "r"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "rr": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "expires": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "bars": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Longest hold, five-minute bars"
+    },
+    "history": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "This agent’s settled record on this desk before this date"
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "parts": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Checklist items as [points, maximum]"
+    },
+    "quality": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Checklist total. Not a probability"
+    },
+    "raw": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Total before the track-record adjustment"
+    }
+  },
+  "required": [
+    "id",
+    "agent",
+    "desk",
+    "side",
+    "instrument",
+    "contract",
+    "at",
+    "fresh",
+    "session",
+    "regime",
+    "status",
+    "thesis",
+    "model",
+    "support",
+    "contra",
+    "zone",
+    "entry",
+    "kind",
+    "trigger",
+    "invalid",
+    "stop",
+    "risk",
+    "targets",
+    "rr",
+    "expires",
+    "bars",
+    "history",
+    "missing",
+    "quality"
+  ],
+  "additionalProperties": false
+}

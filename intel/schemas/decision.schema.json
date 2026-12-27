@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Director decision",
+  "description": "Round 4. The eight outputs of a desk director, plus the working behind them.",
+  "type": "object",
+  "properties": {
+    "director": {
+      "type": "string"
+    },
+    "desk": {
+      "enum": [
+        "YM",
+        "NQ",
+        "ES",
+        "GC"
+      ]
+    },
+    "call": {
+      "enum": [
+        "SUPPORTED",
+        "CONDITIONAL",
+        "NOT SUPPORTED",
+        "NO SETUP"
+      ]
+    },
+    "say": {
+      "type": "string"
+    },
+    "short": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Which support rules were missed"
+    },
+    "bull": {
+      "$ref": "#/$defs/weighing"
+    },
+    "bear": {
+      "$ref": "#/$defs/weighing"
+    },
+    "margin": {
+      "type": "number"
+    },
+    "bullScenario": {
+      "$ref": "#/$defs/scenario"
+    },
+    "bearScenario": {
+      "$ref": "#/$defs/scenario"
+    },
+    "primary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Assessment id"
+    },
+    "alternative": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reversal": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Opposite-side assessment id and the condition that activates it"
+    },
+    "noTrade": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "disagreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "q": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "to",
+          "q"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "change": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What would change this decision"
+    },
+    "headcount": {
+      "type": "object",
+      "properties": {
+        "bulls": {
+          "type": "integer"
+        },
+        "bears": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bulls",
+        "bears",
+        "note"
+      ],
+      "additionalProperties": false,
+      "description": "Shown for transparency. Never used"
+    }
+  },
+  "required": [
+    "director",
+    "desk",
+    "call",
+    "say",
+    "short",
+    "bull",
+    "bear",
+    "margin",
+    "bullScenario",
+    "bearScenario",
+    "primary",
+    "alternative",
+    "reversal",
+    "noTrade",
+    "disagreements",
+    "change",
+    "headcount"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "weighing": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "enum": [
+            1,
+            0,
+            -1
+          ],
+          "description": "1 long, -1 short, 0 none"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "heads": {
+          "type": "integer"
+        },
+        "confirmed": {
+          "type": "integer"
+        },
+        "cited": {
+          "type": "integer"
+        },
+        "unique": {
+          "type": "integer",
+          "description": "Facts left after repeats are removed"
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "independent": {
+          "type": "integer"
+        },
+        "penalty": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "side",
+        "strength",
+        "heads",
+        "confirmed",
+        "cited",
+        "unique",
+        "families",
+        "independent",
+        "penalty"
+      ],
+      "additionalProperties": false
+    },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "enum": [
+            1,
+            0,
+            -1
+          ],
+          "description": "1 long, -1 short, 0 none"
+        },
+        "strength": {
+          "type": "number"
+        },
+        "lead": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "families": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "side",
+        "strength",
+        "lead",
+        "text",
+        "families"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

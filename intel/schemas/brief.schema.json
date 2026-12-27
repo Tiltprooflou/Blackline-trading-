@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Economist brief",
+  "description": "One economist to ORACLE. Every figure carries a source, a date and a revision status.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "field": {
+      "type": "string"
+    },
+    "ch": {
+      "type": "string",
+      "description": "Channel. Economists on one channel share one vote"
+    },
+    "headline": {
+      "type": "string"
+    },
+    "dir": {
+      "type": "string"
+    },
+    "prints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "official",
+              "computed",
+              "secondary",
+              "market"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "date",
+          "source",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conflict": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "scen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "enum": [
+              "Baseline",
+              "Upside",
+              "Downside"
+            ]
+          },
+          "w": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "w",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "press": {
+      "type": "object",
+      "properties": {
+        "YM": {
+          "type": "integer"
+        },
+        "NQ": {
+          "type": "integer"
+        },
+        "ES": {
+          "type": "integer"
+        },
+        "GC": {
+          "type": "integer"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "YM",
+        "NQ",
+        "ES",
+        "GC",
+        "why"
+      ],
+      "additionalProperties": false,
+      "description": "-2 strong headwind to 2 strong tailwind"
+    },
+    "invalid": {
+      "type": "string"
+    },
+    "sahm": {
+      "type": "number"
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stale": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "surprise": {
+      "type": "string"
+    },
+    "uncalibrated": {
+      "type": "boolean",
+      "description": "Weights are judgement until enough forecasts are scored"
+    },
+    "confidence": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "id",
+    "field",
+    "ch",
+    "headline",
+    "dir",
+    "prints",
+    "drivers",
+    "conflict",
+    "scen",
+    "press",
+    "invalid",
+    "missing",
+    "stale",
+    "surprise",
+    "uncalibrated",
+    "confidence"
+  ],
+  "additionalProperties": false
+}

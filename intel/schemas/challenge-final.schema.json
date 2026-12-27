@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "REAPER challenge",
+  "description": "Round 5. REAPER writes a first look before seeing any desk, then attacks each finalist.",
+  "type": "object",
+  "properties": {
+    "firstLook": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "desk": {
+            "enum": [
+              "YM",
+              "NQ",
+              "ES",
+              "GC"
+            ]
+          },
+          "dir": {
+            "enum": [
+              1,
+              0,
+              -1
+            ],
+            "description": "1 long, -1 short, 0 none"
+          },
+          "basis": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk",
+          "dir",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "seal": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Seal of the first look"
+    },
+    "challenges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "desk": {
+            "enum": [
+              "YM",
+              "NQ",
+              "ES",
+              "GC"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "objections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sev": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sev",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "verdict": {
+            "enum": [
+              "CHALLENGED",
+              "STANDS WITH OBJECTION",
+              "STANDS"
+            ]
+          }
+        },
+        "required": [
+          "desk",
+          "id",
+          "objections",
+          "verdict"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "firstLook",
+    "seal",
+    "challenges"
+  ],
+  "additionalProperties": false
+}

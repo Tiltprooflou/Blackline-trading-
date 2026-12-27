@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sealed forecast",
+  "description": "Filed before the release. Scored against a naive forecast.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "by": {
+      "type": "string"
+    },
+    "what": {
+      "type": "string"
+    },
+    "unit": {
+      "type": "string"
+    },
+    "release": {
+      "type": "string"
+    },
+    "resolves": {
+      "type": "string",
+      "description": "New York time"
+    },
+    "source": {
+      "type": "string"
+    },
+    "mid": {
+      "type": "number"
+    },
+    "lo": {
+      "type": "number"
+    },
+    "hi": {
+      "type": "number"
+    },
+    "p": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Yes or no questions only"
+    },
+    "level": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Intended coverage of the range, percent"
+    },
+    "naive": {
+      "type": "number"
+    },
+    "method": {
+      "type": "string"
+    },
+    "recordedAt": {
+      "type": "string"
+    },
+    "seal": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the record with its keys sorted"
+    },
+    "actual": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "by",
+    "what",
+    "unit",
+    "release",
+    "resolves",
+    "source",
+    "level",
+    "naive",
+    "method",
+    "recordedAt",
+    "seal",
+    "actual"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Outcome",
+  "description": "How a setup ended. When one bar touches stop and target, the stop counts.",
+  "type": "object",
+  "properties": {
+    "desk": {
+      "enum": [
+        "YM",
+        "NQ",
+        "ES",
+        "GC"
+      ]
+    },
+    "agent": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "side": {
+      "enum": [
+        1,
+        -1
+      ]
+    },
+    "status": {
+      "type": "string"
+    },
+    "primary": {
+      "type": "boolean"
+    },
+    "minority": {
+      "type": "boolean"
+    },
+    "state": {
+      "enum": [
+        "TARGET",
+        "STOPPED",
+        "TIMED OUT",
+        "EXPIRED",
+        "INVALIDATED",
+        "OPEN"
+      ]
+    },
+    "r": {
+      "type": "number",
+      "description": "Result in multiples of risk, after costs"
+    },
+    "filled": {
+      "type": "boolean"
+    },
+    "bars": {
+      "type": "integer"
+    },
+    "mfe": {
+      "type": "number",
+      "description": "Best excursion"
+    },
+    "mae": {
+      "type": "number",
+      "description": "Worst excursion"
+    },
+    "end": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "desk",
+    "agent",
+    "id",
+    "side",
+    "status",
+    "primary",
+    "minority",
+    "state",
+    "r",
+    "filled"
+  ],
+  "additionalProperties": false
+}

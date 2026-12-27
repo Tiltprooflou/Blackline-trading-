@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Economic threat index",
+  "description": "Experimental. Not a probability of a crisis and says nothing about timing.",
+  "type": "object",
+  "properties": {
+    "asOf": {
+      "type": "string"
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "level": {
+      "type": "string"
+    },
+    "range": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Score if every missing reading were at its calmest, and at its worst"
+    },
+    "coverage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "scored": {
+      "type": "integer"
+    },
+    "cats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "block": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "cover": {
+            "type": "number"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "null when nothing is connected. Never zero"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "by",
+          "block",
+          "items",
+          "cover",
+          "score"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 10,
+      "maxItems": 10
+    },
+    "note": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "asOf",
+    "score",
+    "level",
+    "range",
+    "coverage",
+    "scored",
+    "cats",
+    "note"
+  ],
+  "additionalProperties": false
+}

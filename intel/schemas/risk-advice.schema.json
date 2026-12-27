@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Risk advisory (output B)",
+  "description": "Written after the setup exists. Cannot change, hide or rank a setup.",
+  "type": "object",
+  "properties": {
+    "symbol": {
+      "type": "string"
+    },
+    "perContract": {
+      "type": "number"
+    },
+    "cost": {
+      "type": "number"
+    },
+    "oneLoss": {
+      "type": "number",
+      "description": "One contract at the stop, costs included"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Contracts that fit the limits. Advice only"
+    },
+    "sizedBy": {
+      "type": "string"
+    },
+    "cap": {
+      "type": "number"
+    },
+    "totalRisk": {
+      "type": "number"
+    },
+    "reward": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "ofAccount": {
+      "type": "number"
+    },
+    "dayLeft": {
+      "type": "number"
+    },
+    "weekLeft": {
+      "type": "number"
+    },
+    "dayAfterLoss": {
+      "type": "number"
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "slippage": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "symbol",
+    "perContract",
+    "cost",
+    "oneLoss",
+    "size",
+    "cap",
+    "totalRisk",
+    "ofAccount",
+    "dayLeft",
+    "weekLeft",
+    "dayAfterLoss",
+    "violations",
+    "warnings",
+    "slippage"
+  ],
+  "additionalProperties": false
+}

@@ -5,6 +5,7 @@ Weekly simulated futures trading competitions and leagues.
 - **House** (`/`): the front page. A cutaway of Blackline House with live member counts per floor, who's online, the current sprint's top 3 and your rank, vault totals, and your own desk and ladder.
 - **Hub** (`/hub`): live leaderboard, your week, events, activity feed, your division.
 - **Terminal** (`/trade`): live candlestick chart, market/limit/stop orders with target + stop brackets, positions, orders, fills, risk meters.
+- **War Room** (`/warroom`): BLACKLINE Intelligence. Four desks of 11 agents debate YM, NQ, ES and GC on a 3D trading floor, with an economic council, a threat index, an archive and an agent league. It runs on simulated prices or bar files you load and cannot place orders. See [the plan](docs/intelligence/PLAN.md).
 - **League** (`/league`): five divisions, 8-week seasons, weekly points, promotion and relegation.
 - **Events** (`/events`): the weekly Index Sprint (the league) plus special events you register for.
 - **Learn** (`/learn`): the 12 core lessons (foundations and house rules, the Blackline model, mindset and funding) with per-member progress, plus the live room schedule and link.
@@ -36,6 +37,25 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `BOTS` | on | 24 practice bots (labelled "bot") trade so tables aren't empty. Set `BOTS=off` to disable new bot trading. |
 | `COACH_EMAILS` | none | Comma-separated emails of accounts that get the coach view on `/progress`. |
 | `LIVE_ROOM_URL` | none | `https://` link the "Join the live room" button opens for logged-in members. |
+| `FOUNDER_EMAILS` | `COACH_EMAILS` | Comma-separated emails that may save War Rooms, approve changes and ask agents. |
+| `INTEL_SCHEDULE` | off | `on` runs the War Room schedule in New York time. Without bars it logs `NO DATA`. |
+| `INTEL_BARS_DIR` | none | Folder with `YM.csv`, `NQ.csv`, `ES.csv` and `GC.csv`: 5-minute bars that another program keeps up to date. |
+| `INTEL_AI` | off | `on` lets the founder ask agents questions through the Claude API. |
+| `INTEL_AI_DAILY_USD` | `2` | The server stops calling the model at this many dollars a day. |
+
+### War Room extras
+
+Bar files need the columns `time, open, high, low, close`. `volume` and `delta` are optional, and without them the order flow agents say so. You can also load files in the page under **Session and data**.
+
+`INTEL_AI=on` needs Claude credentials on the server:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+It sends the agent's instructions, the current War Room figures and your question. If the model declines, the API retries on another Claude model.
+
+Run the tests with `npm test`.
 
 ## How it works
 
@@ -47,6 +67,7 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `server/auth.js` | Email + password accounts (scrypt hashes), session cookies, login rate limiting. |
 | `server/coalition.js` | Lessons, journal, funded tracker, progress floors and coach view. Lesson text, the live schedule, setups and the floor thresholds (`GOALS`) are edited here. |
 | `server/bots.js` | Practice bots that trade through the same engine. |
+| `server/intel.js` | War Room log, audit chain, approvals, schedule and optional model layer. The analysis itself is in `public/intel/core/` and runs the same in the browser and on the server. |
 | `server/index.js` | Web server, JSON API, WebSocket price/account stream. |
 | `public/` | The pages: hub, terminal, league, events, login. Plain HTML/CSS/JS, no build step. |
 

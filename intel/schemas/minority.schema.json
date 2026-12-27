@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Minority opinion",
+  "description": "An overruled setup. Kept, and scored later like any other.",
+  "type": "object",
+  "properties": {
+    "desk": {
+      "enum": [
+        "YM",
+        "NQ",
+        "ES",
+        "GC"
+      ]
+    },
+    "agent": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "side": {
+      "enum": [
+        1,
+        -1
+      ]
+    },
+    "view": {
+      "type": "string"
+    },
+    "quality": {
+      "type": "number"
+    },
+    "scoreBy": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "desk",
+    "agent",
+    "id",
+    "side",
+    "view",
+    "quality",
+    "scoreBy"
+  ],
+  "additionalProperties": false
+}

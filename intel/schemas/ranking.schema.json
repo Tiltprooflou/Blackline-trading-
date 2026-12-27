@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ATLAS ranking",
+  "description": "Round 5. Desks compared by supported evidence, with correlated index trades grouped.",
+  "type": "object",
+  "properties": {
+    "ranking": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "desk": {
+            "enum": [
+              "YM",
+              "NQ",
+              "ES",
+              "GC"
+            ]
+          },
+          "director": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              1,
+              0,
+              -1
+            ],
+            "description": "1 long, -1 short, 0 none"
+          },
+          "call": {
+            "type": "string"
+          },
+          "strength": {
+            "type": "number"
+          },
+          "margin": {
+            "type": "number"
+          },
+          "quality": {
+            "type": "number"
+          },
+          "score": {
+            "type": "number"
+          },
+          "cluster": {
+            "type": "string",
+            "description": "Same cluster, same bet"
+          },
+          "leads": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "desk",
+          "director",
+          "id",
+          "agent",
+          "side",
+          "call",
+          "strength",
+          "margin",
+          "quality",
+          "score",
+          "cluster",
+          "leads"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "desk": {
+            "enum": [
+              "YM",
+              "NQ",
+              "ES",
+              "GC"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "call": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk",
+          "id",
+          "call",
+          "verdict"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "say": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ranking",
+    "candidates",
+    "say"
+  ],
+  "additionalProperties": false
+}

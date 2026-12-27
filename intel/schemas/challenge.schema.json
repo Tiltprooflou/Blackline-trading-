@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cross-examination",
+  "description": "Round 3. One question to one report, with the answer and the ruling.",
+  "type": "object",
+  "properties": {
+    "by": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "test": {
+      "type": "string"
+    },
+    "sev": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "How much it costs if it stands"
+    },
+    "q": {
+      "type": "string"
+    },
+    "a": {
+      "type": "string"
+    },
+    "result": {
+      "enum": [
+        "ANSWERED",
+        "CONCEDED",
+        "UNRESOLVED",
+        "CLEAR"
+      ]
+    }
+  },
+  "required": [
+    "by",
+    "to",
+    "test",
+    "sev",
+    "q",
+    "a",
+    "result"
+  ],
+  "additionalProperties": false
+}

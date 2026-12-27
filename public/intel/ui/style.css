@@ -49,6 +49,7 @@ html:has(#app),body:has(#app){margin:0;background:#0b0c0e}
 #app #stage canvas{display:block;width:100%;height:100%;outline:none}
 #app .no3d{display:none;position:absolute;inset:0;place-items:center;text-align:center;padding:24px;color:var(--ink2)}
 #app #stage.off .no3d{display:grid}
+#app #stage.off~#cams{display:none}
 #app .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #app .tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1;color:#dfe4e9;background:rgba(11,12,14,.78);padding:4px 7px;border-radius:4px;white-space:nowrap;will-change:transform}
 #app .tag.hot{background:#f0f2f4;color:#0b0c0e;font-size:14px;z-index:2}
@@ -183,7 +184,7 @@ html:has(#app),body:has(#app){margin:0;background:#0b0c0e}
 #app .ans{white-space:pre-wrap}
 
 @media (min-width:900px){#app:has(#floor:not([hidden])){height:100dvh;min-height:0}#app:has(#floor:not([hidden])) main{min-height:0}#app.inapp:has(#floor:not([hidden])){height:calc(100dvh - var(--hd,61px));min-height:0}}
-@media (max-width:1240px) and (min-width:900px){#app #floor{grid-template-columns:minmax(0,1fr) 340px}#app #rounds span{display:none}#app #rounds button{justify-content:center}#app #rounds [aria-current] span{display:inline}}
+@media (max-width:1240px) and (min-width:900px){#app #floor{grid-template-columns:minmax(0,1fr) 340px}#app #rounds span{display:none}#app #rounds button{justify-content:center}}
 @media (max-width:899px){
 #app .bar{flex-wrap:wrap;gap:0 14px;padding:6px 16px 0}#app #nav{order:9;flex:1 1 100%;margin:0 -16px;padding:0 8px}#app #clock{margin-left:auto}
 #app #floor{display:block}#app .hall{overflow:visible;background:none;min-height:0}#app #stage{position:relative;inset:auto;height:48dvh;min-height:300px;overflow:hidden;background:#08090b}
@@ -192,3 +193,4 @@ html:has(#app),body:has(#app){margin:0;background:#0b0c0e}
 #app .dual{grid-template-columns:1fr}#app .score{grid-template-columns:1fr;gap:14px}#app .kv{grid-template-columns:96px 1fr;gap:8px 14px}#app #dbody{padding:18px}#app .cat>summary{gap:10px}#app .cat>summary>span:first-child small{margin-left:0;display:block}#app .cat .bar{width:56px}
 }
 @media (prefers-reduced-motion:reduce){#app *{scroll-behavior:auto!important;transition:none!important}}
+@media (pointer:coarse){#app :is(.who,td .who){min-height:44px;padding:0 4px}#app :is(p,h2,h3,.sub,#caption) .who{min-height:0;padding:0}}
