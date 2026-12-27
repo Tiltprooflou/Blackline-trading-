@@ -89,25 +89,29 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Setting | Default | Choices | What it does |
 |---|---|---|---|
 | Minimum display score | 70 | min 0, max 100 | Chart marks only. Everything is still detected. |
+| Show grade from score | 80 | min 0, max 100 | Entries at or above this score show model, grade and score. A grades also get a filled flag. Entries below it show a small arrow with the model number. |
+| Group nearby entries (bars) | 12 | min 0, max 60 | When several entries confirm close together on the same side, the strongest keeps its text and the others become arrows on their own bars. Set 0 to label every entry. Alerts are not affected. |
 | Also mark lower-scoring entries | Off | On, Off |  |
-| Dashboard | On | On, Off |  |
-| Dashboard position | Top right | Top right, Middle right, Bottom right, Top left |  |
-| Intelligence brief | On | On, Off |  |
-| Intelligence brief position | Bottom left | Bottom left, Bottom right, Top left, Bottom center |  |
+| Dashboard | Compact | Compact, Full, Off |  |
+| Dashboard position | Top right | Top right, Middle right, Bottom right, Top left, Bottom left | Compact suits a phone. Full lists every field. |
+| Intelligence brief | Off | On, Off |  |
+| Intelligence brief position | Bottom left | Bottom left, Bottom right, Top left, Bottom center | Eight standing questions answered in plain words. Best on a large screen. |
 | Diagnostics panel | Off | On, Off | Shows how many candidates each model found, where they stopped, and what the engine is waiting for. |
-| Panel text size | Small | Tiny, Small, Normal |  |
-| Absorption bubbles | On | On, Off |  |
-| Aggression bubbles | Off | On, Off | Heavy one-sided participation that has not been absorbed. |
-| Bubble detail text | Off | On, Off |  |
-| Exhaustion and trap marks | On | On, Off |  |
-| Liquidity sweep marks | On | On, Off |  |
+| Panel text size | Tiny | Tiny, Small, Normal |  |
+| Zones and levels shown | Nearest only | Nearest only, All in range | Nearest only draws the closest zone, gap and three levels on each side of price. The engine always uses all of them. |
 | Reaction zones | On | On, Off |  |
 | FVG and iFVG zones | On | On, Off |  |
 | Levels | On | On, Off |  |
 | Level range (ATR) | 8 | min 1 | Draws only the levels within this many ATR of price. |
+| Absorption bubbles | On | On, Off |  |
+| Aggression bubbles | Off | On, Off | Heavy one-sided participation that has not been absorbed. |
+| Bubble detail text | Off | On, Off |  |
+| Exhaustion marks | On | On, Off |  |
+| Trapped trader marks | Off | On, Off |  |
+| Liquidity sweep marks | On | On, Off |  |
 | Session volume profile | Off | On, Off |  |
 | Daily VWAP | On | On, Off |  |
-| VWAP bands 1 to 3 SD | On | On, Off |  |
+| VWAP bands | 2 SD | 2 SD, 1 to 3 SD, Off |  |
 | Weekly VWAP | Off | On, Off |  |
 | Session VWAP | Off | On, Off |  |
 | Anchored VWAP (from structure) | Off | On, Off |  |
@@ -148,6 +152,7 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Alert on confirmed entries | On | On, Off |  |
 | Message format | Mobile text | Mobile text, Discord webhook JSON |  |
 | Panel position | Top right | Top right, Middle center, Bottom right |  |
+| Panel layout | Compact | Compact, Full | Compact fits a phone. Full adds regime, buyers and sellers, model names and the strongest opposing argument. |
 
 ## Research strategy only
 
@@ -166,3 +171,4 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Results table | Exit comparison | Exit comparison, By model, By session, By regime, By score, In vs out of sample |  |
 | Exit used in breakdown tables | 2R | 1R, 2R, 3R, Structural, Time |  |
 | Place Strategy Tester orders | On | On, Off |  |
+| Table layout | Compact | Compact, Full | Compact fits a phone. Full adds excursion and net columns. |

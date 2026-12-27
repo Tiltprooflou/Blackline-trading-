@@ -1963,25 +1963,29 @@ bool   ivOnly = input.bool(false, "Alert only inside my windows", group = G5, to
 
 const string G6 = "6 · DISPLAY"
 float  ivMin  = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = G6, display = display.none)
+float  ivTxt  = input.float(80, "Show grade from score", minval = 0, maxval = 100, group = G6, tooltip = "Entries at or above this score show model, grade and score. A grades also get a filled flag. Entries below it show a small arrow with the model number.", display = display.none)
+int    ivGrp  = input.int(12, "Group nearby entries (bars)", minval = 0, maxval = 60, group = G6, tooltip = "When several entries confirm close together on the same side, the strongest keeps its text and the others become arrows on their own bars. Set 0 to label every entry. Alerts are not affected.", display = display.none)
 bool   ivLow  = input.bool(false, "Also mark lower-scoring entries", group = G6)
-bool   ivHud  = input.bool(true, "Dashboard", inline = "h", group = G6)
-string ivHudP = input.string("Top right", "", options = ["Top right", "Middle right", "Bottom right", "Top left"], inline = "h", group = G6, display = display.none)
-bool   ivBrf  = input.bool(true, "Intelligence brief", inline = "b", group = G6)
-string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Bottom right", "Top left", "Bottom center"], inline = "b", group = G6, display = display.none)
+string ivHud  = input.string("Compact", "Dashboard", options = ["Compact", "Full", "Off"], inline = "h", group = G6, display = display.none)
+string ivHudP = input.string("Top right", "", options = ["Top right", "Middle right", "Bottom right", "Top left", "Bottom left"], inline = "h", group = G6, tooltip = "Compact suits a phone. Full lists every field.", display = display.none)
+bool   ivBrf  = input.bool(false, "Intelligence brief", inline = "b", group = G6)
+string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Bottom right", "Top left", "Bottom center"], inline = "b", group = G6, tooltip = "Eight standing questions answered in plain words. Best on a large screen.", display = display.none)
 bool   ivDia  = input.bool(false, "Diagnostics panel", group = G6, tooltip = "Shows how many candidates each model found, where they stopped, and what the engine is waiting for.")
-string ivSz   = input.string("Small", "Panel text size", options = ["Tiny", "Small", "Normal"], group = G6, display = display.none)
-bool   ivBub  = input.bool(true, "Absorption bubbles", group = G6)
-bool   ivBubA = input.bool(false, "Aggression bubbles", group = G6, tooltip = "Heavy one-sided participation that has not been absorbed.")
-bool   ivBubT = input.bool(false, "Bubble detail text", group = G6)
-bool   ivExh  = input.bool(true, "Exhaustion and trap marks", group = G6)
-bool   ivSwp  = input.bool(true, "Liquidity sweep marks", group = G6)
+string ivSz   = input.string("Tiny", "Panel text size", options = ["Tiny", "Small", "Normal"], group = G6, display = display.none)
+string ivDet  = input.string("Nearest only", "Zones and levels shown", options = ["Nearest only", "All in range"], group = G6, tooltip = "Nearest only draws the closest zone, gap and three levels on each side of price. The engine always uses all of them.", display = display.none)
 bool   ivZon  = input.bool(true, "Reaction zones", group = G6)
 bool   ivGap  = input.bool(true, "FVG and iFVG zones", group = G6)
 bool   ivLvl  = input.bool(true, "Levels", group = G6)
 float  ivLvlR = input.float(8, "Level range (ATR)", minval = 1, group = G6, tooltip = "Draws only the levels within this many ATR of price.", display = display.none)
+bool   ivBub  = input.bool(true, "Absorption bubbles", group = G6)
+bool   ivBubA = input.bool(false, "Aggression bubbles", group = G6, tooltip = "Heavy one-sided participation that has not been absorbed.")
+bool   ivBubT = input.bool(false, "Bubble detail text", group = G6)
+bool   ivExh  = input.bool(true, "Exhaustion marks", group = G6)
+bool   ivTrp  = input.bool(false, "Trapped trader marks", group = G6)
+bool   ivSwp  = input.bool(true, "Liquidity sweep marks", group = G6)
 bool   ivVp   = input.bool(false, "Session volume profile", group = G6)
 bool   ivVwD  = input.bool(true, "Daily VWAP", group = G6)
-bool   ivVwB  = input.bool(true, "VWAP bands 1 to 3 SD", group = G6)
+string ivVwB  = input.string("2 SD", "VWAP bands", options = ["2 SD", "1 to 3 SD", "Off"], group = G6, display = display.none)
 bool   ivVwW  = input.bool(false, "Weekly VWAP", group = G6)
 bool   ivVwS  = input.bool(false, "Session VWAP", group = G6)
 bool   ivVwA  = input.bool(false, "Anchored VWAP (from structure)", group = G6)
@@ -2001,84 +2005,151 @@ int  SAL = nz(ta.barssince(X.absL >= 0.45), 999)
 int  SAS = nz(ta.barssince(X.absS >= 0.45), 999)
 
 // ── VWAP plots ───────────────────────────────────────────────────────────────
-plot(ivVwD and not X.newD ? X.vwD : na, "Daily VWAP", K_WHT, 2, plot.style_linebr)
-plot(ivVwB and not X.newD ? X.vwD + X.sdD : na, "VWAP +1 SD", color.new(K_SIL, 70), 1, plot.style_linebr)
-plot(ivVwB and not X.newD ? X.vwD - X.sdD : na, "VWAP -1 SD", color.new(K_SIL, 70), 1, plot.style_linebr)
-plot(ivVwB and not X.newD ? X.vwD + 2.0 * X.sdD : na, "VWAP +2 SD", color.new(K_SIL, 50), 1, plot.style_linebr)
-plot(ivVwB and not X.newD ? X.vwD - 2.0 * X.sdD : na, "VWAP -2 SD", color.new(K_SIL, 50), 1, plot.style_linebr)
-plot(ivVwB and not X.newD ? X.vwD + 3.0 * X.sdD : na, "VWAP +3 SD", color.new(K_SIL, 35), 1, plot.style_linebr)
-plot(ivVwB and not X.newD ? X.vwD - 3.0 * X.sdD : na, "VWAP -3 SD", color.new(K_SIL, 35), 1, plot.style_linebr)
-plot(ivVwW and not X.newW ? X.vwW : na, "Weekly VWAP", K_AMB, 1, plot.style_linebr)
-plot(ivVwS and not X.newD ? X.vwS : na, "Session VWAP", color.new(K_WHT, 40), 1, plot.style_linebr)
-plot(ivVwA and not X.newD ? X.vwA : na, "Anchored VWAP", color.new(K_EMR, 20), 1, plot.style_linebr)
+bool B13 = ivVwB == "1 to 3 SD" and not X.newD
+bool B2  = ivVwB != "Off" and not X.newD
+plot(ivVwD and not X.newD ? X.vwD : na, "Daily VWAP", K_WHT, 2, plot.style_linebr, display = display.pane)
+plot(B13 ? X.vwD + X.sdD : na, "VWAP +1 SD", color.new(K_SIL, 70), 1, plot.style_linebr, display = display.pane)
+plot(B13 ? X.vwD - X.sdD : na, "VWAP -1 SD", color.new(K_SIL, 70), 1, plot.style_linebr, display = display.pane)
+plot(B2 ? X.vwD + 2.0 * X.sdD : na, "VWAP +2 SD", color.new(K_SIL, 55), 1, plot.style_linebr, display = display.pane)
+plot(B2 ? X.vwD - 2.0 * X.sdD : na, "VWAP -2 SD", color.new(K_SIL, 55), 1, plot.style_linebr, display = display.pane)
+plot(B13 ? X.vwD + 3.0 * X.sdD : na, "VWAP +3 SD", color.new(K_SIL, 40), 1, plot.style_linebr, display = display.pane)
+plot(B13 ? X.vwD - 3.0 * X.sdD : na, "VWAP -3 SD", color.new(K_SIL, 40), 1, plot.style_linebr, display = display.pane)
+plot(ivVwW and not X.newW ? X.vwW : na, "Weekly VWAP", K_AMB, 1, plot.style_linebr, display = display.pane)
+plot(ivVwS and not X.newD ? X.vwS : na, "Session VWAP", color.new(K_WHT, 40), 1, plot.style_linebr, display = display.pane)
+plot(ivVwA and not X.newD ? X.vwA : na, "Anchored VWAP", color.new(K_EMR, 20), 1, plot.style_linebr, display = display.pane)
 bgcolor(ivWin and INW ? color.new(K_SIL, 95) : na, title = "Observation windows")
 bgcolor(iv10 and TEN ? color.new(K_AMB, 82) : na, title = "10:00 AM ET")
 
 // ── Event marks. Drawn once, on the closed bar that produced them. ───────────
-f_bub(int bi, float p, bool up, float pw, color col, string txt, string tip) =>
-    label.new(bi, p, txt, xloc.bar_index, yloc.price, color.new(col, 45), label.style_circle, K_WHT, int(math.round(7 + 17 * pw)), tooltip = tip)
+// The dot is a text glyph because TradingView pads its circle label heavily,
+// which made even a small bubble cover several candles.
+f_bub(int bi, float p, float pw, color col, string txt, string tip) =>
+    if txt != ""
+        label.new(bi, p, txt, xloc.bar_index, yloc.price, #00000000, label.style_label_left, K_SIL, size.tiny)
+    label.new(bi, p, "●", xloc.bar_index, yloc.price, #00000000, label.style_label_center, color.new(col, 30), int(math.round(8 + 10 * pw)), tooltip = tip)
 
 f_evTip(Ctx x, string cls, float pw) =>
     cls + "\nVolume " + f_kfm(x.v) + "\nEst. delta " + f_kfm(x.delta) + "\nRelative volume " + str.tostring(x.relVol, "#.##") + "x\nPressure intensity " + str.tostring(pw * 100, "#") + "%\nStatus: awaiting confirmation from following bars"
 
+f_mark(int bi, int d, string txt, color col, string tip) =>
+    label.new(bi, d > 0 ? low : high, txt, xloc.bar_index, d > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, col, size.tiny, tooltip = tip)
+
+var array<int> exB = array.new<int>(2, -1000)
 for v in E.evt
-    float off = 0.35 * X.atr
+    int k = v.dir > 0 ? 0 : 1
     if v.kind == 3 and ivBub
         string cls = v.dir > 0 ? "Seller absorption (estimated)" : "Buyer absorption (estimated)"
         string txt = ivBubT ? f_kfm(X.v) + "\nΔe " + f_kfm(X.delta) + "\n" + str.tostring(X.relVol, "#.#") + "x" : ""
-        f_bub(bar_index, v.dir > 0 ? low - off : high + off, v.dir > 0, v.pw, v.dir > 0 ? K_CRM : K_EMR, txt, f_evTip(X, cls, v.pw))
+        f_bub(bar_index, v.dir > 0 ? low - 0.25 * X.atr : high + 0.25 * X.atr, v.pw, v.dir > 0 ? K_CRM : K_EMR, txt, f_evTip(X, cls, v.pw))
     if v.kind == 4 and ivExh
-        label.new(bar_index, v.dir > 0 ? low : high, "EXH", xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, K_AMB, size.small, tooltip = v.msg)
-    if v.kind == 5 and ivExh and v.pw >= 0.45
-        label.new(bar_index, v.dir > 0 ? low : high, "TRAP", xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, f_dCol(v.dir), size.small, tooltip = v.msg + "\nConcentration " + f_px(v.p2) + " to " + f_px(v.p1))
+        // One mark per run of exhaustion on the same side.
+        if bar_index - exB.get(k) > 8
+            f_mark(bar_index, v.dir, "◆", K_AMB, v.msg)
+        exB.set(k, bar_index)
+    if v.kind == 5 and ivTrp and v.pw >= 0.45
+        f_mark(bar_index, v.dir, "TRAP", f_dCol(v.dir), v.msg + "\nConcentration " + f_px(v.p2) + " to " + f_px(v.p1))
     if v.kind == 2 and ivSwp and v.pw >= 0.5
         line.new(bar_index - 1, v.p1, bar_index + 1, v.p1, xloc.bar_index, extend.none, f_dCol(v.dir), line.style_solid, 2)
-        label.new(bar_index, v.dir > 0 ? low : high, "×", xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, K_SIL, size.normal, tooltip = v.msg)
 if ivBubA and barstate.isconfirmed and math.abs(X.dInt) >= 1.8 and X.relVol >= 1.3 and X.absL == 0 and X.absS == 0
-    f_bub(bar_index, X.delta > 0 ? high + 0.35 * X.atr : low - 0.35 * X.atr, X.delta < 0, math.min(1.0, math.abs(X.dInt) / 4.0), color.new(X.delta > 0 ? K_EMR : K_CRM, 40), "", f_evTip(X, X.delta > 0 ? "Aggressive buying (estimated)" : "Aggressive selling (estimated)", math.min(1.0, math.abs(X.dInt) / 4.0)))
+    f_bub(bar_index, X.delta > 0 ? high + 0.25 * X.atr : low - 0.25 * X.atr, math.min(1.0, math.abs(X.dInt) / 4.0), color.new(X.delta > 0 ? K_EMR : K_CRM, 40), "", f_evTip(X, X.delta > 0 ? "Aggressive buying (estimated)" : "Aggressive selling (estimated)", math.min(1.0, math.abs(X.dInt) / 4.0)))
 
-// ── Entry marks and the optional advisory plan ───────────────────────────────
-var array<line>  pLn = array.new<line>()
-var array<label> pLb = array.new<label>()
-var array<float> pPx = array.new<float>()
+// ── Entry marks ──────────────────────────────────────────────────────────────
+// Every entry is marked on the bar that confirmed it, and that mark never moves.
+// Inside a group on one side, the strongest entry carries the readable flag.
+type Flag
+    label  lb
+    float  score = 0.0
+    int    bar = 0
+    int    more = 0
+    string code = ""
+    string tip = ""
+
+f_flagTxt(Flag f, int d) =>
+    string c = f.code + (f.more > 0 ? " +" + str.tostring(f.more) : "")
+    string t = f.score >= ivTxt ? c + "\n" + f_grade(f.score) + " " + str.tostring(f.score, "#") : c
+    f.score >= ivTxt and f.score >= 90 ? t : d > 0 ? "▲\n" + t : t + "\n▼"
+
+var array<Flag> fl = array.from(Flag.new(score = -1.0, bar = -1000), Flag.new(score = -1.0, bar = -1000))
+var Plan PL = na
 var int PBAR = -1000
-f_planLine(float p, string nm, color col, string sty) =>
-    if not na(p)
-        pLn.push(line.new(bar_index, p, bar_index + 18, p, xloc.bar_index, extend.none, col, sty, 1))
-        pPx.push(p)
-        pLb.push(label.new(bar_index + 18, p, nm + " " + f_px(p), xloc.bar_index, yloc.price, #00000000, label.style_label_left, col, size.small))
-    pLn.size()
-
 for v in E.evt
     if v.kind == 8
         Setup s = v.s
         if s.score >= ivMin or ivLow
-            string g = f_grade(s.score)
+            int k = s.dir > 0 ? 0 : 1
+            Flag f = fl.get(k)
             color col = s.score >= ivMin ? f_dCol(s.dir) : K_DIM
             string code = "0" + str.tostring(s.model) + (s.style == 1 ? "A" : s.style == 2 ? "B" : "")
             string tip = f_modTxt(s.model, s.style) + " " + f_dirTxt(s.dir) + "\n" + s.id + "\n\n" + f_reason(s) + "\n\n" + f_quality(s) + "\n\nStrongest opposing argument: " + s.conTop + "\nLifecycle: " + s.trace
-            label.new(bar_index, s.dir > 0 ? low : high, code + "  " + g + " " + str.tostring(s.score, "#"), xloc.bar_index, s.dir > 0 ? yloc.belowbar : yloc.abovebar, s.score >= ivMin ? col : K_LINE, s.dir > 0 ? label.style_label_up : label.style_label_down, K_WHT, s.score >= ivMin ? size.normal : size.small, tooltip = tip)
+            bool near = bar_index - f.bar < ivGrp
+            label lb = f_mark(bar_index, s.dir, s.dir > 0 ? "▲" : "▼", col, tip)
+            if near and s.score <= f.score
+                f.more += 1
+                f.tip += "\nSame group: " + code + " " + f_grade(s.score) + " " + str.tostring(s.score, "#")
+                f.lb.set_text(f_flagTxt(f, s.dir))
+                f.lb.set_tooltip(f.tip)
+            else
+                int more = 0
+                if near
+                    more := f.more + 1
+                    tip += "\nSame group: " + f.code + " " + f_grade(f.score) + " " + str.tostring(f.score, "#")
+                    f.lb.set_style(label.style_none)
+                    f.lb.set_color(#00000000)
+                    f.lb.set_textcolor(f.score >= ivMin ? f_dCol(s.dir) : K_DIM)
+                    f.lb.set_size(size.tiny)
+                    f.lb.set_text(s.dir > 0 ? "▲" : "▼")
+                Flag n = Flag.new(lb, s.score, bar_index, more, code, tip)
+                fl.set(k, n)
+                lb.set_text(f_flagTxt(n, s.dir))
+                lb.set_tooltip(tip)
+                // Only A grades get a filled flag. B grades stay as text so candles show through.
+                if s.score >= ivTxt
+                    lb.set_size(size.small)
+                    if s.score >= 90
+                        lb.set_style(s.dir > 0 ? label.style_label_up : label.style_label_down)
+                        lb.set_color(color.new(col, 10))
+                        lb.set_textcolor(K_WHT)
             if rkOn and s.score >= ivMin
-                Plan p = f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
-                while pLn.size() > 0
-                    line.delete(pLn.pop())
-                while pLb.size() > 0
-                    label.delete(pLb.pop())
-                pPx.clear()
+                PL := f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
                 PBAR := bar_index
-                f_planLine(p.entry, "Entry", K_WHT, line.style_solid)
-                f_planLine(p.stop, "Stop (advisory)", K_CRM, line.style_dashed)
-                f_planLine(p.t1, "TP1 " + p.n1, K_EMR, line.style_dashed)
-                f_planLine(p.t2, "TP2 " + p.n2, K_EMR, line.style_dashed)
-                f_planLine(p.t3, "TP3 " + p.n3, K_EMR, line.style_dashed)
 
 // ── Live overlay: rebuilt on the last bar from engine state ──────────────────
+// Names sit just right of price. When two would print on top of each other, the
+// one added first wins: plan, then armed setup, then levels, then zones.
 var array<box>   oBx = array.new<box>()
 var array<line>  oLn = array.new<line>()
 var array<label> oLb = array.new<label>()
+var array<float> oUs = array.new<float>()
 var array<float> oPx = array.new<float>()
 var array<string> oNm = array.new<string>()
 var array<int>   oSd = array.new<int>()
+var array<int>   oCn = array.new<int>()
+
+f_tag(float p, string txt, string short, color col, float gap, string tip) =>
+    int at = -1
+    if oUs.size() > 0
+        for i = 0 to oUs.size() - 1
+            if math.abs(oUs.get(i) - p) < gap
+                at := i
+                break
+    if at < 0
+        oUs.push(p)
+        oLb.push(label.new(bar_index + 2, p, txt, xloc.bar_index, yloc.price, #00000000, label.style_label_left, col, size.tiny, tooltip = tip))
+    else if short != ""
+        label q = oLb.get(at)
+        q.set_text(q.get_text() + "·" + short)
+    at
+
+f_planLine(float p, string nm, color col, string sty, float gap) =>
+    if not na(p)
+        oLn.push(line.new(PBAR, p, bar_index + 2, p, xloc.bar_index, extend.none, col, sty, 1))
+        f_tag(p, nm + " " + f_px(p), nm, col, gap, "Advisory only. Has no influence on the signal.")
+    oLn.size()
+
+f_near(float top, float bot) => math.max(0.0, math.max(bot - close, close - top))
+
+float VHI = ta.highest(high, 80)
+float VLO = ta.lowest(low, 80)
 if barstate.islast
     while oBx.size() > 0
         box.delete(oBx.pop())
@@ -2086,24 +2157,33 @@ if barstate.islast
         line.delete(oLn.pop())
     while oLb.size() > 0
         label.delete(oLb.pop())
+    oUs.clear()
+    bool all = ivDet == "All in range"
     float reach = ivLvlR * X.atr
-    if ivZon and E.zones.size() > 0
-        for z in E.zones
-            if (z.kind == 1 or z.kind == 3) and math.abs(z.top - close) < reach
-                color zc = z.dir > 0 ? K_EMR : K_CRM
-                oBx.push(box.new(z.bornT, z.top, time, z.bot, color.new(zc, z.kind == 1 ? 55 : 75), 1, z.kind == 1 ? line.style_solid : line.style_dotted, extend.right, xloc.bar_time, color.new(zc, 88), z.kind == 1 ? "ABS" : "BRK", size.tiny, color.new(K_SIL, 30), text.align_right, text.align_center))
-    if ivGap and E.gaps.size() > 0
-        int shown = 0
-        for i = E.gaps.size() - 1 to 0
-            Gap g = E.gaps.get(i)
-            if shown < 5 and math.abs(g.top - close) < reach * 0.5 and (g.inv or bar_index - g.born < 60)
-                shown += 1
-                int dd = g.inv ? -g.dir : g.dir
-                color gc = g.inv ? K_AMB : K_SIL
-                oBx.push(box.new(g.bornT, g.top, time, g.bot, color.new(gc, g.inv ? 35 : 80), 1, g.inv ? line.style_dashed : line.style_dotted, extend.none, xloc.bar_time, color.new(gc, g.inv ? 86 : 93), g.inv ? (dd > 0 ? "iFVG support" : "iFVG resistance") : "", size.tiny, color.new(K_WHT, 25), text.align_right, text.align_center))
+    // Room one line of text needs, judged from the range on screen.
+    float gap = math.max(0.6 * X.atr, 0.032 * (VHI - VLO))
+    float gpP = gap * 0.7
+    if not na(PL) and bar_index - PBAR < 36
+        f_planLine(PL.entry, "ENTRY", K_WHT, line.style_solid, gpP)
+        f_planLine(PL.stop, "STOP", K_CRM, line.style_dashed, gpP)
+        f_planLine(PL.t1, "TP1", K_EMR, line.style_dashed, gpP)
+        f_planLine(PL.t2, "TP2", K_EMR, line.style_dashed, gpP)
+        f_planLine(PL.t3, "TP3", K_EMR, line.style_dashed, gpP)
+    Setup top = na
+    for s in E.live
+        if s.stage >= 6 and s.stage < 8 and s.score >= ivMin - 10
+            if na(top)
+                top := s
+            else if s.score > top.score
+                top := s
+    for s in E.live
+        if s.stage >= 6 and s.stage < 8 and s.score >= ivMin - 10 and (all or s.id == top.id)
+            oBx.push(box.new(s.bornT, s.zTop, time, s.zBot, color.new(K_AMB, 30), 1, line.style_solid, extend.none, xloc.bar_time, color.new(K_AMB, 90)))
+            f_tag((s.zTop + s.zBot) / 2, "0" + str.tostring(s.model) + (s.dir > 0 ? " ▲ " : " ▼ ") + (s.stage == 7 ? "retrace " : "armed ") + str.tostring(s.score, "#"), "", K_AMB, gap, f_modTxt(s.model, s.style) + " " + f_dirTxt(s.dir) + "\nWaiting for: " + s.wait)
     if ivLvl
         oPx.clear()
         oNm.clear()
+        oCn.clear()
         oSd.clear()
         for L in E.lv
             if not na(L.p) and math.abs(L.p - close) <= reach and not (L.dyn and L.nm != "EQH" and L.nm != "EQL")
@@ -2114,21 +2194,64 @@ if barstate.islast
                             at := i
                             break
                 if at >= 0
-                    oNm.set(at, oNm.get(at) + " · " + L.nm)
+                    // Two names fit beside price on a phone. More become a count.
+                    oCn.set(at, oCn.get(at) + 1)
+                    if all or oCn.get(at) <= 2
+                        oNm.set(at, oNm.get(at) + " · " + L.nm)
                 else
                     oPx.push(L.p)
                     oNm.push(L.nm)
+                    oCn.push(1)
                     oSd.push(L.cls == 3 or L.cls == 4 ? 0 : L.side)
         if oPx.size() > 0
-            for i = 0 to oPx.size() - 1
-                color lc = oSd.get(i) > 0 ? K_CRM : oSd.get(i) < 0 ? K_EMR : K_SIL
-                oLn.push(line.new(bar_index - 40, oPx.get(i), bar_index + 8, oPx.get(i), xloc.bar_index, extend.none, color.new(lc, 45), line.style_solid, 1))
-                // A plan label at the same price already names the level.
-                bool clash = false
-                if pPx.size() > 0 and bar_index - PBAR < 36
-                    for q in pPx
-                        clash := clash or math.abs(q - oPx.get(i)) < 0.45 * X.atr
-                oLb.push(label.new(bar_index + 8, oPx.get(i), clash ? "" : oNm.get(i), xloc.bar_index, yloc.price, #00000000, label.style_label_left, color.new(lc, 15), size.small))
+            int up = 0
+            int dn = 0
+            array<float> ds = array.new<float>()
+            for p in oPx
+                ds.push(math.abs(p - close))
+            for i in ds.sort_indices()
+                float p = oPx.get(i)
+                bool ov = p >= close
+                up += ov ? 1 : 0
+                dn += ov ? 0 : 1
+                if all or (ov ? up : dn) <= 3
+                    color lc = oSd.get(i) > 0 ? K_CRM : oSd.get(i) < 0 ? K_EMR : K_SIL
+                    oLn.push(line.new(bar_index - 40, p, bar_index + 2, p, xloc.bar_index, extend.none, color.new(lc, 55), line.style_solid, 1))
+                    f_tag(p, oNm.get(i) + (oCn.get(i) > 2 and not all ? " +" + str.tostring(oCn.get(i) - 2) : ""), "", color.new(lc, 10), gap, f_px(p))
+    if ivZon and E.zones.size() > 0
+        float nU = 1e10
+        float nD = 1e10
+        for z in E.zones
+            if z.kind == 1 or z.kind == 3
+                float d = f_near(z.top, z.bot)
+                if (z.top + z.bot) / 2 >= close
+                    nU := math.min(nU, d)
+                else
+                    nD := math.min(nD, d)
+        for z in E.zones
+            if (z.kind == 1 or z.kind == 3) and math.abs(z.top - close) < reach
+                float mid = (z.top + z.bot) / 2
+                if all or f_near(z.top, z.bot) <= (mid >= close ? nU : nD)
+                    color zc = z.dir > 0 ? K_EMR : K_CRM
+                    oBx.push(box.new(z.bornT, z.top, time, z.bot, color.new(zc, z.kind == 1 ? 65 : 80), 1, z.kind == 1 ? line.style_solid : line.style_dotted, extend.none, xloc.bar_time, color.new(zc, 91)))
+                    f_tag(mid, z.kind == 1 ? "Absorption zone" : "Breaker zone", "", color.new(zc, 25), gap, f_px(z.bot) + " to " + f_px(z.top))
+    if ivGap and E.gaps.size() > 0
+        int shown = 0
+        bool gU = false
+        bool gD = false
+        for i = E.gaps.size() - 1 to 0
+            Gap g = E.gaps.get(i)
+            bool ov = (g.top + g.bot) / 2 >= close
+            bool ok = all ? shown < 5 and (g.inv or bar_index - g.born < 60) : g.inv and not (ov ? gU : gD)
+            if ok and math.abs(g.top - close) < reach * 0.5
+                shown += 1
+                gU := gU or ov
+                gD := gD or not ov
+                int dd = g.inv ? -g.dir : g.dir
+                color gc = g.inv ? K_AMB : K_SIL
+                oBx.push(box.new(g.bornT, g.top, time, g.bot, color.new(gc, g.inv ? 55 : 80), 1, g.inv ? line.style_dashed : line.style_dotted, extend.none, xloc.bar_time, color.new(gc, g.inv ? 90 : 94)))
+                if g.inv
+                    f_tag((g.top + g.bot) / 2, dd > 0 ? "iFVG support" : "iFVG resist.", "", color.new(K_AMB, 20), gap, f_px(g.bot) + " to " + f_px(g.top))
     if ivVp and E.cur.vol.size() > 3 and not na(E.cur.b0)
         float mx = E.cur.vol.max(0)
         int nR = math.min(E.cur.vol.size(), 160)
@@ -2139,9 +2262,6 @@ if barstate.islast
             bool inV = y0 >= nz(X.dVal) and y1 <= nz(X.dVah)
             if wd > 0
                 oBx.push(box.new(bar_index + 58 - wd, y1, bar_index + 58, y0, #00000000, 0, line.style_solid, extend.none, xloc.bar_index, color.new(i == E.cur.poc ? K_AMB : inV ? K_SIL : K_DIM, inV ? 45 : 70)))
-    for s in E.live
-        if s.stage >= 6 and s.stage < 8 and s.score >= ivMin - 10
-            oBx.push(box.new(s.bornT, s.zTop, time, s.zBot, K_AMB, 1, line.style_solid, extend.right, xloc.bar_time, color.new(K_AMB, 90), "0" + str.tostring(s.model) + " " + f_dirTxt(s.dir) + " · " + (s.stage == 7 ? "retracing" : "armed") + " · " + str.tostring(s.score, "#"), size.small, K_AMB, text.align_right, text.align_top))
 
 // ── Panels ───────────────────────────────────────────────────────────────────
 f_pos(string p) =>
@@ -2167,11 +2287,44 @@ f_row(table t, int r, string k, string v, color col, string tip) =>
     t.cell(1, r, v, text_color = col, text_size = PSZ, bgcolor = bg, text_halign = text.align_right, tooltip = tip)
     r + 1
 
-var table tHud = table.new(f_pos(ivHudP), 2, 24, K_BG, K_LINE, 1)
-var table tBrf = table.new(f_pos(ivBrfP), 2, 12, K_BG, K_LINE, 1)
-var table tDia = table.new(position.middle_left, 7, 14, K_BG, K_LINE, 1)
+// A table that is switched off is never created, so it leaves nothing behind.
+bool CMP = ivHud == "Compact"
+var table tHud = ivHud == "Off" ? na : table.new(f_pos(ivHudP), CMP ? 1 : 2, 24, CMP ? #00000000 : K_BG, K_LINE, CMP ? 0 : 1)
+var table tBrf = ivBrf ? table.new(f_pos(ivBrfP), 2, 12, K_BG, K_LINE, 1) : na
+var table tDia = ivDia ? table.new(position.middle_left, 7, 14, K_BG, K_LINE, 1) : na
 
-if barstate.islast and ivHud
+f_line(table t, int r, string v, color col, string tip) =>
+    t.cell(0, r, v, text_color = col, text_size = PSZ, bgcolor = color.new(K_BG, 20), text_halign = text.align_left, tooltip = tip)
+    r + 1
+
+f_arr(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "–"
+
+// ── Compact dashboard: one narrow column that fits beside the chart legend ───
+if barstate.islast and CMP
+    Setup b = f_best(E, bar_index, ivMin)
+    bool has = not na(b)
+    int stg = has ? b.stage : math.max(E.scL, E.scS)
+    int nA = math.min(SAL, SAS)
+    int lL = E.swLw > 0 ? bar_index - E.swLb : 999
+    int lS = E.swSw > 0 ? bar_index - E.swSb : 999
+    int nS = math.min(lL, lS)
+    string ev = nA > 24 and nS > 48 ? "No recent event" : nA <= nS ? (SAL <= SAS ? "Sellers" : "Buyers") + " absorbed " + str.tostring(nA) + "b" : (lL <= lS ? E.swLn : E.swSn) + " " + str.tostring(nS) + "b"
+    int sum = H4.trend + H1.trend + HM.trend + X.trend
+    int r = 0
+    if str.startswith(ivHudP, "Top")
+        // Clears the symbol title at the top of the TradingView app.
+        tHud.cell(0, 0, " \n ", text_size = PSZ, bgcolor = #00000000)
+        r := 1
+    r := f_line(tHud, r, "4H" + f_arr(H4.trend) + " 1H" + f_arr(H1.trend) + " 15M" + f_arr(HM.trend) + " " + timeframe.period + "M" + f_arr(X.trend), sum >= 2 ? K_EMR : sum <= -2 ? K_CRM : K_SIL, "Structure on the last closed candles")
+    r := f_line(tHud, r, f_regTxt(X.reg), X.reg == 0 or X.reg == 9 ? K_AMB : X.regDir == 0 ? K_SIL : f_dCol(X.regDir), "Price-and-volume proxy. Not dealer positioning.")
+    r := f_line(tHud, r, f_sesTxt(X.ses) + (X.c > X.vwD ? " · >VWAP" : " · <VWAP"), INW ? K_WHT : K_SIL, X.vwSt)
+    r := f_line(tHud, r, X.tier == 0 ? "No volume, flow off" : "est. CVD" + f_arr(X.cvdS > 0.25 ? 1 : X.cvdS < -0.25 ? -1 : 0) + " B" + str.tostring(X.prsB, "#") + " S" + str.tostring(X.prsS, "#"), X.tier == 0 ? K_AMB : X.prsB >= 55 ? K_EMR : X.prsS >= 55 ? K_CRM : K_SIL, f_tierTxt(X.tier, X.nI))
+    r := f_line(tHud, r, ev, math.min(nA, nS) <= 6 ? K_AMB : K_SIL, "Most recent absorption or liquidity sweep, in bars")
+    r := f_line(tHud, r, has ? "0" + str.tostring(b.model) + (b.style == 1 ? "A" : b.style == 2 ? "B" : "") + " " + f_dirTxt(b.dir) + " " + f_grade(b.score) + " " + str.tostring(b.score, "#") : "No active setup", has ? f_dCol(b.dir) : K_SIL, has ? f_modTxt(b.model, b.style) + "\n" + f_quality(b) : "")
+    r := f_line(tHud, r, stg == 8 and has ? "Confirmed " + str.format_time(b.entryT, "HH:mm", TZ) : stg == 7 ? "Retracing" : stg == 6 ? "Armed" : stg >= 4 ? "Developing" : stg >= 2 ? "At a key level" : "Monitoring", stg == 8 ? K_EMR : stg >= 4 ? K_AMB : K_SIL, has ? b.trace : "")
+
+// ── Full dashboard ───────────────────────────────────────────────────────────
+if barstate.islast and ivHud == "Full"
     Setup b = f_best(E, bar_index, ivMin)
     bool has = not na(b)
     int bd = has ? b.dir : 0

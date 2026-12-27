@@ -6,7 +6,7 @@ Order flow intelligence and opportunity detection for TradingView, in Pine Scrip
 
 It places no orders. Risk settings cannot create, remove, delay, grade or rank a signal.
 
-![Indicator preview on synthetic test data](docs/preview.png)
+![Indicator at phone size on synthetic test data, three markets](docs/preview.png)
 
 *Rendered by the project's own test runtime on synthetic prices. It is not TradingView and not market data.*
 
@@ -14,7 +14,7 @@ It places no orders. Risk settings cannot create, remove, delay, grade or rank a
 
 | Script | Use it for | File |
 |---|---|---|
-| **Indicator** | One market on a 5-minute chart: dashboard, brief, marks, zones, alerts | [`dist/BLACKLINE_APEX_FLOW_1.1_Indicator.pine`](dist/BLACKLINE_APEX_FLOW_1.1_Indicator.pine) |
+| **Indicator** | One market on a 5-minute chart: compact or full dashboard, marks, zones, alerts | [`dist/BLACKLINE_APEX_FLOW_1.1_Indicator.pine`](dist/BLACKLINE_APEX_FLOW_1.1_Indicator.pine) |
 | **Scanner** | NQ, ES, YM and GC in one ranked table | [`dist/BLACKLINE_APEX_FLOW_1.1_Scanner.pine`](dist/BLACKLINE_APEX_FLOW_1.1_Scanner.pine) |
 | **Research strategy** | Recording and measuring every qualified signal | [`dist/BLACKLINE_APEX_FLOW_1.1_Strategy.pine`](dist/BLACKLINE_APEX_FLOW_1.1_Strategy.pine) |
 

@@ -7,7 +7,11 @@
 3. **Empty the editor first**, then paste the whole Indicator file. On a phone, tap after `plot(close)` and hold backspace until nothing is left. On a computer, select all and delete. After pasting, the last line of code must start with `alertcondition`, with nothing below it. The error `"is" cannot be used as a variable or function name` means starter code was left behind.
 4. Press **Save**, then **Add to chart**.
 5. In chart settings, turn on **extended (electronic) trading hours**. Without the overnight session, the Asia, London and overnight levels stay empty.
-6. Give the dashboard room so it never covers the newest candles: **chart settings → Canvas → Margins → Right**, and set it to about 40 bars. You can also move or hide each panel in the indicator's settings.
+6. Leave space to the right of price for names and targets: **chart settings → Canvas → Margins → Right**, about 25 bars.
+
+The defaults suit a phone. On a large screen, set **Dashboard** to Full, turn on **Intelligence brief**, and set **Panel text size** to Small.
+
+**Updating an older copy?** Remove APEX FLOW from the chart and add it again. TradingView can match saved settings by position, so old choices may land on the wrong setting.
 
 Do the same for the Scanner on any one 5-minute CME chart. The Research strategy is also pasted the same way, on its own chart layout.
 
@@ -19,15 +23,32 @@ Do the same for the Scanner on any one 5-minute CME chart. The Research strategy
 
 | Mark | Meaning |
 |---|---|
-| Red circle under price | Sellers were absorbed. Bigger means more effort for less result |
-| Green circle above price | Buyers were absorbed |
-| `EXH` | Estimated exhaustion |
-| `TRAP` | Estimated trapped traders |
-| `×` | Liquidity sweep |
-| Amber box | A setup is armed or retracing |
+| Filled flag, such as `04` over `A 92` | Entry confirmed, grade A. Model 04, score 92 |
+| Arrow with `04` over `B 84` | Entry confirmed, grade B |
+| Small arrow with a model number | Entry confirmed, grade C |
+| Small arrow on its own | Another entry in the same group. A stronger one nearby carries the text |
+| `+3` after a model number | Three other entries confirmed close by on the same side |
+| Red dot under price | Sellers were absorbed. Bigger means more effort for less result |
+| Green dot above price | Buyers were absorbed |
+| Amber diamond | Estimated exhaustion. One mark per run |
+| Short red or green dash | Liquidity sweep at that price |
+| Amber box, `06 ▲ armed 82` | A setup is armed or retracing |
 | Dashed amber box | Inverted fair value gap |
-| Green or red flag, such as `04 B 88` | Entry confirmed: model 04, grade B, score 88. Hover for the full breakdown |
-| Dashed lines | Advisory stop and targets. Reference only |
+| `ENTRY`, `STOP`, `TP1` to `TP3` | Advisory plan for the latest entry, shown for 36 bars. Reference only |
+
+Every confirmed entry keeps a mark on the bar that confirmed it, and that mark never moves. When entries bunch up, the text moves to the strongest one in the group, so **a tidy old chart shows more of the best entries than you would have seen live**. Set **Group nearby entries** to 0 to label every entry. Alerts are never grouped.
+
+**The compact dashboard, line by line**
+
+| Line | Example | Meaning |
+|---|---|---|
+| 1 | `4H▲ 1H▲ 15M▼ 5M▲` | Structure on each timeframe |
+| 2 | `Bullish expansion` | Market regime, a price and volume proxy |
+| 3 | `London · >VWAP` | Session, and price above or below daily VWAP |
+| 4 | `est. CVD▲ B85 S15` | Estimated CVD, buyer and seller strength out of 100 |
+| 5 | `Sellers absorbed 8b` | Latest absorption or sweep, in bars |
+| 6 | `01 LONG B 81` | Best current setup |
+| 7 | `Confirmed 03:35` | Its status, New York time |
 
 If nothing is happening, turn on **Diagnostics panel**. It shows what each model found, where candidates stopped, and why the engine is quiet.
 

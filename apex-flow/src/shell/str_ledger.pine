@@ -14,6 +14,7 @@ int    sSplit = input.time(timestamp("2026-10-01T00:00:00"), "Out-of-sample begi
 string sView  = input.string("Exit comparison", "Results table", options = ["Exit comparison", "By model", "By session", "By regime", "By score", "In vs out of sample"], group = S1, display = display.none)
 string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1, display = display.none)
 bool   sOrd   = input.bool(true, "Place Strategy Tester orders", group = S1)
+string sLay   = input.string("Compact", "Table layout", options = ["Compact", "Full"], group = S1, tooltip = "Compact fits a phone. Full adds excursion and net columns.", display = display.none)
 
 type Rec
     int    model
@@ -197,7 +198,10 @@ f_key(string view, Rec q) =>
         "In vs out of sample" => q.t < sSplit ? 0 : 1
         => 0
 
-var table tRes = table.new(position.top_right, 9, 14, #0A0A0B, #2A2A2E, 1, #2A2A2E, 1)
+bool   sCmp = sLay == "Compact"
+int    sCol = sCmp ? 6 : 9
+string sTx  = sCmp ? size.tiny : size.small
+var table tRes = table.new(position.top_right, sCol, 14, #0A0A0B, #2A2A2E, 1, #2A2A2E, 1)
 if barstate.islast
     int kx = f_xIdx(sViewX)
     int rows = sView == "Exit comparison" ? NX : sView == "By model" ? 8 : sView == "By session" ? 7 : sView == "By regime" ? 10 : sView == "By score" ? 5 : 2
@@ -215,23 +219,27 @@ if barstate.islast
             else
                 f_stAdd(st.get(f_key(sView, q)), q, kx)
     float days = math.max((time - nz(LED.size() > 0 ? LED.first().t : na, time)) / 86400000.0, 1.0)
-    tRes.cell(0, 0, "APEX FLOW LEDGER · " + sView, text_color = color.white, text_size = size.small, text_halign = text.align_left)
-    tRes.merge_cells(0, 0, 8, 0)
+    tRes.cell(0, 0, "APEX FLOW LEDGER · " + sView, text_color = color.white, text_size = sTx, text_halign = text.align_left)
+    tRes.merge_cells(0, 0, sCol - 1, 0)
     array<string> hd = array.from("Group", "Signals", "Win %", "Expectancy R", "Profit factor", "Max DD (R)", "Avg MFE R", "Avg MAE R", "Net R")
-    for i = 0 to 8
-        tRes.cell(i, 1, hd.get(i), text_color = #A8ADB5, text_size = size.small)
+    array<string> hc = array.from("Group", "N", "Win %", "Exp. R", "PF", "DD R")
+    for i = 0 to sCol - 1
+        tRes.cell(i, 1, sCmp ? hc.get(i) : hd.get(i), text_color = #A8ADB5, text_size = sTx)
     for i = 0 to rows - 1
         Stat a = st.get(i)
         bool some = a.n > 0
         color tc = not some ? #6B7078 : a.sum > 0 ? #10B981 : #DC2648
-        tRes.cell(0, i + 2, f_keyTxt(sView, i), text_color = color.white, text_size = size.small, text_halign = text.align_left)
-        tRes.cell(1, i + 2, str.tostring(a.n), text_color = #A8ADB5, text_size = size.small)
-        tRes.cell(2, i + 2, some ? str.tostring(100.0 * a.w / a.n, "#.#") : "-", text_color = #A8ADB5, text_size = size.small)
-        tRes.cell(3, i + 2, some ? str.tostring(a.sum / a.n, "#.##") : "-", text_color = tc, text_size = size.small)
-        tRes.cell(4, i + 2, some ? (a.gl > 0 ? str.tostring(a.gp / a.gl, "#.##") : "no losses") : "-", text_color = tc, text_size = size.small)
-        tRes.cell(5, i + 2, some ? str.tostring(a.dd, "#.#") : "-", text_color = #A8ADB5, text_size = size.small)
-        tRes.cell(6, i + 2, some ? str.tostring(a.mfe / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = size.small)
-        tRes.cell(7, i + 2, some ? str.tostring(a.mae / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = size.small)
-        tRes.cell(8, i + 2, some ? str.tostring(a.sum, "#.#") : "-", text_color = tc, text_size = size.small)
-    tRes.cell(0, 13, str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven.", text_color = #F5A524, text_size = size.small, text_halign = text.align_left)
-    tRes.merge_cells(0, 13, 8, 13)
+        tRes.cell(0, i + 2, f_keyTxt(sView, i), text_color = color.white, text_size = sTx, text_halign = text.align_left)
+        tRes.cell(1, i + 2, str.tostring(a.n), text_color = #A8ADB5, text_size = sTx)
+        tRes.cell(2, i + 2, some ? str.tostring(100.0 * a.w / a.n, "#.#") : "-", text_color = #A8ADB5, text_size = sTx)
+        tRes.cell(3, i + 2, some ? str.tostring(a.sum / a.n, "#.##") : "-", text_color = tc, text_size = sTx)
+        tRes.cell(4, i + 2, some ? (a.gl > 0 ? str.tostring(a.gp / a.gl, "#.##") : "no losses") : "-", text_color = tc, text_size = sTx)
+        tRes.cell(5, i + 2, some ? str.tostring(a.dd, "#.#") : "-", text_color = #A8ADB5, text_size = sTx)
+        if not sCmp
+            tRes.cell(6, i + 2, some ? str.tostring(a.mfe / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = sTx)
+            tRes.cell(7, i + 2, some ? str.tostring(a.mae / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = sTx)
+            tRes.cell(8, i + 2, some ? str.tostring(a.sum, "#.#") : "-", text_color = tc, text_size = sTx)
+    string fShort = str.tostring(SEEN) + " signals, " + str.tostring(ovl) + " overlapping, " + str.tostring(OPN.size()) + " open, " + str.tostring(VOID) + " gapped.\nCosts included. Fewer than 100 signals\nin a group proves nothing."
+    string fLong = str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven."
+    tRes.cell(0, 13, sCmp ? fShort : fLong, text_color = #F5A524, text_size = sTx, text_halign = text.align_left)
+    tRes.merge_cells(0, 13, sCol - 1, 13)
