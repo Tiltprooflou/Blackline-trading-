@@ -94,7 +94,8 @@ export function compile(src) {
     return out;
   }
   const alt = s => s.split(' | ').map(x => x.trim());
-  function argOk(spec, a) { if (/array<>/.test(spec)) return a.t !== 'bool'; // spec like 'series int/float'
+  function argOk(spec, a) { if (a.t === 'plot_simple_display' && /\bplot_display\b/.test(spec)) return true; // display.none and display.all fit every display parameter
+    if (/array<>/.test(spec)) return a.t !== 'bool'; // spec like 'series int/float'
     if (/variable, function|any array type|<|type|tuple|matrix|\bany\b/.test(spec) && !/^(const|input|simple|series) (int|float|string|bool)/.test(spec)) return true;
     return alt(spec).some(s => { const m = /^(const|input|simple|series)\s+(.+)$/.exec(s); const q = m ? m[1] : 'series'; const ts = (m ? m[2] : s).split('/').map(x => x.replace(/<.*/, '')); return Q[a.q] <= Q[q] && ts.some(t => can(a.t, t) || (t === 'enum')); });
   }

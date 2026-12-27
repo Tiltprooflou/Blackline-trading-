@@ -2,11 +2,13 @@
 // CW10026 is documented at tradingview.com/pine-script-docs/errors/CW10026.
 // The short-title rule is a precaution: TradingView marked our declaration line
 // when the short title was 13 characters long.
+import { numFmt } from './runtime.mjs';
 export function lint(src) {
   const L = src.split('\n'), w = [], rows = new Map(); let decl = 0;
   const str = '"((?:[^"\\\\]|\\\\.)*)"';
   L.forEach((l, i) => {
     if (/^\s*\/\//.test(l)) return;
+    for (const m of l.matchAll(/str\.tostring\((?:[^()"]|\([^()]*\))*,\s*"([^"]*)"\)/g)) if (!numFmt(m[1])) w.push(`line ${i + 1}: RE10050, TradingView rejects the number format "${m[1]}"`);
     if (/^(indicator|strategy|library)\(/.test(l)) {
       if (++decl > 1) w.push(`line ${i + 1}: second declaration. Starter code is still in the file`);
       const m = l.match(new RegExp(`^\\w+\\(\\s*${str}\\s*,\\s*(?:shorttitle\\s*=\\s*)?${str}`)); const t = m ? m[2] : (l.match(new RegExp(str)) ?? [])[1] ?? '';

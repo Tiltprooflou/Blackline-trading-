@@ -17,13 +17,13 @@ indicator("BLACKLINE APEX FLOW 1.1", "APEX FLOW", overlay = true, max_lines_coun
 const string TZ = "America/New_York"
 
 const string G1 = "1 · ENGINE"
-string iSens   = input.string("Balanced", "Signal sensitivity", options = ["Selective", "Balanced", "Aggressive"], group = G1, tooltip = "Scales every participation and displacement threshold together. Selective = fewer, stronger events. Aggressive = more events.")
-string iConf   = input.string("Balanced", "Confirmation style", options = ["Early", "Balanced", "Strict"], group = G1, tooltip = "Early: entry when the setup arms.\nBalanced: entry at the zone, or on the first retracement that holds.\nStrict: always waits for a retracement, and arming needs displacement or a structure break.")
-string iDelta  = input.string("Statistical (BVC)", "Delta estimator", options = ["Statistical (BVC)", "Candle direction", "Close location"], group = G1, tooltip = "How intrabar volume is split into buyers and sellers. All three are ESTIMATES. TradingView Essential does not provide bid/ask executions.")
-string iLtf    = input.timeframe("1", "Intrabar timeframe", group = G1, tooltip = "1 minute is the finest timeframe on Essential.")
-int    iPiv    = input.int(3, "Swing strength (bars)", minval = 2, maxval = 10, group = G1)
-int    iAcc    = input.int(4, "Closes beyond a level = acceptance", minval = 2, maxval = 12, group = G1)
-int    iExp    = input.int(24, "Setup expiry before entry (bars)", minval = 6, maxval = 120, group = G1, tooltip = "How long the underlying thesis stays valid while it waits for confirmation.")
+string iSens   = input.string("Balanced", "Signal sensitivity", options = ["Selective", "Balanced", "Aggressive"], group = G1, tooltip = "Scales every participation and displacement threshold together. Selective = fewer, stronger events. Aggressive = more events.", display = display.none)
+string iConf   = input.string("Balanced", "Confirmation style", options = ["Early", "Balanced", "Strict"], group = G1, tooltip = "Early: entry when the setup arms.\nBalanced: entry at the zone, or on the first retracement that holds.\nStrict: always waits for a retracement, and arming needs displacement or a structure break.", display = display.none)
+string iDelta  = input.string("Statistical (BVC)", "Delta estimator", options = ["Statistical (BVC)", "Candle direction", "Close location"], group = G1, tooltip = "How intrabar volume is split into buyers and sellers. All three are ESTIMATES. TradingView Essential does not provide bid/ask executions.", display = display.none)
+string iLtf    = input.timeframe("1", "Intrabar timeframe", group = G1, tooltip = "1 minute is the finest timeframe on Essential.", display = display.none)
+int    iPiv    = input.int(3, "Swing strength (bars)", minval = 2, maxval = 10, group = G1, display = display.none)
+int    iAcc    = input.int(4, "Closes beyond a level = acceptance", minval = 2, maxval = 12, group = G1, display = display.none)
+int    iExp    = input.int(24, "Setup expiry before entry (bars)", minval = 6, maxval = 120, group = G1, tooltip = "How long the underlying thesis stays valid while it waits for confirmation.", display = display.none)
 
 const string G2 = "2 · ENTRY MODELS"
 bool iM1  = input.bool(true, "01 Absorption Reversal", group = G2)
@@ -36,22 +36,22 @@ bool iM7  = input.bool(true, "07 Failed Auction Reversal", group = G2)
 bool iM8  = input.bool(true, "08 Liquidity Sweep Continuation", group = G2, tooltip = "Model 05 (Liquidity Wall Reaction) needs genuine market depth. Pine Script has no depth feed, so it is disabled rather than imitated.")
 
 const string G3 = "3 · SCORING WEIGHTS"
-float iW1 = input.float(15, "Market regime alignment", minval = 0, group = G3)
-float iW2 = input.float(10, "Higher timeframe context", minval = 0, group = G3)
-float iW3 = input.float(15, "Significant price location", minval = 0, group = G3)
-float iW4 = input.float(10, "Liquidity interaction", minval = 0, group = G3)
-float iW5 = input.float(20, "Order flow evidence", minval = 0, group = G3)
-float iW6 = input.float(15, "Aggression confirmation", minval = 0, group = G3)
-float iW7 = input.float(10, "Market structure confirmation", minval = 0, group = G3)
-float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, tooltip = "If the weights do not add to 100 the total is rescaled to 100. No risk, stop, target or R:R term exists in the score.")
+float iW1 = input.float(15, "Market regime alignment", minval = 0, group = G3, display = display.none)
+float iW2 = input.float(10, "Higher timeframe context", minval = 0, group = G3, display = display.none)
+float iW3 = input.float(15, "Significant price location", minval = 0, group = G3, display = display.none)
+float iW4 = input.float(10, "Liquidity interaction", minval = 0, group = G3, display = display.none)
+float iW5 = input.float(20, "Order flow evidence", minval = 0, group = G3, display = display.none)
+float iW6 = input.float(15, "Aggression confirmation", minval = 0, group = G3, display = display.none)
+float iW7 = input.float(10, "Market structure confirmation", minval = 0, group = G3, display = display.none)
+float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, tooltip = "If the weights do not add to 100 the total is rescaled to 100. No risk, stop, target or R:R term exists in the score.", display = display.none)
 
 const string G4 = "4 · VALUE & OPTIONS CONTEXT"
-float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4)
+float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4, display = display.none)
 bool   iOpt  = input.bool(false, "Use my options levels", group = G4, tooltip = "Pine has no options-positioning feed. Paste levels from your own provider, converted to futures prices. Left off, options context reads N/A.")
-string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4)
-string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4)
-string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4)
-string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4)
+string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4, display = display.none)
+string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4, display = display.none)
+string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4, display = display.none)
+string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4, display = display.none)
 
 float SENS   = iSens == "Selective" ? 1.2 : iSens == "Aggressive" ? 0.8 : 1.0
 int   DMODE  = iDelta == "Statistical (BVC)" ? 0 : iDelta == "Candle direction" ? 1 : 2
@@ -1771,14 +1771,14 @@ Htf HM = na(RM) ? Htf.new() : RM
 // ═════════════════════════════════════════════════════════════════════════════
 const string G9 = "9 · TRADE PLANNING (advisory only)"
 bool   rkOn    = input.bool(true, "Show advisory trade plan", group = G9, tooltip = "Reference levels only. Nothing in this group can create, remove, delay, grade or rank a signal.")
-string rkStopM = input.string("Structural", "Suggested stop", options = ["Structural", "ATR multiple"], group = G9)
-float  rkAtr   = input.float(1.5, "ATR multiple", minval = 0.1, step = 0.1, group = G9)
-int    rkBuf   = input.int(2, "Stop buffer (ticks)", minval = 0, group = G9)
-string rkTgtM  = input.string("Structural", "Suggested targets", options = ["Structural", "R multiples"], group = G9)
-float  rkR1    = input.float(1.0, "TP1 (R)", minval = 0.1, step = 0.5, group = G9)
-float  rkR2    = input.float(2.0, "TP2 (R)", minval = 0.1, step = 0.5, group = G9)
-float  rkR3    = input.float(3.0, "TP3 (R)", minval = 0.1, step = 0.5, group = G9)
-float  rkUsd   = input.float(0.0, "My reference risk ($)", minval = 0, group = G9, tooltip = "Optional. When above zero the plan also shows how many contracts that amount covers. Display only.")
+string rkStopM = input.string("Structural", "Suggested stop", options = ["Structural", "ATR multiple"], group = G9, display = display.none)
+float  rkAtr   = input.float(1.5, "ATR multiple", minval = 0.1, step = 0.1, group = G9, display = display.none)
+int    rkBuf   = input.int(2, "Stop buffer (ticks)", minval = 0, group = G9, display = display.none)
+string rkTgtM  = input.string("Structural", "Suggested targets", options = ["Structural", "R multiples"], group = G9, display = display.none)
+float  rkR1    = input.float(1.0, "TP1 (R)", minval = 0.1, step = 0.5, group = G9, display = display.none)
+float  rkR2    = input.float(2.0, "TP2 (R)", minval = 0.1, step = 0.5, group = G9, display = display.none)
+float  rkR3    = input.float(3.0, "TP3 (R)", minval = 0.1, step = 0.5, group = G9, display = display.none)
+float  rkUsd   = input.float(0.0, "My reference risk ($)", minval = 0, group = G9, tooltip = "Optional. When above zero the plan also shows how many contracts that amount covers. Display only.", display = display.none)
 
 type Plan
     float entry
@@ -1860,6 +1860,10 @@ const color K_AMB  = #F5A524
 
 f_px(float p) => na(p) ? "n/a" : str.tostring(p, format.mintick)
 f_n1(float v) => na(v) ? "n/a" : str.tostring(v, "#.#")
+// Pine formats have no "+" sign option, so the sign is added here.
+f_sgn(float v) =>
+    float q = math.round(nz(v) * 10.0) / 10.0
+    q == 0 ? "0" : (q > 0 ? "+" : "") + str.tostring(q, "#.#")
 f_kfm(float v) => math.abs(v) >= 1000000 ? str.tostring(v / 1000000.0, "#.##") + "M" : math.abs(v) >= 1000 ? str.tostring(v / 1000.0, "#.#") + "K" : str.tostring(v, "#")
 f_dCol(int d) => d > 0 ? K_EMR : d < 0 ? K_CRM : K_SIL
 f_ago(int n) => n <= 0 ? "now" : n == 1 ? "1 bar ago" : str.tostring(n) + " bars ago"
@@ -1951,21 +1955,21 @@ f_qPart(Ctx x) =>
 // ═════════════════════════════════════════════════════════════════════════════
 const string G5 = "5 · SESSIONS (informational)"
 bool   ivWin  = input.bool(true, "Shade my observation windows", group = G5)
-string ivW1   = input.string("1950-2300", "Asia window (ET)", group = G5)
-string ivW2   = input.string("0200-0500", "London window (ET)", group = G5)
-string ivW3   = input.string("0950-1200", "New York window (ET)", group = G5)
+string ivW1   = input.string("1950-2300", "Asia window (ET)", group = G5, display = display.none)
+string ivW2   = input.string("0200-0500", "London window (ET)", group = G5, display = display.none)
+string ivW3   = input.string("0950-1200", "New York window (ET)", group = G5, display = display.none)
 bool   iv10   = input.bool(true, "Mark 10:00 AM ET", group = G5)
 bool   ivOnly = input.bool(false, "Alert only inside my windows", group = G5, tooltip = "Off by default. Affects notifications only. Detection, scoring and the dashboard keep running all session.")
 
 const string G6 = "6 · DISPLAY"
-float  ivMin  = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = G6)
+float  ivMin  = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = G6, display = display.none)
 bool   ivLow  = input.bool(false, "Also mark lower-scoring entries", group = G6)
 bool   ivHud  = input.bool(true, "Dashboard", inline = "h", group = G6)
-string ivHudP = input.string("Top right", "", options = ["Top right", "Middle right", "Bottom right", "Top left"], inline = "h", group = G6)
+string ivHudP = input.string("Top right", "", options = ["Top right", "Middle right", "Bottom right", "Top left"], inline = "h", group = G6, display = display.none)
 bool   ivBrf  = input.bool(true, "Intelligence brief", inline = "b", group = G6)
-string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Bottom right", "Top left", "Bottom center"], inline = "b", group = G6)
+string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Bottom right", "Top left", "Bottom center"], inline = "b", group = G6, display = display.none)
 bool   ivDia  = input.bool(false, "Diagnostics panel", group = G6, tooltip = "Shows how many candidates each model found, where they stopped, and what the engine is waiting for.")
-string ivSz   = input.string("Small", "Panel text size", options = ["Tiny", "Small", "Normal"], group = G6)
+string ivSz   = input.string("Small", "Panel text size", options = ["Tiny", "Small", "Normal"], group = G6, display = display.none)
 bool   ivBub  = input.bool(true, "Absorption bubbles", group = G6)
 bool   ivBubA = input.bool(false, "Aggression bubbles", group = G6, tooltip = "Heavy one-sided participation that has not been absorbed.")
 bool   ivBubT = input.bool(false, "Bubble detail text", group = G6)
@@ -1974,7 +1978,7 @@ bool   ivSwp  = input.bool(true, "Liquidity sweep marks", group = G6)
 bool   ivZon  = input.bool(true, "Reaction zones", group = G6)
 bool   ivGap  = input.bool(true, "FVG and iFVG zones", group = G6)
 bool   ivLvl  = input.bool(true, "Levels", group = G6)
-float  ivLvlR = input.float(8, "Level range (ATR)", minval = 1, group = G6, tooltip = "Draws only the levels within this many ATR of price.")
+float  ivLvlR = input.float(8, "Level range (ATR)", minval = 1, group = G6, tooltip = "Draws only the levels within this many ATR of price.", display = display.none)
 bool   ivVp   = input.bool(false, "Session volume profile", group = G6)
 bool   ivVwD  = input.bool(true, "Daily VWAP", group = G6)
 bool   ivVwB  = input.bool(true, "VWAP bands 1 to 3 SD", group = G6)
@@ -2189,7 +2193,7 @@ if barstate.islast and ivHud
     r := f_row(tHud, r, "15M confirmation", f_bias(HM), f_dCol(HM.trend), "Last closed 15M candle")
     r := f_row(tHud, r, "Execution", (X.trend > 0 ? "Bullish" : X.trend < 0 ? "Bearish" : "Neutral") + (X.dispR != 0 ? (X.dispR > 0 ? ", displacing up" : ", displacing down") : ""), f_dCol(X.trend), "Structure on this chart's timeframe")
     r := f_row(tHud, r, "Session", f_sesTxt(X.ses) + (INW ? " · my window" : ""), INW ? K_WHT : K_SIL, "New York time, daylight saving handled automatically")
-    r := f_row(tHud, r, "VWAP", X.vwSt + " · " + str.tostring(sdn, "+#.#;-#.#;0") + " SD", f_dCol(X.c > X.vwD ? 1 : -1), "Daily VWAP " + f_px(X.vwD) + "\nWeekly VWAP " + f_px(X.vwW))
+    r := f_row(tHud, r, "VWAP", X.vwSt + " · " + f_sgn(sdn) + " SD", f_dCol(X.c > X.vwD ? 1 : -1), "Daily VWAP " + f_px(X.vwD) + "\nWeekly VWAP " + f_px(X.vwW))
     r := f_row(tHud, r, "Est. CVD", X.cvdS > 0.25 ? "Rising" : X.cvdS < -0.25 ? "Falling" : "Flat", f_dCol(X.cvdS > 0.25 ? 1 : X.cvdS < -0.25 ? -1 : 0), "Estimated from intrabar price and volume. Not bid/ask executions.")
     r := f_row(tHud, r, "Buyer strength", f_gauge(X.prsB), X.prsB >= 55 ? K_EMR : K_SIL, "Estimated")
     r := f_row(tHud, r, "Seller strength", f_gauge(X.prsS), X.prsS >= 55 ? K_CRM : K_SIL, "Estimated")
@@ -2248,8 +2252,8 @@ if barstate.islast and ivDia
 //  message once, because each stage is entered once per unique setup ID.
 // ═════════════════════════════════════════════════════════════════════════════
 const string G8 = "8 · ALERTS"
-string alFmt = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = G8, tooltip = "Create one alert with each format if you want both your phone and Discord.")
-float  alMin = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = G8)
+string alFmt = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = G8, tooltip = "Create one alert with each format if you want both your phone and Discord.", display = display.none)
+float  alMin = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = G8, display = display.none)
 bool   alEnt = input.bool(true, "Entry confirmed", group = G8)
 bool   alArm = input.bool(false, "Setup armed", group = G8)
 bool   alDev = input.bool(false, "Setup developing", group = G8)

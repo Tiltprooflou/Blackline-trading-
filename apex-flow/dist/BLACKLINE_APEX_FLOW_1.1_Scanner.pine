@@ -15,13 +15,13 @@ indicator("BLACKLINE APEX FLOW 1.1 · Scanner", "APEX SCAN", overlay = true, max
 const string TZ = "America/New_York"
 
 const string G1 = "1 · ENGINE"
-string iSens   = input.string("Balanced", "Signal sensitivity", options = ["Selective", "Balanced", "Aggressive"], group = G1, tooltip = "Scales every participation and displacement threshold together. Selective = fewer, stronger events. Aggressive = more events.")
-string iConf   = input.string("Balanced", "Confirmation style", options = ["Early", "Balanced", "Strict"], group = G1, tooltip = "Early: entry when the setup arms.\nBalanced: entry at the zone, or on the first retracement that holds.\nStrict: always waits for a retracement, and arming needs displacement or a structure break.")
-string iDelta  = input.string("Statistical (BVC)", "Delta estimator", options = ["Statistical (BVC)", "Candle direction", "Close location"], group = G1, tooltip = "How intrabar volume is split into buyers and sellers. All three are ESTIMATES. TradingView Essential does not provide bid/ask executions.")
-string iLtf    = input.timeframe("1", "Intrabar timeframe", group = G1, tooltip = "1 minute is the finest timeframe on Essential.")
-int    iPiv    = input.int(3, "Swing strength (bars)", minval = 2, maxval = 10, group = G1)
-int    iAcc    = input.int(4, "Closes beyond a level = acceptance", minval = 2, maxval = 12, group = G1)
-int    iExp    = input.int(24, "Setup expiry before entry (bars)", minval = 6, maxval = 120, group = G1, tooltip = "How long the underlying thesis stays valid while it waits for confirmation.")
+string iSens   = input.string("Balanced", "Signal sensitivity", options = ["Selective", "Balanced", "Aggressive"], group = G1, tooltip = "Scales every participation and displacement threshold together. Selective = fewer, stronger events. Aggressive = more events.", display = display.none)
+string iConf   = input.string("Balanced", "Confirmation style", options = ["Early", "Balanced", "Strict"], group = G1, tooltip = "Early: entry when the setup arms.\nBalanced: entry at the zone, or on the first retracement that holds.\nStrict: always waits for a retracement, and arming needs displacement or a structure break.", display = display.none)
+string iDelta  = input.string("Statistical (BVC)", "Delta estimator", options = ["Statistical (BVC)", "Candle direction", "Close location"], group = G1, tooltip = "How intrabar volume is split into buyers and sellers. All three are ESTIMATES. TradingView Essential does not provide bid/ask executions.", display = display.none)
+string iLtf    = input.timeframe("1", "Intrabar timeframe", group = G1, tooltip = "1 minute is the finest timeframe on Essential.", display = display.none)
+int    iPiv    = input.int(3, "Swing strength (bars)", minval = 2, maxval = 10, group = G1, display = display.none)
+int    iAcc    = input.int(4, "Closes beyond a level = acceptance", minval = 2, maxval = 12, group = G1, display = display.none)
+int    iExp    = input.int(24, "Setup expiry before entry (bars)", minval = 6, maxval = 120, group = G1, tooltip = "How long the underlying thesis stays valid while it waits for confirmation.", display = display.none)
 
 const string G2 = "2 · ENTRY MODELS"
 bool iM1  = input.bool(true, "01 Absorption Reversal", group = G2)
@@ -34,22 +34,22 @@ bool iM7  = input.bool(true, "07 Failed Auction Reversal", group = G2)
 bool iM8  = input.bool(true, "08 Liquidity Sweep Continuation", group = G2, tooltip = "Model 05 (Liquidity Wall Reaction) needs genuine market depth. Pine Script has no depth feed, so it is disabled rather than imitated.")
 
 const string G3 = "3 · SCORING WEIGHTS"
-float iW1 = input.float(15, "Market regime alignment", minval = 0, group = G3)
-float iW2 = input.float(10, "Higher timeframe context", minval = 0, group = G3)
-float iW3 = input.float(15, "Significant price location", minval = 0, group = G3)
-float iW4 = input.float(10, "Liquidity interaction", minval = 0, group = G3)
-float iW5 = input.float(20, "Order flow evidence", minval = 0, group = G3)
-float iW6 = input.float(15, "Aggression confirmation", minval = 0, group = G3)
-float iW7 = input.float(10, "Market structure confirmation", minval = 0, group = G3)
-float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, tooltip = "If the weights do not add to 100 the total is rescaled to 100. No risk, stop, target or R:R term exists in the score.")
+float iW1 = input.float(15, "Market regime alignment", minval = 0, group = G3, display = display.none)
+float iW2 = input.float(10, "Higher timeframe context", minval = 0, group = G3, display = display.none)
+float iW3 = input.float(15, "Significant price location", minval = 0, group = G3, display = display.none)
+float iW4 = input.float(10, "Liquidity interaction", minval = 0, group = G3, display = display.none)
+float iW5 = input.float(20, "Order flow evidence", minval = 0, group = G3, display = display.none)
+float iW6 = input.float(15, "Aggression confirmation", minval = 0, group = G3, display = display.none)
+float iW7 = input.float(10, "Market structure confirmation", minval = 0, group = G3, display = display.none)
+float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, tooltip = "If the weights do not add to 100 the total is rescaled to 100. No risk, stop, target or R:R term exists in the score.", display = display.none)
 
 const string G4 = "4 · VALUE & OPTIONS CONTEXT"
-float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4)
+float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4, display = display.none)
 bool   iOpt  = input.bool(false, "Use my options levels", group = G4, tooltip = "Pine has no options-positioning feed. Paste levels from your own provider, converted to futures prices. Left off, options context reads N/A.")
-string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4)
-string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4)
-string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4)
-string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4)
+string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4, display = display.none)
+string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4, display = display.none)
+string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4, display = display.none)
+string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4, display = display.none)
 
 float SENS   = iSens == "Selective" ? 1.2 : iSens == "Aggressive" ? 0.8 : 1.0
 int   DMODE  = iDelta == "Statistical (BVC)" ? 0 : iDelta == "Candle direction" ? 1 : 2
@@ -1749,16 +1749,16 @@ f_best(Eng e, int bi, float minS) =>
 //  SCANNER FEEDS — each instrument is evaluated on its last CLOSED bar
 // ═════════════════════════════════════════════════════════════════════════════
 const string GS = "5 · INSTRUMENTS"
-string iS1 = input.symbol("CME_MINI:NQ1!", "Instrument 1", group = GS)
-string iS2 = input.symbol("CME_MINI:ES1!", "Instrument 2", group = GS)
-string iS3 = input.symbol("CBOT_MINI:YM1!", "Instrument 3", group = GS)
-string iS4 = input.symbol("COMEX:GC1!", "Instrument 4", group = GS)
+string iS1 = input.symbol("CME_MINI:NQ1!", "Instrument 1", group = GS, display = display.none)
+string iS2 = input.symbol("CME_MINI:ES1!", "Instrument 2", group = GS, display = display.none)
+string iS3 = input.symbol("CBOT_MINI:YM1!", "Instrument 3", group = GS, display = display.none)
+string iS4 = input.symbol("COMEX:GC1!", "Instrument 4", group = GS, display = display.none)
 const string GA = "6 · SCANNER ALERTS & DISPLAY"
-float  sMinD = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = GA)
-float  sMinA = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = GA)
+float  sMinD = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = GA, display = display.none)
+float  sMinA = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = GA, display = display.none)
 bool   sAl   = input.bool(true, "Alert on confirmed entries", group = GA)
-string sFmt  = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = GA)
-string sPos  = input.string("Top right", "Panel position", options = ["Top right", "Middle center", "Bottom right"], group = GA)
+string sFmt  = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = GA, display = display.none)
+string sPos  = input.string("Top right", "Panel position", options = ["Top right", "Middle center", "Bottom right"], group = GA, display = display.none)
 
 if timeframe.in_seconds() > 900 or not timeframe.isintraday
     runtime.error("APEX FLOW Scanner runs on 1 to 15 minute charts. Use a 5 minute chart of any CME index future.")

@@ -2,16 +2,16 @@
 //  SCANNER FEEDS — each instrument is evaluated on its last CLOSED bar
 // ═════════════════════════════════════════════════════════════════════════════
 const string GS = "5 · INSTRUMENTS"
-string iS1 = input.symbol("CME_MINI:NQ1!", "Instrument 1", group = GS)
-string iS2 = input.symbol("CME_MINI:ES1!", "Instrument 2", group = GS)
-string iS3 = input.symbol("CBOT_MINI:YM1!", "Instrument 3", group = GS)
-string iS4 = input.symbol("COMEX:GC1!", "Instrument 4", group = GS)
+string iS1 = input.symbol("CME_MINI:NQ1!", "Instrument 1", group = GS, display = display.none)
+string iS2 = input.symbol("CME_MINI:ES1!", "Instrument 2", group = GS, display = display.none)
+string iS3 = input.symbol("CBOT_MINI:YM1!", "Instrument 3", group = GS, display = display.none)
+string iS4 = input.symbol("COMEX:GC1!", "Instrument 4", group = GS, display = display.none)
 const string GA = "6 · SCANNER ALERTS & DISPLAY"
-float  sMinD = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = GA)
-float  sMinA = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = GA)
+float  sMinD = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = GA, display = display.none)
+float  sMinA = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = GA, display = display.none)
 bool   sAl   = input.bool(true, "Alert on confirmed entries", group = GA)
-string sFmt  = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = GA)
-string sPos  = input.string("Top right", "Panel position", options = ["Top right", "Middle center", "Bottom right"], group = GA)
+string sFmt  = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = GA, display = display.none)
+string sPos  = input.string("Top right", "Panel position", options = ["Top right", "Middle center", "Bottom right"], group = GA, display = display.none)
 
 if timeframe.in_seconds() > 900 or not timeframe.isintraday
     runtime.error("APEX FLOW Scanner runs on 1 to 15 minute charts. Use a 5 minute chart of any CME index future.")

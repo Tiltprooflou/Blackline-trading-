@@ -21,9 +21,12 @@ export function aggregate(m1, mins) {
   }
   return m1.cache[mins] = o;
 }
+// The patterns TradingView documents: # and 0 digits, one comma rule, decimals, a trailing %.
+export const numFmt = f => ['format.mintick', 'format.percent', 'format.volume'].includes(f) || /^[#0,]*[#0](\.[#0]+)?%?$/.test(f);
 export function fmtNum(x, f, tick) {
   if (isNa(x)) return 'NaN'; if (typeof x === 'boolean') return String(x);
   if (f === undefined) return String(+(+x).toFixed(10)); if (f === 'format.mintick') { const d = (String(tick).split('.')[1] ?? '').length; return (Math.round(x / tick) * tick).toFixed(d); }
+  if (!numFmt(f)) throw new Error(`RE10050 incorrect format used in str.tostring(): "${f}"`);
   const parts = f.split(';'); let p = parts[0]; if (parts.length > 1) { if (x < 0) { p = parts[1]; x = -x; const r = one(x, p.replace(/^[+-]/, '')); return (p[0] === '-' ? '-' : '') + r; } if (x === 0 && parts[2] !== undefined) return parts[2]; }
   const sg = /^\+/.test(p) ? '+' : ''; return sg + one(x, p.replace(/^\+/, ''));
   function one(v, q) { const m = /^([#0,]*)(?:\.([#0]*))?(.*)$/.exec(q); const fd = m[2] ?? ''; const min = (fd.match(/0/g) ?? []).length; let s = Math.abs(v).toFixed(fd.length); if (fd.length) { let [a, b] = s.split('.'); while (b.length > min && b.endsWith('0')) b = b.slice(0, -1); s = b ? a + '.' + b : a; } return (v < 0 && +s !== 0 ? '-' : '') + s + m[3]; }

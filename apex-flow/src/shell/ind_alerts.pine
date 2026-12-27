@@ -4,8 +4,8 @@
 //  message once, because each stage is entered once per unique setup ID.
 // ═════════════════════════════════════════════════════════════════════════════
 const string G8 = "8 · ALERTS"
-string alFmt = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = G8, tooltip = "Create one alert with each format if you want both your phone and Discord.")
-float  alMin = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = G8)
+string alFmt = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = G8, tooltip = "Create one alert with each format if you want both your phone and Discord.", display = display.none)
+float  alMin = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = G8, display = display.none)
 bool   alEnt = input.bool(true, "Entry confirmed", group = G8)
 bool   alArm = input.bool(false, "Setup armed", group = G8)
 bool   alDev = input.bool(false, "Setup developing", group = G8)

@@ -3,16 +3,16 @@
 //  Downstream of the engine. Nothing here can change a signal.
 // ═════════════════════════════════════════════════════════════════════════════
 const string S1 = "9 · SIMULATION (does not affect signals)"
-float  sMin   = input.float(80, "Minimum technical score to record", minval = 0, maxval = 100, group = S1)
-int    sBuf   = input.int(2, "Stop buffer beyond invalidation (ticks)", minval = 0, group = S1)
-string sExit  = input.string("2R", "Exit used for Strategy Tester orders", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1)
-int    sHold  = input.int(24, "Time exit (bars)", minval = 2, maxval = 300, group = S1)
-int    sMax   = input.int(96, "Maximum holding period, all exits (bars)", minval = 6, maxval = 500, group = S1)
-float  sCom   = input.float(4.5, "Ledger commission, round turn ($ per contract)", minval = 0, group = S1)
-float  sSlip  = input.float(2, "Ledger slippage per side (ticks)", minval = 0, group = S1)
-int    sSplit = input.time(timestamp("2026-10-01T00:00:00"), "Out-of-sample begins", group = S1, tooltip = "Tune settings only on data before this date. Judge them only on data after it.")
-string sView  = input.string("Exit comparison", "Results table", options = ["Exit comparison", "By model", "By session", "By regime", "By score", "In vs out of sample"], group = S1)
-string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1)
+float  sMin   = input.float(80, "Minimum technical score to record", minval = 0, maxval = 100, group = S1, display = display.none)
+int    sBuf   = input.int(2, "Stop buffer beyond invalidation (ticks)", minval = 0, group = S1, display = display.none)
+string sExit  = input.string("2R", "Exit used for Strategy Tester orders", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1, display = display.none)
+int    sHold  = input.int(24, "Time exit (bars)", minval = 2, maxval = 300, group = S1, display = display.none)
+int    sMax   = input.int(96, "Maximum holding period, all exits (bars)", minval = 6, maxval = 500, group = S1, display = display.none)
+float  sCom   = input.float(4.5, "Ledger commission, round turn ($ per contract)", minval = 0, group = S1, display = display.none)
+float  sSlip  = input.float(2, "Ledger slippage per side (ticks)", minval = 0, group = S1, display = display.none)
+int    sSplit = input.time(timestamp("2026-10-01T00:00:00"), "Out-of-sample begins", group = S1, tooltip = "Tune settings only on data before this date. Judge them only on data after it.", display = display.none)
+string sView  = input.string("Exit comparison", "Results table", options = ["Exit comparison", "By model", "By session", "By regime", "By score", "In vs out of sample"], group = S1, display = display.none)
+string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1, display = display.none)
 bool   sOrd   = input.bool(true, "Place Strategy Tester orders", group = S1)
 
 type Rec

@@ -13,6 +13,10 @@ const color K_AMB  = #F5A524
 
 f_px(float p) => na(p) ? "n/a" : str.tostring(p, format.mintick)
 f_n1(float v) => na(v) ? "n/a" : str.tostring(v, "#.#")
+// Pine formats have no "+" sign option, so the sign is added here.
+f_sgn(float v) =>
+    float q = math.round(nz(v) * 10.0) / 10.0
+    q == 0 ? "0" : (q > 0 ? "+" : "") + str.tostring(q, "#.#")
 f_kfm(float v) => math.abs(v) >= 1000000 ? str.tostring(v / 1000000.0, "#.##") + "M" : math.abs(v) >= 1000 ? str.tostring(v / 1000.0, "#.#") + "K" : str.tostring(v, "#")
 f_dCol(int d) => d > 0 ? K_EMR : d < 0 ? K_CRM : K_SIL
 f_ago(int n) => n <= 0 ? "now" : n == 1 ? "1 bar ago" : str.tostring(n) + " bars ago"
