@@ -9,7 +9,7 @@
 //
 //  GENERATED FILE — edit src/ and run: node tools/build.mjs
 // ═════════════════════════════════════════════════════════════════════════════
-strategy("BLACKLINE APEX FLOW 1.1 · Research", "APEX FLOW Research", overlay = true, max_bars_back = 500, initial_capital = 250000, default_qty_type = strategy.fixed, default_qty_value = 1, pyramiding = 0, commission_type = strategy.commission.cash_per_contract, commission_value = 2.25, slippage = 2, margin_long = 5, margin_short = 5, process_orders_on_close = false)
+strategy("BLACKLINE APEX FLOW 1.1 · Research", "APEX TEST", overlay = true, max_bars_back = 500, initial_capital = 250000, default_qty_type = strategy.fixed, default_qty_value = 1, pyramiding = 0, commission_type = strategy.commission.cash_per_contract, commission_value = 2.25, slippage = 2, margin_long = 5, margin_short = 5, process_orders_on_close = false)
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  SECTION A · ENGINE INPUTS  (technical only — nothing here concerns risk)

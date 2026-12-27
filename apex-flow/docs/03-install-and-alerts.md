@@ -3,11 +3,10 @@
 ## Install the Indicator (3 minutes)
 
 1. Open a **5-minute** chart of `CME_MINI:NQ1!`, `CME_MINI:ES1!`, `CBOT_MINI:YM1!` or `COMEX:GC1!`. Micros work too.
-2. Open **Pine Editor** at the bottom of TradingView. Choose **Create new → Indicator**.
-3. Delete **every line** of TradingView's starter code. Paste the whole Indicator file. Then scroll to the bottom: the last line of code must start with `alertcondition`. If you see `is subject to the terms` or `plot(close)` below it, that is leftover starter code. Delete it.
+2. Open **Pine Editor** and choose **Create new → Indicator**. TradingView fills in a few lines of starter code.
+3. **Empty the editor first**, then paste the whole Indicator file. On a phone, tap after `plot(close)` and hold backspace until nothing is left. On a computer, select all and delete. After pasting, the last line of code must start with `alertcondition`, with nothing below it. The error `"is" cannot be used as a variable or function name` means starter code was left behind.
 4. Press **Save**, then **Add to chart**.
 5. In chart settings, turn on **extended (electronic) trading hours**. Without the overnight session, the Asia, London and overnight levels stay empty.
-
 6. Give the dashboard room so it never covers the newest candles: **chart settings → Canvas → Margins → Right**, and set it to about 40 bars. You can also move or hide each panel in the indicator's settings.
 
 Do the same for the Scanner on any one 5-minute CME chart. The Research strategy is also pasted the same way, on its own chart layout.
@@ -35,7 +34,7 @@ If nothing is happening, turn on **Diagnostics panel**. It shows what each model
 ## Phone alerts
 
 1. Click **Alert** (or press Alt + A).
-2. **Condition:** `APEX FLOW 1.1`, then **Any alert() function call**.
+2. **Condition:** `APEX FLOW`, then **Any alert() function call**.
 3. **Expiration:** the longest your plan allows. Put a reminder in your calendar to renew it.
 4. **Notifications:** turn on **Notify in app**.
 5. Create.

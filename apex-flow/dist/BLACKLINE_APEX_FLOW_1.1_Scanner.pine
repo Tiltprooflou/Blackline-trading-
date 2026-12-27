@@ -7,7 +7,7 @@
 //
 //  GENERATED FILE — edit src/ and run: node tools/build.mjs
 // ═════════════════════════════════════════════════════════════════════════════
-indicator("BLACKLINE APEX FLOW 1.1 · Scanner", "APEX FLOW Scanner", overlay = true, max_bars_back = 500, calc_bars_count = 3000)
+indicator("BLACKLINE APEX FLOW 1.1 · Scanner", "APEX SCAN", overlay = true, max_bars_back = 500, calc_bars_count = 3000)
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  SECTION A · ENGINE INPUTS  (technical only — nothing here concerns risk)

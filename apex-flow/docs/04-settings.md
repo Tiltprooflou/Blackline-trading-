@@ -104,7 +104,7 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Reaction zones | On | On, Off |  |
 | FVG and iFVG zones | On | On, Off |  |
 | Levels | On | On, Off |  |
-| within ATR | 8 | min 1 |  |
+| Level range (ATR) | 8 | min 1 | Draws only the levels within this many ATR of price. |
 | Session volume profile | Off | On, Off |  |
 | Daily VWAP | On | On, Off |  |
 | VWAP bands 1 to 3 SD | On | On, Off |  |

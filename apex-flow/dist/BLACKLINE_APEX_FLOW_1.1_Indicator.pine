@@ -9,7 +9,7 @@
 //
 //  GENERATED FILE — edit src/ and run: node tools/build.mjs
 // ═════════════════════════════════════════════════════════════════════════════
-indicator("BLACKLINE APEX FLOW 1.1", "APEX FLOW 1.1", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, max_bars_back = 500, calc_bars_count = 8000)
+indicator("BLACKLINE APEX FLOW 1.1", "APEX FLOW", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, max_bars_back = 500, calc_bars_count = 8000)
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  SECTION A · ENGINE INPUTS  (technical only — nothing here concerns risk)
@@ -1973,8 +1973,8 @@ bool   ivExh  = input.bool(true, "Exhaustion and trap marks", group = G6)
 bool   ivSwp  = input.bool(true, "Liquidity sweep marks", group = G6)
 bool   ivZon  = input.bool(true, "Reaction zones", group = G6)
 bool   ivGap  = input.bool(true, "FVG and iFVG zones", group = G6)
-bool   ivLvl  = input.bool(true, "Levels", inline = "l", group = G6)
-float  ivLvlR = input.float(8, "within ATR", minval = 1, inline = "l", group = G6)
+bool   ivLvl  = input.bool(true, "Levels", group = G6)
+float  ivLvlR = input.float(8, "Level range (ATR)", minval = 1, group = G6, tooltip = "Draws only the levels within this many ATR of price.")
 bool   ivVp   = input.bool(false, "Session volume profile", group = G6)
 bool   ivVwD  = input.bool(true, "Daily VWAP", group = G6)
 bool   ivVwB  = input.bool(true, "VWAP bands 1 to 3 SD", group = G6)
