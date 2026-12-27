@@ -1,0 +1,42 @@
+{
+ "asOf": "2026-12-27",
+ "note": "Monthly and quarterly series were retrieved on 2026-12-27 and may include later revisions. They are not point-in-time vintages, so they must not be used to test a forecast as if it had been made earlier. Items marked reported were read from a search result page on the same day: official means the publisher's own page, secondary means a news report.",
+ "oracle": "Tight money is the main fact: three central banks raised rates in December and the ten-year yields more than 5%. Growth was strong in the third quarter but monthly data has gone flat. That is a headwind for stocks, heaviest on NQ, and gold faces a strong dollar. This is background for the desks, not a signal to trade.",
+ "months": ["2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"],
+ "series": {
+  "cpi": {"name":"Consumer price index","unit":"index","publisher":"BLS","v":[326.588,327.46,330.293,332.407,333.979,332.568,332.813,334.131,336.298,337.476,337.196]},
+  "funds": {"name":"Federal funds rate, monthly average","unit":"%","publisher":"Federal Reserve","v":[3.64,3.64,3.64,3.64,3.63,3.63,3.63,3.63,3.75,3.88,3.88]},
+  "payroll": {"name":"Nonfarm payrolls","unit":"thousand","publisher":"BLS","v":[158592,158436,158650,158798,158861,158892,158882,159068,159071,159215,159209]},
+  "unemp": {"name":"Unemployment rate","unit":"%","publisher":"BLS","v":[4.3,4.4,4.3,4.3,4.3,4.2,4.1,4.1,4.2,4.1,4.0]},
+  "retail": {"name":"Retail sales","unit":"$ million","publisher":"Census Bureau","v":[614871,620373,631907,635221,641883,642793,639263,648652,653746,655392,654679]},
+  "ip": {"name":"Industrial production","unit":"index","publisher":"Federal Reserve","v":[100.3329,101.0208,101.1593,101.6393,101.7781,101.9524,102.2517,102.236,102.8173,102.4152,102.2902]},
+  "sent": {"name":"Consumer sentiment","unit":"index","publisher":"University of Michigan","v":[56.4,56.6,53.3,49.8,44.8,49.5,55.2,51.7,48.1,48.0,51.5]},
+  "starts": {"name":"Housing starts","unit":"thousand, annual rate","publisher":"Census Bureau","v":[1385,1346,1522,1414,1182,1439,1369,1280,1197,1282,1191]},
+  "recprob": {"name":"Smoothed recession probability","unit":"%","publisher":"Chauvet and Piger","v":[0.12,0.04,0,0.08,0.18,0.08,0.12,0.14,0.18,1.18]},
+  "trade": {"name":"Trade balance","unit":"$ million","publisher":"BEA and Census Bureau","v":[-52670,-52500,-53657,-56224,-75817,-71905,-88827,-105341,-104535,-120267]}
+ },
+ "gdp": {"name":"Real GDP","unit":"$ billion, annual rate","publisher":"BEA","q":["2026Q1","2026Q2","2026Q3"],"v":[24274.383,24408.011,24663.36]},
+ "claims": {"name":"Initial jobless claims","unit":"thousand","publisher":"Department of Labor","weeks":["2026-10-03","2026-10-10","2026-10-17","2026-10-24","2026-10-31","2026-11-07","2026-11-14","2026-11-21","2026-11-28","2026-12-05","2026-12-12","2026-12-19"],"v":[198,200,195,195,191,202,202,191,181,195,181,181]},
+ "mortgage": {"name":"30-year mortgage rate","unit":"%","publisher":"Freddie Mac","dates":["2026-08-06","2026-09-03","2026-10-01","2026-10-15","2026-11-05","2026-11-25","2026-12-03","2026-12-10","2026-12-17","2026-12-24"],"v":[6.69,6.71,7.28,7.40,7.18,7.21,7.21,7.23,7.15,7.21]},
+ "curve": {"name":"Treasury yields","unit":"%","publisher":"US Treasury","2026-09-28":{"3m":4.28,"2y":4.92,"10y":5.24,"30y":5.56},"2026-12-24":{"1m":4.35,"3m":4.46,"6m":4.66,"1y":4.77,"2y":4.85,"5y":4.86,"10y":5.04,"30y":5.43},"high10":{"date":"2026-10-05","v":5.31}},
+ "market": {"date":"2026-12-24","brent":{"v":87.99,"lo":59.45,"hi":126.1},"gold":{"v":3651.5,"lo":3425.2,"hi":5626.8},"vix":14.82,"es":7490.25},
+ "reported": {
+  "fomc": {"name":"Federal funds target range","v":[4.0,4.25],"unit":"%","date":"2026-12-09","text":"Raised by a quarter point, 12 to 0. Median projection for the end of 2027 is 4.6%.","kind":"official","url":"https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"},
+  "ecb": {"name":"ECB deposit rate","v":2.75,"unit":"%","date":"2026-12-17","text":"Raised by a quarter point, effective 23 December. Staff raised 2027 inflation to 3.1%.","kind":"official","url":"https://www.bancaditalia.it/media/bce-comunicati/documenti/2026/ecb-mp261217-en.pdf"},
+  "boj": {"name":"Bank of Japan policy rate","v":1.5,"unit":"%","date":"2026-12-18","text":"Raised by a quarter point, 7 to 2. The highest since 1995.","kind":"official","url":"https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf"},
+  "hy": {"name":"High-yield bond spread","v":3.58,"unit":"%","date":"2026-12-22","prior":[{"date":"2026-08-25","v":2.70},{"date":"2026-12-16","v":3.89}],"text":"Wider than 2.70% in August, narrower than 3.89% on 16 December.","kind":"official","url":"https://fred.stlouisfed.org/series/BAMLH0A0HYM2"},
+  "sloos": {"name":"Banks tightening business loans, large firms","v":1.7,"unit":"net %","date":"2026-11-02","text":"Basically unchanged for large firms, modestly tighter for small ones at 5.1%.","kind":"secondary","url":"https://pro.thestreet.com/market-commentary/bank-business-loan-demand-falls-despite-surging-equipment-spending"},
+  "reserves": {"name":"Bank reserves at the Fed","v":2.996,"unit":"$ trillion","date":"2026-12-16","text":"About $2.91 trillion on 2 December and $3.04 trillion on 9 December.","kind":"official","url":"https://www.federalreserve.gov/releases/h41/20261217/"},
+  "unreal": {"name":"Unrealised bank securities losses","v":325.1,"unit":"$ billion","date":"2026-03-31","text":"First quarter 2026. A news report says third-quarter losses rose almost 45% from a year earlier.","kind":"official","url":"https://www.fdic.gov/fdic-quarterly-banking-profile-first-quarter-2026.pdf"},
+  "nco": {"name":"Net loan charge-off rate","v":0.59,"unit":"%","date":"2026-03-31","text":"First quarter 2026, down four basis points. The third-quarter figure was not found.","kind":"official","url":"https://www.fdic.gov/fdic-quarterly-banking-profile-first-quarter-2026.pdf"},
+  "deficit": {"name":"Federal deficit, fiscal 2026","v":2.0,"unit":"$ trillion","date":"2026-11-09","text":"Up about 12% on fiscal 2025. Interest on the public debt rose 11%.","kind":"official","url":"https://www.cbo.gov/publication/61986"},
+  "dxy": {"name":"US dollar index","v":106.1,"unit":"index","date":"2026-12-24","text":"Two reports give 106.05 and 106.13, up about 8% this year. Not a verified close.","kind":"secondary","url":"https://www.globalbankingandfinance.com/dollar-eyes-best-year-since-2022-yuan-rises-trade-truce/"},
+  "gpr": {"name":"Geopolitical risk index","v":330,"unit":"index","date":"2026-03-31","text":"March 2026, revised from 297, the sixth-highest month on record. The November figure was not found.","kind":"secondary","url":"https://datahub.io/core/geopolitical-risk-index"}
+ },
+ "calendar": [
+  {"id":"jobs-dec","name":"Employment Situation for December","date":"2027-01-08","time":"08:30","source":"https://www.bls.gov/schedule/2027/01_sched.htm"},
+  {"id":"cpi-dec","name":"Consumer price index for December","date":"2027-01-13","time":"08:30","source":"https://www.bls.gov/schedule/2027/01_sched.htm"},
+  {"id":"fomc-jan","name":"FOMC decision","date":"2027-01-27","time":"14:00","source":"https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm"},
+  {"id":"ecb-feb","name":"ECB decision","date":"2027-02-04","time":"08:15","source":"https://stockanalysis.com/news/ecb-raises-rates-december-2026/"}
+ ]
+}

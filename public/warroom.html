@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>War Room · Blackline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/intel/ui/style.css">
+</head>
+<body>
+<header class="top" id="top"></header>
+<div id="app" class="inapp"><p style="padding:24px">Opening the floor…</p></div>
+<script src="/js/site.js"></script>
+<script>window.INTEL_API = true; BL.api('/api/me').then((r) => BL.top(r.user, '/warroom'));</script>
+<script type="module">
+import { shell } from '/intel/ui/shell.js'; import { boot } from '/intel/ui/app.js';
+const app = document.getElementById('app'), fit = () => app.style.setProperty('--hd', document.getElementById('top').offsetHeight + 'px'); new ResizeObserver(fit).observe(document.getElementById('top')); fit(); shell(app, false); boot();
+</script>
+</body>
+</html>

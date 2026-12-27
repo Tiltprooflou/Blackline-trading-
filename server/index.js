@@ -10,6 +10,7 @@ import * as comps from './comps.js';
 import * as bots from './bots.js';
 import { post, feed } from './activity.js';
 import * as co from './coalition.js';
+import { intel, startSchedule } from './intel.js';
 import { hashPassword, checkPassword, userFromCookie, startSession, endSession, limited } from './auth.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -25,6 +26,7 @@ app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' });
   next();
 });
+app.use('/api/intel', express.json({ limit: '64kb' })); // a sealed War Room is larger than a form
 app.use(express.json({ limit: '10kb' }));
 app.use('/api', (req, res, next) => {
   if (req.method === 'POST' && !req.is('application/json')) return res.status(415).json({ ok: false, msg: 'Send JSON.' });
@@ -35,6 +37,8 @@ app.use('/api', (req, res, next) => {
 const needUser = (req, res, next) => (req.user ? next() : res.status(401).json({ ok: false, msg: 'Log in first.' }));
 const me = (u) => (u ? { id: u.id, handle: u.handle, division: u.division, divisionName: DIVISIONS[u.division], coach: co.isCoach(u) } : null);
 const idOf = (req) => Number(req.params.id) || 0;
+
+app.use('/api/intel', intel);
 
 // ---- accounts -----------------------------------------------------------------
 app.get('/api/me', (req, res) => res.json({ user: me(req.user) }));
@@ -220,3 +224,4 @@ process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
 server.listen(PORT, () => console.log(`Blackline running on http://localhost:${PORT}`));
+if (startSchedule()) console.log('Intelligence schedule is on. It prepares reports and cannot place orders.');
