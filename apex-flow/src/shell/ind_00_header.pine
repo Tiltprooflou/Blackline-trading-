@@ -1,0 +1,12 @@
+//@version=6
+// ═════════════════════════════════════════════════════════════════════════════
+//  BLACKLINE APEX FLOW 1.1 · INDICATOR
+//  Order Flow Intelligence & Opportunity Detection System
+//  BLACKLINE Trading Coalition
+//
+//  The scanner identifies the opportunity. The trader makes the decision.
+//  Decision support only. No orders are placed. Order flow values are estimates.
+//
+//  GENERATED FILE — edit src/ and run: node tools/build.mjs
+// ═════════════════════════════════════════════════════════════════════════════
+indicator("BLACKLINE APEX FLOW 1.1", "APEX FLOW 1.1", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500, max_bars_back = 500, calc_bars_count = 8000)

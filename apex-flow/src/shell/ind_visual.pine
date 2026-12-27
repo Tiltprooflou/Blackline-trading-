@@ -1,0 +1,295 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION H · INTERFACE
+// ═════════════════════════════════════════════════════════════════════════════
+const string G5 = "5 · SESSIONS (informational)"
+bool   ivWin  = input.bool(true, "Shade my observation windows", group = G5)
+string ivW1   = input.string("1950-2300", "Asia window (ET)", group = G5)
+string ivW2   = input.string("0200-0500", "London window (ET)", group = G5)
+string ivW3   = input.string("0950-1200", "New York window (ET)", group = G5)
+bool   iv10   = input.bool(true, "Mark 10:00 AM ET", group = G5)
+bool   ivOnly = input.bool(false, "Alert only inside my windows", group = G5, tooltip = "Off by default. Affects notifications only. Detection, scoring and the dashboard keep running all session.")
+
+const string G6 = "6 · DISPLAY"
+float  ivMin  = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = G6)
+bool   ivLow  = input.bool(false, "Also mark lower-scoring entries", group = G6)
+bool   ivHud  = input.bool(true, "Dashboard", inline = "h", group = G6)
+string ivHudP = input.string("Top right", "", options = ["Top right", "Middle right", "Bottom right", "Top left"], inline = "h", group = G6)
+bool   ivBrf  = input.bool(true, "Intelligence brief", inline = "b", group = G6)
+string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Bottom right", "Top left", "Bottom center"], inline = "b", group = G6)
+bool   ivDia  = input.bool(false, "Diagnostics panel", group = G6, tooltip = "Shows how many candidates each model found, where they stopped, and what the engine is waiting for.")
+string ivSz   = input.string("Small", "Panel text size", options = ["Tiny", "Small", "Normal"], group = G6)
+bool   ivBub  = input.bool(true, "Absorption bubbles", group = G6)
+bool   ivBubA = input.bool(false, "Aggression bubbles", group = G6, tooltip = "Heavy one-sided participation that has not been absorbed.")
+bool   ivBubT = input.bool(false, "Bubble detail text", group = G6)
+bool   ivExh  = input.bool(true, "Exhaustion and trap marks", group = G6)
+bool   ivSwp  = input.bool(true, "Liquidity sweep marks", group = G6)
+bool   ivZon  = input.bool(true, "Reaction zones", group = G6)
+bool   ivGap  = input.bool(true, "FVG and iFVG zones", group = G6)
+bool   ivLvl  = input.bool(true, "Levels", inline = "l", group = G6)
+float  ivLvlR = input.float(8, "within ATR", minval = 1, inline = "l", group = G6)
+bool   ivVp   = input.bool(false, "Session volume profile", group = G6)
+bool   ivVwD  = input.bool(true, "Daily VWAP", group = G6)
+bool   ivVwB  = input.bool(true, "VWAP bands 1 to 3 SD", group = G6)
+bool   ivVwW  = input.bool(false, "Weekly VWAP", group = G6)
+bool   ivVwS  = input.bool(false, "Session VWAP", group = G6)
+bool   ivVwA  = input.bool(false, "Anchored VWAP (from structure)", group = G6)
+
+f_inWin(string w, int m) =>
+    int a = int(nz(str.tonumber(str.substring(w, 0, 2)))) * 60 + int(nz(str.tonumber(str.substring(w, 2, 4))))
+    int b = int(nz(str.tonumber(str.substring(w, 5, 7)))) * 60 + int(nz(str.tonumber(str.substring(w, 7, 9))))
+    a <= b ? m >= a and m < b : m >= a or m < b
+
+bool W1 = str.length(ivW1) == 9 and f_inWin(ivW1, X.mins)
+bool W2 = str.length(ivW2) == 9 and f_inWin(ivW2, X.mins)
+bool W3 = str.length(ivW3) == 9 and f_inWin(ivW3, X.mins)
+bool INW = W1 or W2 or W3
+int  MNS = X.mins
+bool TEN = MNS >= 600 and nz(MNS[1], 600) < 600
+int  SAL = nz(ta.barssince(X.absL >= 0.45), 999)
+int  SAS = nz(ta.barssince(X.absS >= 0.45), 999)
+
+// ── VWAP plots ───────────────────────────────────────────────────────────────
+plot(ivVwD and not X.newD ? X.vwD : na, "Daily VWAP", K_WHT, 2, plot.style_linebr)
+plot(ivVwB and not X.newD ? X.vwD + X.sdD : na, "VWAP +1 SD", color.new(K_SIL, 70), 1, plot.style_linebr)
+plot(ivVwB and not X.newD ? X.vwD - X.sdD : na, "VWAP -1 SD", color.new(K_SIL, 70), 1, plot.style_linebr)
+plot(ivVwB and not X.newD ? X.vwD + 2.0 * X.sdD : na, "VWAP +2 SD", color.new(K_SIL, 50), 1, plot.style_linebr)
+plot(ivVwB and not X.newD ? X.vwD - 2.0 * X.sdD : na, "VWAP -2 SD", color.new(K_SIL, 50), 1, plot.style_linebr)
+plot(ivVwB and not X.newD ? X.vwD + 3.0 * X.sdD : na, "VWAP +3 SD", color.new(K_SIL, 35), 1, plot.style_linebr)
+plot(ivVwB and not X.newD ? X.vwD - 3.0 * X.sdD : na, "VWAP -3 SD", color.new(K_SIL, 35), 1, plot.style_linebr)
+plot(ivVwW and not X.newW ? X.vwW : na, "Weekly VWAP", K_AMB, 1, plot.style_linebr)
+plot(ivVwS and not X.newD ? X.vwS : na, "Session VWAP", color.new(K_WHT, 40), 1, plot.style_linebr)
+plot(ivVwA and not X.newD ? X.vwA : na, "Anchored VWAP", color.new(K_EMR, 20), 1, plot.style_linebr)
+bgcolor(ivWin and INW ? color.new(K_SIL, 95) : na, title = "Observation windows")
+bgcolor(iv10 and TEN ? color.new(K_AMB, 82) : na, title = "10:00 AM ET")
+
+// ── Event marks. Drawn once, on the closed bar that produced them. ───────────
+f_bub(int bi, float p, bool up, float pw, color col, string txt, string tip) =>
+    label.new(bi, p, txt, xloc.bar_index, yloc.price, color.new(col, 45), label.style_circle, K_WHT, int(math.round(7 + 17 * pw)), tooltip = tip)
+
+f_evTip(Ctx x, string cls, float pw) =>
+    cls + "\nVolume " + f_kfm(x.v) + "\nEst. delta " + f_kfm(x.delta) + "\nRelative volume " + str.tostring(x.relVol, "#.##") + "x\nPressure intensity " + str.tostring(pw * 100, "#") + "%\nStatus: awaiting confirmation from following bars"
+
+for v in E.evt
+    float off = 0.35 * X.atr
+    if v.kind == 3 and ivBub
+        string cls = v.dir > 0 ? "Seller absorption (estimated)" : "Buyer absorption (estimated)"
+        string txt = ivBubT ? f_kfm(X.v) + "\nΔe " + f_kfm(X.delta) + "\n" + str.tostring(X.relVol, "#.#") + "x" : ""
+        f_bub(bar_index, v.dir > 0 ? low - off : high + off, v.dir > 0, v.pw, v.dir > 0 ? K_CRM : K_EMR, txt, f_evTip(X, cls, v.pw))
+    if v.kind == 4 and ivExh
+        label.new(bar_index, v.dir > 0 ? low : high, "EXH", xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, K_AMB, size.small, tooltip = v.msg)
+    if v.kind == 5 and ivExh and v.pw >= 0.45
+        label.new(bar_index, v.dir > 0 ? low : high, "TRAP", xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, f_dCol(v.dir), size.small, tooltip = v.msg + "\nConcentration " + f_px(v.p2) + " to " + f_px(v.p1))
+    if v.kind == 2 and ivSwp and v.pw >= 0.5
+        line.new(bar_index - 1, v.p1, bar_index + 1, v.p1, xloc.bar_index, extend.none, f_dCol(v.dir), line.style_solid, 2)
+        label.new(bar_index, v.dir > 0 ? low : high, "×", xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, K_SIL, size.normal, tooltip = v.msg)
+if ivBubA and barstate.isconfirmed and math.abs(X.dInt) >= 1.8 and X.relVol >= 1.3 and X.absL == 0 and X.absS == 0
+    f_bub(bar_index, X.delta > 0 ? high + 0.35 * X.atr : low - 0.35 * X.atr, X.delta < 0, math.min(1.0, math.abs(X.dInt) / 4.0), color.new(X.delta > 0 ? K_EMR : K_CRM, 40), "", f_evTip(X, X.delta > 0 ? "Aggressive buying (estimated)" : "Aggressive selling (estimated)", math.min(1.0, math.abs(X.dInt) / 4.0)))
+
+// ── Entry marks and the optional advisory plan ───────────────────────────────
+var array<line>  pLn = array.new<line>()
+var array<label> pLb = array.new<label>()
+var array<float> pPx = array.new<float>()
+var int PBAR = -1000
+f_planLine(float p, string nm, color col, string sty) =>
+    if not na(p)
+        pLn.push(line.new(bar_index, p, bar_index + 18, p, xloc.bar_index, extend.none, col, sty, 1))
+        pPx.push(p)
+        pLb.push(label.new(bar_index + 18, p, nm + " " + f_px(p), xloc.bar_index, yloc.price, #00000000, label.style_label_left, col, size.small))
+    pLn.size()
+
+for v in E.evt
+    if v.kind == 8
+        Setup s = v.s
+        if s.score >= ivMin or ivLow
+            string g = f_grade(s.score)
+            color col = s.score >= ivMin ? f_dCol(s.dir) : K_DIM
+            string code = "0" + str.tostring(s.model) + (s.style == 1 ? "A" : s.style == 2 ? "B" : "")
+            string tip = f_modTxt(s.model, s.style) + " " + f_dirTxt(s.dir) + "\n" + s.id + "\n\n" + f_reason(s) + "\n\n" + f_quality(s) + "\n\nStrongest opposing argument: " + s.conTop + "\nLifecycle: " + s.trace
+            label.new(bar_index, s.dir > 0 ? low : high, code + "  " + g + " " + str.tostring(s.score, "#"), xloc.bar_index, s.dir > 0 ? yloc.belowbar : yloc.abovebar, s.score >= ivMin ? col : K_LINE, s.dir > 0 ? label.style_label_up : label.style_label_down, K_WHT, s.score >= ivMin ? size.normal : size.small, tooltip = tip)
+            if rkOn and s.score >= ivMin
+                Plan p = f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
+                while pLn.size() > 0
+                    line.delete(pLn.pop())
+                while pLb.size() > 0
+                    label.delete(pLb.pop())
+                pPx.clear()
+                PBAR := bar_index
+                f_planLine(p.entry, "Entry", K_WHT, line.style_solid)
+                f_planLine(p.stop, "Stop (advisory)", K_CRM, line.style_dashed)
+                f_planLine(p.t1, "TP1 " + p.n1, K_EMR, line.style_dashed)
+                f_planLine(p.t2, "TP2 " + p.n2, K_EMR, line.style_dashed)
+                f_planLine(p.t3, "TP3 " + p.n3, K_EMR, line.style_dashed)
+
+// ── Live overlay: rebuilt on the last bar from engine state ──────────────────
+var array<box>   oBx = array.new<box>()
+var array<line>  oLn = array.new<line>()
+var array<label> oLb = array.new<label>()
+var array<float> oPx = array.new<float>()
+var array<string> oNm = array.new<string>()
+var array<int>   oSd = array.new<int>()
+if barstate.islast
+    while oBx.size() > 0
+        box.delete(oBx.pop())
+    while oLn.size() > 0
+        line.delete(oLn.pop())
+    while oLb.size() > 0
+        label.delete(oLb.pop())
+    float reach = ivLvlR * X.atr
+    if ivZon and E.zones.size() > 0
+        for z in E.zones
+            if (z.kind == 1 or z.kind == 3) and math.abs(z.top - close) < reach
+                color zc = z.dir > 0 ? K_EMR : K_CRM
+                oBx.push(box.new(z.bornT, z.top, time, z.bot, color.new(zc, z.kind == 1 ? 55 : 75), 1, z.kind == 1 ? line.style_solid : line.style_dotted, extend.right, xloc.bar_time, color.new(zc, 88), z.kind == 1 ? "ABS" : "BRK", size.tiny, color.new(K_SIL, 30), text.align_right, text.align_center))
+    if ivGap and E.gaps.size() > 0
+        int shown = 0
+        for i = E.gaps.size() - 1 to 0
+            Gap g = E.gaps.get(i)
+            if shown < 5 and math.abs(g.top - close) < reach * 0.5 and (g.inv or bar_index - g.born < 60)
+                shown += 1
+                int dd = g.inv ? -g.dir : g.dir
+                color gc = g.inv ? K_AMB : K_SIL
+                oBx.push(box.new(g.bornT, g.top, time, g.bot, color.new(gc, g.inv ? 35 : 80), 1, g.inv ? line.style_dashed : line.style_dotted, extend.none, xloc.bar_time, color.new(gc, g.inv ? 86 : 93), g.inv ? (dd > 0 ? "iFVG support" : "iFVG resistance") : "", size.tiny, color.new(K_WHT, 25), text.align_right, text.align_center))
+    if ivLvl
+        oPx.clear()
+        oNm.clear()
+        oSd.clear()
+        for L in E.lv
+            if not na(L.p) and math.abs(L.p - close) <= reach and not (L.dyn and L.nm != "EQH" and L.nm != "EQL")
+                int at = -1
+                if oPx.size() > 0
+                    for i = 0 to oPx.size() - 1
+                        if math.abs(oPx.get(i) - L.p) <= 0.18 * X.atr
+                            at := i
+                            break
+                if at >= 0
+                    oNm.set(at, oNm.get(at) + " · " + L.nm)
+                else
+                    oPx.push(L.p)
+                    oNm.push(L.nm)
+                    oSd.push(L.cls == 3 or L.cls == 4 ? 0 : L.side)
+        if oPx.size() > 0
+            for i = 0 to oPx.size() - 1
+                color lc = oSd.get(i) > 0 ? K_CRM : oSd.get(i) < 0 ? K_EMR : K_SIL
+                oLn.push(line.new(bar_index - 40, oPx.get(i), bar_index + 8, oPx.get(i), xloc.bar_index, extend.none, color.new(lc, 45), line.style_solid, 1))
+                // A plan label at the same price already names the level.
+                bool clash = false
+                if pPx.size() > 0 and bar_index - PBAR < 36
+                    for q in pPx
+                        clash := clash or math.abs(q - oPx.get(i)) < 0.45 * X.atr
+                oLb.push(label.new(bar_index + 8, oPx.get(i), clash ? "" : oNm.get(i), xloc.bar_index, yloc.price, #00000000, label.style_label_left, color.new(lc, 15), size.small))
+    if ivVp and E.cur.vol.size() > 3 and not na(E.cur.b0)
+        float mx = E.cur.vol.max(0)
+        int nR = math.min(E.cur.vol.size(), 160)
+        for i = 0 to nR - 1
+            int wd = int(math.round(E.cur.vol.get(i) / math.max(mx, 0.0001) * 28.0))
+            float y0 = (E.cur.b0 + i) * E.cur.step
+            float y1 = y0 + E.cur.step
+            bool inV = y0 >= nz(X.dVal) and y1 <= nz(X.dVah)
+            if wd > 0
+                oBx.push(box.new(bar_index + 58 - wd, y1, bar_index + 58, y0, #00000000, 0, line.style_solid, extend.none, xloc.bar_index, color.new(i == E.cur.poc ? K_AMB : inV ? K_SIL : K_DIM, inV ? 45 : 70)))
+    for s in E.live
+        if s.stage >= 6 and s.stage < 8 and s.score >= ivMin - 10
+            oBx.push(box.new(s.bornT, s.zTop, time, s.zBot, K_AMB, 1, line.style_solid, extend.right, xloc.bar_time, color.new(K_AMB, 90), "0" + str.tostring(s.model) + " " + f_dirTxt(s.dir) + " · " + (s.stage == 7 ? "retracing" : "armed") + " · " + str.tostring(s.score, "#"), size.small, K_AMB, text.align_right, text.align_top))
+
+// ── Panels ───────────────────────────────────────────────────────────────────
+f_pos(string p) =>
+    switch p
+        "Top right" => position.top_right
+        "Middle right" => position.middle_right
+        "Bottom right" => position.bottom_right
+        "Top left" => position.top_left
+        "Bottom center" => position.bottom_center
+        => position.bottom_left
+
+string PSZ = ivSz == "Tiny" ? size.tiny : ivSz == "Normal" ? size.normal : size.small
+
+f_head(table t, int cols, string a, string b) =>
+    t.cell(0, 0, a, text_color = K_WHT, text_size = PSZ, bgcolor = K_BG, text_halign = text.align_left, text_formatting = text.format_bold)
+    for i = 1 to cols - 1
+        t.cell(i, 0, i == cols - 1 ? b : "", text_color = K_SIL, text_size = PSZ, bgcolor = K_BG, text_halign = text.align_right)
+    cols
+
+f_row(table t, int r, string k, string v, color col, string tip) =>
+    color bg = r % 2 == 0 ? K_BG : K_BG2
+    t.cell(0, r, k, text_color = K_DIM, text_size = PSZ, bgcolor = bg, text_halign = text.align_left)
+    t.cell(1, r, v, text_color = col, text_size = PSZ, bgcolor = bg, text_halign = text.align_right, tooltip = tip)
+    r + 1
+
+var table tHud = table.new(f_pos(ivHudP), 2, 24, K_BG, K_LINE, 1)
+var table tBrf = table.new(f_pos(ivBrfP), 2, 12, K_BG, K_LINE, 1)
+var table tDia = table.new(position.middle_left, 7, 14, K_BG, K_LINE, 1)
+
+if barstate.islast and ivHud
+    Setup b = f_best(E, bar_index, ivMin)
+    bool has = not na(b)
+    int bd = has ? b.dir : 0
+    int stg = has ? b.stage : math.max(E.scL, E.scS)
+    string sTxt = has ? f_stgTxt(b.stage) + (b.stage == 8 ? " " + str.format_time(b.entryT, "HH:mm", TZ) : "") : stg >= 2 ? f_stgTxt(stg) + ": " + (E.scL >= E.scS ? E.scLn : E.scSn) : "Monitoring"
+    float sdn = X.sdD > 0 ? (X.c - X.vwD) / X.sdD : 0.0
+    int aL = SAL
+    int aS = SAS
+    string aTx = math.min(aL, aS) > 24 ? "None recent" : aL <= aS ? "Sellers absorbed, " + f_ago(aL) : "Buyers absorbed, " + f_ago(aS)
+    int lL = E.swLw > 0 ? bar_index - E.swLb : 999
+    int lS = E.swSw > 0 ? bar_index - E.swSb : 999
+    string lTx = math.min(lL, lS) > 48 ? "None recent" : lL <= lS ? E.swLn + ", " + f_ago(lL) : E.swSn + ", " + f_ago(lS)
+    f_head(tHud, 2, "BLACKLINE APEX FLOW", "1.1")
+    int r = 1
+    r := f_row(tHud, r, "Instrument", syminfo.root + " · " + timeframe.period + "m", K_WHT, syminfo.description)
+    r := f_row(tHud, r, "Market regime", f_regTxt(X.reg) + (X.reg == 7 or X.reg == 8 ? (X.regDir > 0 ? " ▲" : X.regDir < 0 ? " ▼" : "") : ""), X.reg == 0 or X.reg == 9 ? K_AMB : X.regDir == 0 ? K_SIL : f_dCol(X.regDir), "Price-and-volume proxy. Not dealer positioning. Fit " + str.tostring(X.regQ * 100, "#") + "%")
+    r := f_row(tHud, r, "4H bias", f_bias(H4), f_dCol(H4.trend), "Last closed 4H candle")
+    r := f_row(tHud, r, "1H structure", f_bias(H1), f_dCol(H1.trend), "Last closed 1H candle")
+    r := f_row(tHud, r, "15M confirmation", f_bias(HM), f_dCol(HM.trend), "Last closed 15M candle")
+    r := f_row(tHud, r, "Execution", (X.trend > 0 ? "Bullish" : X.trend < 0 ? "Bearish" : "Neutral") + (X.dispR != 0 ? (X.dispR > 0 ? ", displacing up" : ", displacing down") : ""), f_dCol(X.trend), "Structure on this chart's timeframe")
+    r := f_row(tHud, r, "Session", f_sesTxt(X.ses) + (INW ? " · my window" : ""), INW ? K_WHT : K_SIL, "New York time, daylight saving handled automatically")
+    r := f_row(tHud, r, "VWAP", X.vwSt + " · " + str.tostring(sdn, "+#.#;-#.#;0") + " SD", f_dCol(X.c > X.vwD ? 1 : -1), "Daily VWAP " + f_px(X.vwD) + "\nWeekly VWAP " + f_px(X.vwW))
+    r := f_row(tHud, r, "Est. CVD", X.cvdS > 0.25 ? "Rising" : X.cvdS < -0.25 ? "Falling" : "Flat", f_dCol(X.cvdS > 0.25 ? 1 : X.cvdS < -0.25 ? -1 : 0), "Estimated from intrabar price and volume. Not bid/ask executions.")
+    r := f_row(tHud, r, "Buyer strength", f_gauge(X.prsB), X.prsB >= 55 ? K_EMR : K_SIL, "Estimated")
+    r := f_row(tHud, r, "Seller strength", f_gauge(X.prsS), X.prsS >= 55 ? K_CRM : K_SIL, "Estimated")
+    r := f_row(tHud, r, "Absorption", aTx, math.min(aL, aS) <= 6 ? K_AMB : K_SIL, "Estimated from effort versus result")
+    r := f_row(tHud, r, "Liquidity event", lTx, math.min(lL, lS) <= 6 ? K_AMB : K_SIL, "Prior day auction: " + E.prof)
+    r := f_row(tHud, r, "Entry model", has ? f_modTxt(b.model, b.style) + " " + f_dirTxt(bd) : "None active", has ? f_dCol(bd) : K_DIM, has ? b.id : "")
+    r := f_row(tHud, r, "Technical score", has ? str.tostring(b.score, "#") + " / 100" + (b.stage < 8 ? " (developing)" : "") : "n/a", has ? K_WHT : K_DIM, has ? f_quality(b) : "")
+    r := f_row(tHud, r, "Setup grade", has ? f_grade(b.score) : "n/a", has and b.score >= 80 ? K_EMR : has ? K_SIL : K_DIM, "Technical alignment. Not a probability of success.")
+    r := f_row(tHud, r, "Signal status", sTxt, stg == 8 ? K_EMR : stg >= 4 ? K_AMB : K_SIL, has ? b.trace : "")
+    r := f_row(tHud, r, "Waiting for", has and b.wait != "" ? b.wait : has ? "Your decision" : "New evidence", K_SIL, "")
+    r := f_row(tHud, r, "Options context", iOpt ? "Your levels loaded" : "N/A · regime is a proxy", iOpt ? K_SIL : K_DIM, "Pine Script has no GEX, DEX or charm feed. Nothing here is computed dealer positioning.")
+    r := f_row(tHud, r, "Data quality", X.tier == 2 ? "Est. delta, " + str.tostring(X.nI) + " intrabars" : X.tier == 1 ? "Est. delta, whole bar" : "No volume", X.tier == 2 ? K_SIL : K_AMB, f_tierTxt(X.tier, X.nI))
+
+if barstate.islast and ivBrf
+    Setup b = f_best(E, bar_index, ivMin)
+    bool has = not na(b)
+    f_head(tBrf, 2, "INTELLIGENCE BRIEF", has ? f_modTxt(b.model, b.style) + " " + f_dirTxt(b.dir) : "No active setup")
+    int r = 1
+    r := f_row(tBrf, r, "Who is applying pressure?", f_qPressure(X), K_WHT, "")
+    r := f_row(tBrf, r, "Is it moving price?", f_qMove(X), K_WHT, "")
+    r := f_row(tBrf, r, "Who may be trapped?", f_qTrap(X), K_WHT, "")
+    r := f_row(tBrf, r, "Where is liquidity?", f_qLiq(E, X), K_WHT, "")
+    r := f_row(tBrf, r, "Accepting or rejecting?", f_qAccept(E, X), K_WHT, "Volume, estimated delta and time at the level")
+    r := f_row(tBrf, r, "Is participation growing?", f_qPart(X), K_WHT, "")
+    r := f_row(tBrf, r, "What would invalidate it?", has ? "A close " + (b.dir > 0 ? "below " : "above ") + f_px(b.invalid) : "Nothing to invalidate", K_AMB, "")
+    r := f_row(tBrf, r, "Strongest opposing argument", has ? (b.stage == 8 ? b.conTop : H4.trend == -b.dir ? "4H structure points the other way" : H1.trend == -b.dir ? "1H structure points the other way" : "Not confirmed yet") : "n/a", K_AMB, has ? b.con : "")
+    if rkOn and has and b.stage == 8
+        Plan p = f_plan(E, X, b, syminfo.mintick, syminfo.pointvalue)
+        string rr = na(p.t1) ? "no mapped target" : f_px(p.t1) + " (" + p.n1 + ", " + str.tostring(p.rr1, "#.#") + "R)"
+        r := f_row(tBrf, r, "Advisory plan", "Stop " + f_px(p.stop) + " · " + (na(p.pts) ? "risk n/a" : f_n1(p.pts) + " pts, $" + str.tostring(p.usd, "#") + " per contract" + (na(p.qty) ? "" : ", ref size " + str.tostring(p.qty, "#"))) + " · TP1 " + rr, K_DIM, "Reference only. Has no influence on the signal.")
+    else
+        r := f_row(tBrf, r, "Advisory plan", rkOn ? "Shown after an entry confirms" : "Off", K_DIM, "")
+
+if barstate.islast and ivDia
+    f_head(tDia, 7, "DIAGNOSTICS", "since load")
+    array<string> hd = array.from("Model", "Found", "Armed", "Entries", "Invalid", "Expired", "On")
+    for i = 0 to 6
+        tDia.cell(i, 1, hd.get(i), text_color = K_DIM, text_size = PSZ, bgcolor = K_BG2)
+    array<bool> on = array.from(iM1, iM2, iM3, iM4, false, iM6A or iM6B, iM7, iM8)
+    for m = 1 to 8
+        int rw = m + 1
+        tDia.cell(0, rw, "0" + str.tostring(m) + " " + (m == 5 ? "Liquidity Wall" : m == 6 ? "iFVG Precision" : f_modTxt(m, 0)), text_color = K_WHT, text_size = PSZ, bgcolor = K_BG, text_halign = text.align_left)
+        tDia.cell(1, rw, m == 5 ? "needs" : str.tostring(E.cSp.get(m)), text_color = K_SIL, text_size = PSZ, bgcolor = K_BG)
+        tDia.cell(2, rw, m == 5 ? "depth" : str.tostring(E.cAr.get(m)), text_color = K_SIL, text_size = PSZ, bgcolor = K_BG)
+        tDia.cell(3, rw, m == 5 ? "data" : str.tostring(E.cEn.get(m)), text_color = K_EMR, text_size = PSZ, bgcolor = K_BG)
+        tDia.cell(4, rw, m == 5 ? "" : str.tostring(E.cIv.get(m)), text_color = K_SIL, text_size = PSZ, bgcolor = K_BG)
+        tDia.cell(5, rw, m == 5 ? "" : str.tostring(E.cEx.get(m)), text_color = K_SIL, text_size = PSZ, bgcolor = K_BG)
+        tDia.cell(6, rw, on.get(m - 1) ? "Yes" : "No", text_color = on.get(m - 1) ? K_EMR : K_DIM, text_size = PSZ, bgcolor = K_BG)
+    string why = X.tier == 0 ? "This feed has no volume. Order flow models cannot fire." : bar_index < 300 ? "History is still short. Levels and profile need a full session." : X.relVol < 0.6 ? "Participation is very light. Few events qualify." : bar_index - E.lastEv > 40 ? "No new evidence for " + str.tostring(bar_index - E.lastEv) + " bars. Location: long " + str.tostring(X.qLocL, "#.##") + ", short " + str.tostring(X.qLocS, "#.##") : "Engine active. Last new evidence " + f_ago(bar_index - E.lastEv)
+    tDia.cell(0, 10, why, text_color = K_AMB, text_size = PSZ, bgcolor = K_BG2, text_halign = text.align_left)
+    tDia.merge_cells(0, 10, 6, 10)

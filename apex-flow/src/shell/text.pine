@@ -1,0 +1,100 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION G · LANGUAGE — turns engine state into plain English
+// ═════════════════════════════════════════════════════════════════════════════
+const color K_BG   = #0A0A0B
+const color K_BG2  = #141416
+const color K_LINE = #2A2A2E
+const color K_WHT  = #F4F4F5
+const color K_SIL  = #A8ADB5
+const color K_DIM  = #6B7078
+const color K_EMR  = #10B981
+const color K_CRM  = #DC2648
+const color K_AMB  = #F5A524
+
+f_px(float p) => na(p) ? "n/a" : str.tostring(p, format.mintick)
+f_n1(float v) => na(v) ? "n/a" : str.tostring(v, "#.#")
+f_kfm(float v) => math.abs(v) >= 1000000 ? str.tostring(v / 1000000.0, "#.##") + "M" : math.abs(v) >= 1000 ? str.tostring(v / 1000.0, "#.#") + "K" : str.tostring(v, "#")
+f_dCol(int d) => d > 0 ? K_EMR : d < 0 ? K_CRM : K_SIL
+f_ago(int n) => n <= 0 ? "now" : n == 1 ? "1 bar ago" : str.tostring(n) + " bars ago"
+
+f_bias(Htf k) =>
+    string z = k.pd < 0.45 ? "discount" : k.pd > 0.55 ? "premium" : "mid-range"
+    string b = math.abs(k.brk) == 2 ? " (new CHoCH)" : math.abs(k.brk) == 1 ? " (new BOS)" : ""
+    na(k.t) ? "Loading history" : (k.trend > 0 ? "Bullish" : k.trend < 0 ? "Bearish" : "Neutral") + b + " · " + z
+
+f_gauge(float v) =>
+    int n = int(math.round(nz(v) / 10.0))
+    str.repeat("▮", n) + str.repeat("▯", 10 - n) + " " + str.tostring(nz(v), "#")
+
+f_tierTxt(int t, int n) =>
+    t == 2 ? "Price/volume REAL · delta EST. from " + str.tostring(n) + " intrabars" : t == 1 ? "Price/volume REAL · delta EST. from whole bar (capped)" : "No volume · order flow OFF"
+
+f_quality(Setup s) =>
+    "Regime " + f_n1(iW1 * s.qReg) + "/" + f_n1(iW1) + "\nHigher timeframe " + f_n1(iW2 * s.qHtf) + "/" + f_n1(iW2) + "\nLocation " + f_n1(iW3 * s.qLoc) + "/" + f_n1(iW3) + " (" + s.locNm + ")\nLiquidity " + f_n1(iW4 * s.qLiq) + "/" + f_n1(iW4) + " (" + s.liqNm + ")\nOrder flow " + f_n1(iW5 * s.qOF) + "/" + f_n1(iW5) + "\nAggression " + f_n1(iW6 * s.qAgg) + "/" + f_n1(iW6) + "\nStructure " + f_n1(iW7 * s.qStr) + "/" + f_n1(iW7) + "\nExecution " + f_n1(iW8 * s.qExe) + "/" + f_n1(iW8)
+
+f_reason(Setup s) =>
+    string opp = s.dir > 0 ? "sellers" : "buyers"
+    string own = s.dir > 0 ? "Buyers" : "Sellers"
+    string lead = switch s.model
+        1 => "Heavy estimated " + opp + "' effort at " + s.locNm + " produced little progress. " + own + " then took control."
+        2 => "Price made a new extreme that estimated CVD did not confirm, and " + opp + " faded. " + own + " then reversed the short-term structure."
+        3 => "The trend held on a pullback into VWAP and countertrend " + opp + " failed to hold beyond it. " + own + " resumed."
+        4 => "Concentrated " + opp + " could not move price and are now offside. " + own + " confirmed control on the other side of their zone."
+        6 => "Liquidity was taken (" + s.liqNm + "), then a candle closed through the gap that drove the move, inverting it."
+        7 => "The auction outside prior value found no acceptance. Participants who chased are offside and price is back inside value."
+        8 => "A countertrend sweep (" + s.liqNm + ") failed and the prevailing trend regained control."
+        => ""
+    lead
+
+f_confTxt(Setup s) =>
+    string w = s.dir > 0 ? "Bullish " : "Bearish "
+    s.qStr >= 0.85 ? w + (s.model == 3 or s.model == 8 ? "displacement, trend structure intact" : "structure break") : s.qStr >= 0.80 ? w + "displacement with a minor structure break" : s.qStr >= 0.65 ? w + "minor structure break" : s.qStr >= 0.60 ? w + "displacement" : "Order flow only, no displacement yet"
+
+f_execTxt(Setup s) =>
+    bool ret = str.contains(s.trace, "7@")
+    s.model == 6 ? (s.style == 2 ? "Confirmed iFVG retest" : ret ? "First retracement after inversion" : "Close through the gap") : ret ? "First retracement held" : "Close at the reaction zone"
+
+// ── The eight standing questions ─────────────────────────────────────────────
+f_qPressure(Ctx x) =>
+    float a = math.abs(x.dInt)
+    x.tier == 0 ? "Unknown. No volume in this feed." : a < 0.4 ? "Neither side has clear control (est.)" : (x.dInt > 0 ? "Buyers" : "Sellers") + (a > 1.6 ? ", heavily" : a > 0.9 ? ", clearly" : ", mildly") + " (est. " + (x.delta > 0 ? "+" : "") + f_kfm(x.delta) + ", " + str.tostring(x.relVol, "#.#") + "x volume)"
+
+f_qMove(Ctx x) =>
+    float pr = (x.c - x.pc) / x.atr
+    bool agree = pr * x.dInt > 0
+    x.relVol < 0.7 ? "Low effort, so little to judge" : not agree and math.abs(x.dInt) > 0.5 ? "No. Price is moving against the pressure" : x.eff < 0.18 ? "No. Effort is being absorbed" : x.eff > 0.6 ? "Yes. Price is moving easily" : "Partly. Progress is normal for the effort"
+
+f_qTrap(Ctx x) =>
+    x.rTrpS > x.rTrpL ? "Buyers from the recent push look trapped (est.)" : x.rTrpL > 0 ? "Sellers from the recent push look trapped (est.)" : "Nobody obvious"
+
+f_qLiq(Eng e, Ctx x) =>
+    float up = na
+    float dn = na
+    string un = ""
+    string dN = ""
+    for L in e.lv
+        if not na(L.p) and L.state != 4 and L.cls <= 2
+            if L.side > 0 and L.p > x.c and (na(up) or L.p < up)
+                up := L.p
+                un := L.nm
+            if L.side < 0 and L.p < x.c and (na(dn) or L.p > dn)
+                dn := L.p
+                dN := L.nm
+    "Above " + (na(up) ? "none mapped" : un + " " + f_px(up)) + " · below " + (na(dn) ? "none mapped" : dN + " " + f_px(dn))
+
+f_qAccept(Eng e, Ctx x) =>
+    Level b = na
+    for L in e.lv
+        if not na(L.p) and x.bi - L.lastT <= 3 and L.tBars > 0
+            if na(b)
+                b := L
+            else if L.w > b.w
+                b := L
+    string r = x.accSt > 0 ? "Accepting above prior value" : x.accSt < 0 ? "Accepting below prior value" : "Trading inside or testing prior value"
+    if not na(b)
+        string st = b.state == 2 ? "rejected" : b.state == 3 ? "consumed" : b.state == 4 ? "accepted through" : b.state == 5 ? "failed break" : "being tested"
+        r := b.nm + " " + st + ": " + f_kfm(b.tVol) + " vol, est. delta " + f_kfm(b.tDelta) + ", " + str.tostring(b.tBars) + " bars"
+    r
+
+f_qPart(Ctx x) =>
+    x.part > 1.15 ? "Increasing" : x.part < 0.85 ? "Fading" : "Steady"

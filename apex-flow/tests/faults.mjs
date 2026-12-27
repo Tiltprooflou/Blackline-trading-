@@ -1,0 +1,9 @@
+// Seeded faults. The checker must reject every one, or a PASS means nothing.
+const H = '//@version=6\nindicator("t", overlay = true)\n';
+export const FAULTS = [
+  ['int assigned a float', H + 'int a = 1.5\nplot(a)'], ['undefined name', H + 'plot(foo)'], ['bool compared with na', H + 'bool b = close > open\nplot(na(b) ? 1 : 0)'], ['number used as a condition', H + 'if bar_index\n    label.new(bar_index, close, "x")'],
+  ['function changes a global', H + 'var int n = 0\nf(int x) =>\n    n := x\n    x\nplot(f(1))'], ['parameter reassigned', H + 'f(int x) =>\n    x := 2\n    x\nplot(f(1))'], ['plot in a local scope', H + 'if close > open\n    plot(close)'], ['history function in a condition', H + 'float a = close\nif close > open\n    a := ta.ema(close, 5)\nplot(a)'],
+  ['history function behind lazy and', H + 'bool a = close > open and ta.ema(close, 5) > close\nplot(a ? 1 : 0)'], ['[] on a field', H + 'type T\n    float x\nT t = T.new(close)\nplot(t.x[1])'], ['unknown field', H + 'type T\n    float x\nT t = T.new(close)\nplot(t.y)'], ['unknown argument', H + 'plot(close, colour = color.red)'],
+  ['wrong array element type', H + 'var array<int> a = array.new<int>()\na.push(1.5)\nplot(close)'], ['series given where simple is needed', H + 'f(simple int n) =>\n    ta.ema(close, n)\nplot(f(bar_index))'], ['mixed ternary types', H + 'string s = close > open ? "a" : 1\nplot(close)'], ['tuple size mismatch', H + 'f() =>\n    [1, 2]\n[a, b, c] = f()\nplot(a)'],
+  ['65 plots', H + Array.from({ length: 65 }, (_, i) => `plot(close + ${i})`).join('\n')], ['41 requests', H + Array.from({ length: 41 }, (_, i) => `float r${i} = request.security("X", "60", close)`).join('\n') + '\nplot(close)'], ['name used before it exists', H + 'f() =>\n    rk * 2\nfloat rk = 1.0\nplot(f())'], ['string plus number', H + 'string s = "a" + 1\nplot(close)'],
+];

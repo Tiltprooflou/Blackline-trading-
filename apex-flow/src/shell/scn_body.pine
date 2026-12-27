@@ -1,0 +1,158 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SCANNER FEEDS — each instrument is evaluated on its last CLOSED bar
+// ═════════════════════════════════════════════════════════════════════════════
+const string GS = "5 · INSTRUMENTS"
+string iS1 = input.symbol("CME_MINI:NQ1!", "Instrument 1", group = GS)
+string iS2 = input.symbol("CME_MINI:ES1!", "Instrument 2", group = GS)
+string iS3 = input.symbol("CBOT_MINI:YM1!", "Instrument 3", group = GS)
+string iS4 = input.symbol("COMEX:GC1!", "Instrument 4", group = GS)
+const string GA = "6 · SCANNER ALERTS & DISPLAY"
+float  sMinD = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = GA)
+float  sMinA = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = GA)
+bool   sAl   = input.bool(true, "Alert on confirmed entries", group = GA)
+string sFmt  = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = GA)
+string sPos  = input.string("Top right", "Panel position", options = ["Top right", "Middle center", "Bottom right"], group = GA)
+
+if timeframe.in_seconds() > 900 or not timeframe.isintraday
+    runtime.error("APEX FLOW Scanner runs on 1 to 15 minute charts. Use a 5 minute chart of any CME index future.")
+
+type Bar1
+    int   t
+    float o
+    float h
+    float l
+    float c
+    float v
+    float k
+    string rt
+
+f_bar() => Bar1.new(time[1], open[1], high[1], low[1], close[1], volume[1], syminfo.mintick, syminfo.root)
+
+f_fix(Htf a) => na(a) ? Htf.new() : a
+
+// Every input is one closed bar behind the chart, higher timeframes included, so
+// a scanner row and a chart of the same market report the same signals.
+f_run(Bar1 b, array<float> ao, array<float> ah, array<float> al, array<float> ac, array<float> av, Htf h4, Htf h1, Htf hm) =>
+    Bar1 q = na(b) ? Bar1.new(time[1], close[1], close[1], close[1], close[1], 0.0, syminfo.mintick, "n/a") : b
+    int  tt = nz(q.t, time)
+    bool nu = na(tt[1]) or tt != tt[1]
+    f_engine(nu, q.rt, nz(q.k, syminfo.mintick), tt, nz(q.o, close), nz(q.h, close), nz(q.l, close), nz(q.c, close), nz(q.v), ao[1], ah[1], al[1], ac[1], av[1], f_fix(h4[1]), f_fix(h1[1]), f_fix(hm[1]))
+
+Bar1 A1 = request.security(iS1, timeframe.period, f_bar(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Bar1 A2 = request.security(iS2, timeframe.period, f_bar(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Bar1 A3 = request.security(iS3, timeframe.period, f_bar(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Bar1 A4 = request.security(iS4, timeframe.period, f_bar(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+[o1, h1, l1, c1, v1] = request.security_lower_tf(iS1, iLtf, [open, high, low, close, volume], ignore_invalid_symbol = true, ignore_invalid_timeframe = true)
+[o2, h2, l2, c2, v2] = request.security_lower_tf(iS2, iLtf, [open, high, low, close, volume], ignore_invalid_symbol = true, ignore_invalid_timeframe = true)
+[o3, h3, l3, c3, v3] = request.security_lower_tf(iS3, iLtf, [open, high, low, close, volume], ignore_invalid_symbol = true, ignore_invalid_timeframe = true)
+[o4, h4, l4, c4, v4] = request.security_lower_tf(iS4, iLtf, [open, high, low, close, volume], ignore_invalid_symbol = true, ignore_invalid_timeframe = true)
+Htf F1 = request.security(iS1, "240", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf F2 = request.security(iS2, "240", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf F3 = request.security(iS3, "240", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf F4 = request.security(iS4, "240", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf O1 = request.security(iS1, "60", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf O2 = request.security(iS2, "60", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf O3 = request.security(iS3, "60", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf O4 = request.security(iS4, "60", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf Q1 = request.security(iS1, "15", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf Q2 = request.security(iS2, "15", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf Q3 = request.security(iS3, "15", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+Htf Q4 = request.security(iS4, "15", f_htf(), lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+
+[E1, X1] = f_run(A1, o1, h1, l1, c1, v1, F1, O1, Q1)
+[E2, X2] = f_run(A2, o2, h2, l2, c2, v2, F2, O2, Q2)
+[E3, X3] = f_run(A3, o3, h3, l3, c3, v3, F3, O3, Q3)
+[E4, X4] = f_run(A4, o4, h4, l4, c4, v4, F4, O4, Q4)
+
+// ═════════════════════════════════════════════════════════════════════════════
+//  OPPORTUNITY RANKING — technical alignment, order flow, location,
+//  confirmation, structure and freshness. No monetary term.
+// ═════════════════════════════════════════════════════════════════════════════
+f_rank(Setup s, int bi) =>
+    float fresh = f_c01(1.0 - (bi - (s.stage == 8 ? s.entryBar : s.born)) / 24.0)
+    float ready = s.stage == 8 ? 1.0 : s.stage >= 6 ? 0.85 : 0.6
+    ready * (0.35 * s.score + 20.0 * s.qOF + 15.0 * s.qLoc + 15.0 * s.qAgg + 5.0 * s.qStr + 10.0 * fresh)
+
+type Row
+    string nm
+    Eng   e
+    Ctx   x
+    Htf   a
+    Htf   b
+    Htf   m
+    Setup s
+    float rk = 0.0
+
+f_mk(string sy, Eng e, Ctx x, Htf a, Htf b, Htf m) =>
+    Setup s = f_best(e, bar_index, sMinD)
+    Row.new(syminfo.ticker(sy), e, x, f_fix(a), f_fix(b), f_fix(m), s, na(s) ? -1.0 : f_rank(s, bar_index))
+
+f_arr(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "•"
+f_escS(string s) => str.replace_all(str.replace_all(s, "\"", "'"), "\n", "\\n")
+
+// IDs already sent. Survives tick-by-tick recalculation, so each setup alerts once.
+varip array<string> SENT = array.new<string>()
+
+f_alertRow(string sy, Eng e, Ctx x) =>
+    if sAl and barstate.isrealtime and e.evt.size() > 0
+        for v in e.evt
+            if v.kind == 8 and v.s.score >= sMinA and not SENT.includes(v.s.id)
+                Setup s = v.s
+                SENT.push(s.id)
+                if SENT.size() > 100
+                    SENT.shift()
+                string rk = str.tostring(f_rank(s, bar_index), "#")
+                string head = syminfo.ticker(sy) + " " + f_dirTxt(s.dir) + " · " + f_modTxt(s.model, s.style)
+                string bodyT = "Grade " + f_grade(s.score) + " · " + str.tostring(s.score, "#") + "/100 · rank " + rk + "\nSession: " + s.ses + "\nContext: " + s.reg + "\nLiquidity: " + s.liqNm + "\nOrder flow: " + s.ofNm + "\nSuggested entry: " + str.tostring(s.entry) + "\nStructural invalidation: " + str.tostring(s.invalid) + "\nOpposing: " + s.conTop + "\nStatus: Awaiting trader decision."
+                string msg = sFmt == "Mobile text" ? "BLACKLINE APEX FLOW SCANNER\n" + head + "\n" + bodyT : "{\"username\":\"BLACKLINE APEX FLOW\",\"embeds\":[{\"title\":\"" + f_escS(head) + "\",\"description\":\"" + f_escS(bodyT) + "\",\"color\":" + (s.dir > 0 ? "1096065" : "14427720") + "}]}"
+                alert(msg, alert.freq_all)
+    x.bi
+
+// Checked on every tick because another market may print its first trade of a
+// new bar later than the chart symbol does.
+f_alertRow(iS1, E1, X1)
+f_alertRow(iS2, E2, X2)
+f_alertRow(iS3, E3, X3)
+f_alertRow(iS4, E4, X4)
+
+var table T = table.new(sPos == "Top right" ? position.top_right : sPos == "Bottom right" ? position.bottom_right : position.middle_center, 11, 6, #0A0A0B, #2A2A2E, 1, #1C1C20, 1)
+if barstate.islast
+    array<Row> R = array.new<Row>()
+    R.push(f_mk(iS1, E1, X1, F1, O1, Q1))
+    R.push(f_mk(iS2, E2, X2, F2, O2, Q2))
+    R.push(f_mk(iS3, E3, X3, F3, O3, Q3))
+    R.push(f_mk(iS4, E4, X4, F4, O4, Q4))
+    // Selection sort, highest rank first.
+    for i = 0 to 2
+        int bx = i
+        for j = i + 1 to 3
+            Row p = R.get(j)
+            Row q = R.get(bx)
+            if p.rk > q.rk
+                bx := j
+        if bx != i
+            Row p = R.get(i)
+            R.set(i, R.get(bx))
+            R.set(bx, p)
+    T.cell(0, 0, "BLACKLINE APEX FLOW SCANNER · ranked by technical quality only", text_color = #F4F4F5, text_size = size.small, text_halign = text.align_left)
+    T.merge_cells(0, 0, 10, 0)
+    array<string> hd = array.from("Rank", "Market", "Regime", "4H 1H 15M 5M", "Buyers / Sellers", "Model", "Side", "Status", "Score", "Strongest opposing argument", "Data")
+    for i = 0 to 10
+        T.cell(i, 1, hd.get(i), text_color = #6B7078, text_size = size.small, text_halign = text.align_left)
+    for i = 0 to 3
+        Row w = R.get(i)
+        Setup s = w.s
+        bool has = not na(s)
+        int y = i + 2
+        color dc = not has ? #6B7078 : s.dir > 0 ? #10B981 : #DC2648
+        T.cell(0, y, has ? str.tostring(i + 1) + "  (" + str.tostring(w.rk, "#") + ")" : "-", text_color = #F4F4F5, text_size = size.small, text_halign = text.align_left)
+        T.cell(1, y, w.nm, text_color = #F4F4F5, text_size = size.small, text_halign = text.align_left)
+        T.cell(2, y, f_regTxt(w.x.reg), text_color = #A8ADB5, text_size = size.small, text_halign = text.align_left)
+        T.cell(3, y, f_arr(w.a.trend) + "  " + f_arr(w.b.trend) + "  " + f_arr(w.m.trend) + "  " + f_arr(w.x.trend), text_color = #A8ADB5, text_size = size.small)
+        T.cell(4, y, str.tostring(w.x.prsB, "#") + " / " + str.tostring(w.x.prsS, "#") + " est.", text_color = w.x.prsB >= 55 ? #10B981 : w.x.prsS >= 55 ? #DC2648 : #A8ADB5, text_size = size.small)
+        T.cell(5, y, has ? f_modTxt(s.model, s.style) : "None active", text_color = has ? #F4F4F5 : #6B7078, text_size = size.small, text_halign = text.align_left)
+        T.cell(6, y, has ? f_dirTxt(s.dir) : "-", text_color = dc, text_size = size.small)
+        T.cell(7, y, has ? f_stgTxt(s.stage) : "Monitoring", text_color = not has ? #6B7078 : s.stage == 8 ? #10B981 : #F5A524, text_size = size.small, text_halign = text.align_left, tooltip = has ? s.trace : "")
+        T.cell(8, y, has ? str.tostring(s.score, "#") + " " + f_grade(s.score) : "-", text_color = #F4F4F5, text_size = size.small)
+        T.cell(9, y, has ? (s.stage == 8 ? s.conTop : "Not confirmed yet") : "-", text_color = #A8ADB5, text_size = size.small, text_halign = text.align_left, tooltip = has ? s.con : "")
+        T.cell(10, y, w.x.tier == 2 ? "Est. 1m" : w.x.tier == 1 ? "Est. bar" : "No volume", text_color = w.x.tier == 2 ? #A8ADB5 : #F5A524, text_size = size.small)

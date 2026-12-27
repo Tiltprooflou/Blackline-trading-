@@ -1,0 +1,15 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  DATA FEED — chart symbol. Higher timeframes return closed candles only.
+// ═════════════════════════════════════════════════════════════════════════════
+if timeframe.in_seconds() > 900 or not timeframe.isintraday
+    runtime.error("BLACKLINE APEX FLOW runs on 1 to 15 minute charts. 5 minutes is the primary execution timeframe.")
+
+Htf R4 = request.security(syminfo.tickerid, "240", f_htf(), lookahead = barmerge.lookahead_on)
+Htf R1 = request.security(syminfo.tickerid, "60", f_htf(), lookahead = barmerge.lookahead_on)
+Htf RM = request.security(syminfo.tickerid, "15", f_htf(), lookahead = barmerge.lookahead_on)
+[LO, LH, LL, LC, LV] = request.security_lower_tf(syminfo.tickerid, iLtf, [open, high, low, close, volume], ignore_invalid_timeframe = true)
+Htf H4 = na(R4) ? Htf.new() : R4
+Htf H1 = na(R1) ? Htf.new() : R1
+Htf HM = na(RM) ? Htf.new() : RM
+
+[E, X] = f_engine(barstate.isconfirmed, syminfo.root, syminfo.mintick, time, open, high, low, close, volume, LO, LH, LL, LC, LV, H4, H1, HM)

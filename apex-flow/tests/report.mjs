@@ -1,0 +1,3 @@
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'out');
+export function report(group) { const rows = []; fs.mkdirSync(dir, { recursive: true }); return (name, pass, detail = '') => { rows.push({ group, name, pass: !!pass, detail: String(detail).trim() }); console.log(`${pass ? 'PASS' : 'FAIL'}  [${group}] ${name}${detail ? '  ·  ' + String(detail).slice(0, 400) : ''}`); fs.writeFileSync(path.join(dir, group.replace(/\W+/g, '_') + '.json'), JSON.stringify(rows, null, 1)); if (!pass) process.exitCode = 1; }; }

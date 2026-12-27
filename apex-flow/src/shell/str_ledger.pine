@@ -1,0 +1,237 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION F · SIMULATED TRADE MANAGEMENT AND LEDGER
+//  Downstream of the engine. Nothing here can change a signal.
+// ═════════════════════════════════════════════════════════════════════════════
+const string S1 = "9 · SIMULATION (does not affect signals)"
+float  sMin   = input.float(80, "Minimum technical score to record", minval = 0, maxval = 100, group = S1)
+int    sBuf   = input.int(2, "Stop buffer beyond invalidation (ticks)", minval = 0, group = S1)
+string sExit  = input.string("2R", "Exit used for Strategy Tester orders", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1)
+int    sHold  = input.int(24, "Time exit (bars)", minval = 2, maxval = 300, group = S1)
+int    sMax   = input.int(96, "Maximum holding period, all exits (bars)", minval = 6, maxval = 500, group = S1)
+float  sCom   = input.float(4.5, "Ledger commission, round turn ($ per contract)", minval = 0, group = S1)
+float  sSlip  = input.float(2, "Ledger slippage per side (ticks)", minval = 0, group = S1)
+int    sSplit = input.time(timestamp("2026-10-01T00:00:00"), "Out-of-sample begins", group = S1, tooltip = "Tune settings only on data before this date. Judge them only on data after it.")
+string sView  = input.string("Exit comparison", "Results table", options = ["Exit comparison", "By model", "By session", "By regime", "By score", "In vs out of sample"], group = S1)
+string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1)
+bool   sOrd   = input.bool(true, "Place Strategy Tester orders", group = S1)
+
+type Rec
+    int    model
+    int    dir
+    int    ses
+    int    reg
+    float  score
+    int    t
+    int    bar
+    float  entry
+    float  stop
+    float  risk
+    float  tgt
+    float  cost = 0.0
+    float  mfe = 0.0
+    float  mae = 0.0
+    bool   live = true
+    bool   overlap = false
+    array<float> r
+
+const int NX = 5
+f_xIdx(string s) => s == "1R" ? 0 : s == "2R" ? 1 : s == "3R" ? 2 : s == "Structural" ? 3 : 4
+
+var array<Rec> LED = array.new<Rec>()
+var array<Rec> OPN = array.new<Rec>()
+var int VOID = 0
+var int SEEN = 0
+
+// Resolves one open record against this bar's intrabars. If a stop and a target
+// fall inside the same intrabar, the stop is assumed to have filled first.
+f_resolve(Rec q, float o, float h, float l, float c, int bi) =>
+    int d = q.dir
+    float adv = d > 0 ? l : h
+    float fav = d > 0 ? h : l
+    q.mfe := math.max(q.mfe, d * (fav - q.entry) / q.risk)
+    q.mae := math.max(q.mae, d * (q.entry - adv) / q.risk)
+    bool stopHit = d * (q.stop - adv) >= 0
+    for k = 0 to NX - 1
+        if na(q.r.get(k))
+            if stopHit
+                float fill = d * (q.stop - o) > 0 ? o : q.stop
+                q.r.set(k, d * (fill - q.entry) / q.risk - q.cost)
+            else
+                float tp = k <= 2 ? q.entry + d * (k + 1.0) * q.risk : k == 3 ? q.tgt : na
+                if not na(tp) and d * (fav - tp) >= 0
+                    q.r.set(k, d * (tp - q.entry) / q.risk - q.cost)
+    bi
+
+float TK = syminfo.mintick
+float PV = syminfo.pointvalue
+
+// 1. Fill signals from the previous bar at this bar's open.
+if OPN.size() > 0
+    for i = OPN.size() - 1 to 0
+        Rec q = OPN.get(i)
+        if na(q.entry)
+            q.entry := open + q.dir * sSlip * TK
+            q.risk := q.dir * (q.entry - q.stop)
+            q.bar := bar_index
+            if q.risk <= 0
+                VOID += 1
+                q.live := false
+                OPN.remove(i)
+            else
+                q.cost := (sCom / PV + sSlip * TK) / q.risk
+                if not na(q.tgt) and q.dir * (q.tgt - q.entry) <= 0
+                    q.tgt := na
+
+// 2. Walk open records through this bar.
+int nIb = na(LC) ? 0 : LC.size()
+if OPN.size() > 0
+    for i = OPN.size() - 1 to 0
+        Rec q = OPN.get(i)
+        if nIb > 0
+            for j = 0 to nIb - 1
+                f_resolve(q, LO.get(j), LH.get(j), LL.get(j), LC.get(j), bar_index)
+        else
+            f_resolve(q, open, high, low, close, bar_index)
+        int held = bar_index - q.bar
+        float mark = q.dir * (close - q.entry) / q.risk - q.cost
+        if held >= sHold and na(q.r.get(4))
+            q.r.set(4, mark)
+        bool allX = true
+        for k = 0 to NX - 1
+            if na(q.r.get(k))
+                if held >= sMax
+                    q.r.set(k, mark)
+                else
+                    allX := false
+        if allX
+            q.live := false
+            OPN.remove(i)
+
+// 3. Record every qualified signal from this bar, whatever is already open.
+f_nextLiq(Eng e, int dir, float from) =>
+    float best = na
+    for L in e.lv
+        if L.side == dir and L.state != 4 and not na(L.p) and dir * (L.p - from) > 0
+            if na(best) or dir * (best - L.p) > 0
+                best := L.p
+    best
+
+Setup SIG = na
+for v in E.evt
+    if v.kind == 8 and v.s.score >= sMin
+        Setup s = v.s
+        SEEN += 1
+        Rec q = Rec.new(s.model, s.dir, X.ses, X.reg, s.score, time, bar_index, na, s.invalid - s.dir * sBuf * TK, na, f_nextLiq(E, s.dir, s.entry + s.dir * 0.25 * X.atr))
+        q.overlap := OPN.size() > 0
+        q.r := array.new<float>(NX, na)
+        LED.push(q)
+        OPN.push(q)
+        if na(SIG)
+            SIG := s
+        else if s.score > SIG.score
+            SIG := s
+
+// 4. Strategy Tester orders. One position at a time, by TradingView convention.
+//    The ledger above is the complete record.
+if sOrd and not na(SIG) and strategy.position_size == 0
+    int d = SIG.dir
+    float stp = SIG.invalid - d * sBuf * TK
+    float rk = d * (close - stp)
+    if rk > 0
+        int xk = f_xIdx(sExit)
+        float tp = xk <= 2 ? close + d * (xk + 1.0) * rk : xk == 3 ? f_nextLiq(E, d, close + d * 0.25 * X.atr) : na
+        strategy.entry("APEX", d > 0 ? strategy.long : strategy.short, comment = "0" + str.tostring(SIG.model) + " " + str.tostring(SIG.score, "#"))
+        strategy.exit("X", "APEX", stop = stp, limit = tp)
+if strategy.position_size != 0 and bar_index - strategy.opentrades.entry_bar_index(strategy.opentrades - 1) >= (sExit == "Time" ? sHold : sMax)
+    strategy.close("APEX", comment = "time")
+
+for v in E.evt
+    if v.kind == 8 and v.s.score >= sMin
+        label.new(bar_index, v.dir > 0 ? low : high, "0" + str.tostring(v.s.model) + " " + str.tostring(v.s.score, "#"), xloc.bar_index, v.dir > 0 ? yloc.belowbar : yloc.abovebar, v.dir > 0 ? #10B981 : #DC2648, v.dir > 0 ? label.style_label_up : label.style_label_down, color.white, size.small, tooltip = v.s.id + "\n" + f_modTxt(v.s.model, v.s.style) + "\nOpposing: " + v.s.conTop)
+
+// ── Results ──────────────────────────────────────────────────────────────────
+type Stat
+    int   n = 0
+    int   w = 0
+    float sum = 0.0
+    float gp = 0.0
+    float gl = 0.0
+    float eq = 0.0
+    float pk = 0.0
+    float dd = 0.0
+    float mfe = 0.0
+    float mae = 0.0
+
+f_stAdd(Stat a, Rec q, int k) =>
+    float r = q.r.get(k)
+    if not na(r)
+        a.n := a.n + 1
+        a.w := a.w + (r > 0 ? 1 : 0)
+        a.sum := a.sum + r
+        a.gp := a.gp + math.max(r, 0.0)
+        a.gl := a.gl + math.max(-r, 0.0)
+        a.eq := a.eq + r
+        a.pk := math.max(a.pk, a.eq)
+        a.dd := math.max(a.dd, a.pk - a.eq)
+        a.mfe := a.mfe + q.mfe
+        a.mae := a.mae + q.mae
+    a.n
+
+f_score5(float s) => s >= 95 ? 0 : s >= 90 ? 1 : s >= 80 ? 2 : s >= 70 ? 3 : 4
+
+f_keyTxt(string view, int g) =>
+    switch view
+        "By model" => "0" + str.tostring(g + 1) + " " + (g == 4 ? "Needs depth data" : g == 5 ? "iFVG Precision Entry" : f_modTxt(g + 1, 0))
+        "By session" => f_sesTxt(g + 1)
+        "By regime" => f_regTxt(g)
+        "By score" => g == 0 ? "A+  95 to 100" : g == 1 ? "A   90 to 94" : g == 2 ? "B   80 to 89" : g == 3 ? "C   70 to 79" : "D   below 70"
+        "In vs out of sample" => g == 0 ? "In sample" : "Out of sample"
+        => g == 0 ? "1R target" : g == 1 ? "2R target" : g == 2 ? "3R target" : g == 3 ? "Structural target" : "Time exit"
+
+f_key(string view, Rec q) =>
+    switch view
+        "By model" => q.model - 1
+        "By session" => q.ses - 1
+        "By regime" => q.reg
+        "By score" => f_score5(q.score)
+        "In vs out of sample" => q.t < sSplit ? 0 : 1
+        => 0
+
+var table tRes = table.new(position.top_right, 9, 14, #0A0A0B, #2A2A2E, 1, #2A2A2E, 1)
+if barstate.islast
+    int kx = f_xIdx(sViewX)
+    int rows = sView == "Exit comparison" ? NX : sView == "By model" ? 8 : sView == "By session" ? 7 : sView == "By regime" ? 10 : sView == "By score" ? 5 : 2
+    array<Stat> st = array.new<Stat>()
+    for i = 0 to rows - 1
+        st.push(Stat.new())
+    int ovl = 0
+    if LED.size() > 0
+        for q in LED
+            if q.overlap
+                ovl += 1
+            if sView == "Exit comparison"
+                for k = 0 to NX - 1
+                    f_stAdd(st.get(k), q, k)
+            else
+                f_stAdd(st.get(f_key(sView, q)), q, kx)
+    float days = math.max((time - nz(LED.size() > 0 ? LED.first().t : na, time)) / 86400000.0, 1.0)
+    tRes.cell(0, 0, "APEX FLOW LEDGER · " + sView, text_color = color.white, text_size = size.small, text_halign = text.align_left)
+    tRes.merge_cells(0, 0, 8, 0)
+    array<string> hd = array.from("Group", "Signals", "Win %", "Expectancy R", "Profit factor", "Max DD (R)", "Avg MFE R", "Avg MAE R", "Net R")
+    for i = 0 to 8
+        tRes.cell(i, 1, hd.get(i), text_color = #A8ADB5, text_size = size.small)
+    for i = 0 to rows - 1
+        Stat a = st.get(i)
+        bool some = a.n > 0
+        color tc = not some ? #6B7078 : a.sum > 0 ? #10B981 : #DC2648
+        tRes.cell(0, i + 2, f_keyTxt(sView, i), text_color = color.white, text_size = size.small, text_halign = text.align_left)
+        tRes.cell(1, i + 2, str.tostring(a.n), text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(2, i + 2, some ? str.tostring(100.0 * a.w / a.n, "#.#") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(3, i + 2, some ? str.tostring(a.sum / a.n, "#.##") : "-", text_color = tc, text_size = size.small)
+        tRes.cell(4, i + 2, some ? (a.gl > 0 ? str.tostring(a.gp / a.gl, "#.##") : "no losses") : "-", text_color = tc, text_size = size.small)
+        tRes.cell(5, i + 2, some ? str.tostring(a.dd, "#.#") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(6, i + 2, some ? str.tostring(a.mfe / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(7, i + 2, some ? str.tostring(a.mae / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = size.small)
+        tRes.cell(8, i + 2, some ? str.tostring(a.sum, "#.#") : "-", text_color = tc, text_size = size.small)
+    tRes.cell(0, 13, str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven.", text_color = #F5A524, text_size = size.small, text_halign = text.align_left)
+    tRes.merge_cells(0, 13, 8, 13)

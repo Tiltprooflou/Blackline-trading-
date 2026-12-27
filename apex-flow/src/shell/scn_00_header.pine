@@ -1,0 +1,10 @@
+//@version=6
+// ═════════════════════════════════════════════════════════════════════════════
+//  BLACKLINE APEX FLOW 1.1 · MULTI-INSTRUMENT SCANNER
+//  Runs four independent copies of the engine and ranks what they find.
+//  Ranking uses technical quality and freshness only. Financial risk, contract
+//  cost and profit potential are not inputs.
+//
+//  GENERATED FILE — edit src/ and run: node tools/build.mjs
+// ═════════════════════════════════════════════════════════════════════════════
+indicator("BLACKLINE APEX FLOW 1.1 · Scanner", "APEX FLOW Scanner", overlay = true, max_bars_back = 500, calc_bars_count = 3000)

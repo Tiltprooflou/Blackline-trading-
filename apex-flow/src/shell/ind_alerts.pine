@@ -1,0 +1,74 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION I · ALERTS
+//  Every message is sent on a closed bar. One setup can trigger each lifecycle
+//  message once, because each stage is entered once per unique setup ID.
+// ═════════════════════════════════════════════════════════════════════════════
+const string G8 = "8 · ALERTS"
+string alFmt = input.string("Mobile text", "Message format", options = ["Mobile text", "Discord webhook JSON"], group = G8, tooltip = "Create one alert with each format if you want both your phone and Discord.")
+float  alMin = input.float(80, "Minimum alert score", minval = 0, maxval = 100, group = G8)
+bool   alEnt = input.bool(true, "Entry confirmed", group = G8)
+bool   alArm = input.bool(false, "Setup armed", group = G8)
+bool   alDev = input.bool(false, "Setup developing", group = G8)
+bool   alInv = input.bool(true, "Technical invalidation", group = G8)
+bool   alLoc = input.bool(false, "Significant location reached", group = G8)
+bool   alSwp = input.bool(false, "Liquidity sweep", group = G8)
+bool   alAbs = input.bool(false, "Absorption detected", group = G8)
+bool   alExh = input.bool(false, "Exhaustion detected", group = G8)
+bool   alTrp = input.bool(false, "Trapped traders detected", group = G8)
+
+f_esc(string s) => str.replace_all(str.replace_all(str.replace_all(s, "\\", "/"), "\"", "'"), "\n", "\\n")
+f_fld(string n, string v, bool inl) => "{\"name\":\"" + f_esc(n) + "\",\"value\":\"" + f_esc(v == "" ? "n/a" : v) + "\",\"inline\":" + (inl ? "true" : "false") + "}"
+f_hook(string title, string desc, int col, string fields) =>
+    "{\"username\":\"BLACKLINE APEX FLOW\",\"embeds\":[{\"title\":\"" + f_esc(title) + "\",\"description\":\"" + f_esc(desc) + "\",\"color\":" + str.tostring(col) + ",\"fields\":[" + fields + "],\"footer\":{\"text\":\"Awaiting trader decision. Risk information is advisory only. Order flow is estimated.\"}}]}"
+
+f_msgEntry(Setup s) =>
+    string g = f_grade(s.score)
+    string sc = str.tostring(s.score, "#") + "/100"
+    string mc = H4.trend == s.dir and H1.trend == s.dir ? (s.dir > 0 ? "Bullish" : "Bearish") : H4.trend == -s.dir and H1.trend == -s.dir ? "Counter to 4H and 1H" : "Mixed"
+    string stp = "off"
+    string tg1 = "off"
+    string tg2 = "off"
+    if rkOn
+        Plan p = f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
+        stp := f_px(p.stop)
+        tg1 := na(p.t1) ? "none mapped" : f_px(p.t1) + " " + p.n1
+        tg2 := na(p.t2) ? "none mapped" : f_px(p.t2) + " " + p.n2
+    string m = ""
+    if alFmt == "Mobile text"
+        m := "BLACKLINE APEX FLOW\n\nInstrument: " + syminfo.root + "\nSession: " + s.ses + "\nDirection: " + f_dirTxt(s.dir) + "\nModel: " + f_modTxt(s.model, s.style) + "\nTechnical Grade: " + g + "\nTechnical Score: " + sc + "\n\nMarket Context: " + mc + " · " + s.reg + "\nLiquidity: " + s.liqNm + "\nOrder Flow: " + s.ofNm + "\nLocation: " + s.locNm + "\nConfirmation: " + f_confTxt(s) + "\nExecution: " + f_execTxt(s) + "\n\nSuggested Entry: " + f_px(s.entry) + "\nStructural Invalidation: " + f_px(s.invalid) + "\nPotential Target 1: " + tg1 + "\nPotential Target 2: " + tg2 + "\n\nReason:\n" + f_reason(s) + "\n\nStrongest opposing argument:\n" + s.conTop + "\n\nStatus: Awaiting trader decision.\nAll risk information is advisory only.\nID " + s.id
+    else
+        string fs = f_fld("Grade", g + " · " + sc, true) + "," + f_fld("Session", s.ses, true) + "," + f_fld("Market context", mc + " · " + s.reg, true) + "," + f_fld("Liquidity", s.liqNm, true) + "," + f_fld("Order flow", s.ofNm, true) + "," + f_fld("Location", s.locNm, true) + "," + f_fld("Confirmation", f_confTxt(s), true) + "," + f_fld("Execution", f_execTxt(s), true) + "," + f_fld("Suggested entry", f_px(s.entry), true) + "," + f_fld("Structural invalidation", f_px(s.invalid), true) + "," + f_fld("Advisory targets", tg1 + " / " + tg2, true) + "," + f_fld("Strongest opposing argument", s.conTop, false) + "," + f_fld("Setup ID", s.id, false)
+        m := f_hook(syminfo.root + " " + f_dirTxt(s.dir) + " · " + f_modTxt(s.model, s.style), f_reason(s), s.dir > 0 ? 1096065 : 14427720, fs)
+    m
+
+f_msgShort(string title, string body, int col) =>
+    alFmt == "Mobile text" ? "BLACKLINE APEX FLOW · " + syminfo.root + "\n" + title + "\n" + body : f_hook(syminfo.root + " · " + title, body, col, "")
+
+bool aQ = not ivOnly or INW
+string aFlow = ""
+bool aE = false
+bool aI = false
+if barstate.isconfirmed and E.evt.size() > 0
+    for v in E.evt
+        int k = v.kind
+        if k == 8
+            aE := aE or v.s.score >= alMin
+            if alEnt and aQ and v.s.score >= alMin
+                alert(f_msgEntry(v.s), alert.freq_all)
+        else if k == 9
+            aI := aI or v.pw >= alMin
+            if alInv and aQ and v.pw >= alMin
+                alert(f_msgShort("Technically invalidated: " + f_modTxt(v.s.model, v.s.style) + " " + f_dirTxt(v.dir), "Price closed beyond " + f_px(v.p1) + ".\nID " + v.s.id, 12102069), alert.freq_all)
+        else if k == 7 and alArm or k == 6 and alDev
+            aFlow += (aFlow == "" ? "" : "\n") + v.msg + ": " + f_modTxt(v.s.model, v.s.style) + " " + f_dirTxt(v.dir) + ", score " + str.tostring(v.s.score, "#")
+        else if k == 1 and alLoc or k == 2 and alSwp or k == 3 and alAbs or k == 4 and alExh or k == 5 and alTrp
+            aFlow += (aFlow == "" ? "" : "\n") + v.msg + " at " + f_px(v.p1)
+    // Lower-level events share one message per bar. This respects TradingView's
+    // limit of 15 alerts per 3 minutes.
+    if aFlow != "" and aQ
+        alert(f_msgShort("Market event", aFlow, 16098596), alert.freq_all)
+
+alertcondition(aE, "Entry confirmed (score filter)", "BLACKLINE APEX FLOW: entry confirmed on {{ticker}} at {{close}}. Awaiting trader decision.")
+alertcondition(aI, "Technical invalidation", "BLACKLINE APEX FLOW: setup invalidated on {{ticker}} at {{close}}.")
+alertcondition(X.swL > 0 and barstate.isconfirmed or X.swS > 0 and barstate.isconfirmed, "Liquidity sweep", "BLACKLINE APEX FLOW: liquidity sweep on {{ticker}} at {{close}}.")
+alertcondition((X.absL >= 0.45 or X.absS >= 0.45) and barstate.isconfirmed, "Absorption detected (estimated)", "BLACKLINE APEX FLOW: estimated absorption on {{ticker}} at {{close}}.")

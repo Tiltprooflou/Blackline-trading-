@@ -1,0 +1,12 @@
+//@version=6
+// ═════════════════════════════════════════════════════════════════════════════
+//  BLACKLINE APEX FLOW 1.1 · RESEARCH STRATEGY
+//  Same engine as the indicator, byte for byte. Adds a signal ledger that
+//  records EVERY qualified signal, including those that occur while another
+//  simulated trade is open, and compares five exits on the same signals.
+//
+//  Research tool. Past simulated results do not predict future results.
+//
+//  GENERATED FILE — edit src/ and run: node tools/build.mjs
+// ═════════════════════════════════════════════════════════════════════════════
+strategy("BLACKLINE APEX FLOW 1.1 · Research", "APEX FLOW Research", overlay = true, max_bars_back = 500, initial_capital = 250000, default_qty_type = strategy.fixed, default_qty_value = 1, pyramiding = 0, commission_type = strategy.commission.cash_per_contract, commission_value = 2.25, slippage = 2, margin_long = 5, margin_short = 5, process_orders_on_close = false)

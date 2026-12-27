@@ -1,0 +1,239 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION D · SETUP DETECTION, SCORING AND CONTRADICTION
+//  Pine resolves names strictly top to bottom. The trade-planning module sits
+//  BELOW this section, so nothing here is able to read a risk setting.
+// ═════════════════════════════════════════════════════════════════════════════
+f_modTxt(int m, int st) =>
+    switch m
+        1 => "Absorption Reversal"
+        2 => "Exhaustion Reversal"
+        3 => "VWAP Continuation"
+        4 => "Trapped Trader Reversal"
+        6 => st == 1 ? "iFVG Classic Inversion" : "iFVG Confirmed Retest"
+        7 => "Failed Auction Reversal"
+        8 => "Liquidity Sweep Continuation"
+        => "None"
+
+f_stgTxt(int s) =>
+    switch s
+        2 => "Significant location detected"
+        3 => "Liquidity interaction detected"
+        4 => "Order flow developing"
+        5 => "Confirmation pending"
+        6 => "Setup armed"
+        7 => "Retracement detected"
+        8 => "Entry confirmed"
+        9 => "Technically invalidated"
+        10 => "Expired"
+        => "Monitoring"
+
+f_grade(float s) => s >= 95 ? "A+" : s >= 90 ? "A" : s >= 80 ? "B" : s >= 70 ? "C" : "D"
+
+f_stage(Setup s, int stg, Ctx x) =>
+    s.stage := stg
+    s.stageBar := x.bi
+    s.trace := s.trace + (s.trace == "" ? "" : " > ") + str.tostring(stg) + "@" + str.format_time(x.t, "HH:mm", TZ)
+    stg
+
+// Higher-timeframe agreement. Disagreement lowers the score, never removes the
+// setup, and a reversal from a genuine higher-timeframe zone keeps half credit.
+f_htfFit(int dir, Htf h4, Htf h1, Htf m15, bool hz) =>
+    float q4 = na(h4.t) ? 0.0 : h4.trend == dir ? 1.0 : h4.trend == 0 ? 0.5 : 0.0
+    float q1 = na(h1.t) ? 0.0 : h1.trend == dir ? 1.0 : h1.trend == 0 ? 0.5 : 0.0
+    float qm = na(m15.t) ? 0.0 : m15.trend == dir ? 1.0 : m15.trend == 0 ? 0.5 : 0.0
+    float q = 0.35 * q4 + 0.35 * q1 + 0.30 * qm
+    if not na(h4.t)
+        q += dir > 0 and h4.pd < 0.45 or dir < 0 and h4.pd > 0.55 ? 0.15 : 0.0
+    hz ? math.max(f_c01(q), 0.55) : f_c01(q)
+
+// Creates an opportunity, or merges evidence into one born from the same event.
+// Nothing here checks positions, prior outcomes or how many setups are active.
+f_spawn(Eng e, Ctx x, string root, int model, int style, int dir, float anchor, float zTop, float zBot, float trig, float invalid, bool retest, int stg, float qOF, string ofNm, float qLoc, string locNm, float qLiq, string liqNm) =>
+    Setup hit = na
+    for s in e.live
+        if s.model == model and s.style == style and s.dir == dir and s.stage < 6 and x.bi - s.born <= 6
+            hit := s
+    if na(hit)
+        string id = root + "-M0" + str.tostring(model) + (style == 1 ? "A" : style == 2 ? "B" : "") + (dir > 0 ? "-L-" : "-S-") + str.format_time(x.t, "yyMMdd-HHmm", TZ)
+        hit := Setup.new(id, model, style, dir, stg, x.bi, x.t, x.bi, anchor, zTop, zBot, trig, invalid, retest, false, dir > 0 ? x.h : x.l)
+        hit.trace := ""
+        if dir > 0 and e.scL >= 2 or dir < 0 and e.scS >= 2
+            hit.trace := dir > 0 ? (e.scL >= 3 ? "2 > 3" : "2") : (e.scS >= 3 ? "2 > 3" : "2")
+        f_stage(hit, stg, x)
+        e.live.push(hit)
+        if e.live.size() > 60
+            e.live.shift()
+        e.cSp.set(model, e.cSp.get(model) + 1)
+    else
+        hit.anchor := dir > 0 ? math.min(hit.anchor, anchor) : math.max(hit.anchor, anchor)
+        hit.zTop := zTop
+        hit.zBot := zBot
+        hit.trig := trig
+        hit.invalid := dir > 0 ? math.min(hit.invalid, invalid) : math.max(hit.invalid, invalid)
+    if qOF >= hit.qOF
+        hit.qOF := qOF
+        hit.ofNm := ofNm
+    if qLoc >= hit.qLoc
+        hit.qLoc := qLoc
+        hit.locNm := locNm
+    if qLiq >= hit.qLiq
+        hit.qLiq := qLiq
+        hit.liqNm := liqNm
+    hit
+
+// Technical score, 0 to 100. Eight inputs, all evidence. No risk term exists.
+f_score(Setup s, Ctx x, Htf h4, Htf h1, Htf m15) =>
+    float cap = x.tier == 2 ? 1.0 : x.tier == 1 ? 0.6 : 0.0
+    s.qReg := f_regFit(s.model, s.dir, x.reg, x.regDir)
+    s.qHtf := f_htfFit(s.dir, h4, h1, m15, s.dir > 0 ? x.hzL : x.hzS)
+    float cum = s.nD > 0 ? s.sumD / (math.sqrt(s.nD) * x.dAvg) : 0.0
+    // Follow-through since the evidence: net delta, the strongest opposing push,
+    // and a deduction when the current bar's delta leans the wrong way.
+    s.qAgg := cap * f_c01(0.55 * f_c01(cum / 1.4) + 0.45 * f_c01(s.pkD / 2.0) - 0.20 * f_c01(-x.dInt * s.dir / 1.3))
+    float rng = x.h - x.l
+    float loc = rng > 0 ? (s.dir > 0 ? x.c - x.l : x.h - x.c) / rng : 0.5
+    float edge = s.dir > 0 ? s.zTop : s.zBot
+    s.qExe := f_c01(0.5 * loc / 0.75 + 0.5 * f_c01(1.4 - math.abs(x.c - edge) / x.atr))
+    s.score := math.round(100.0 * (iW1 * s.qReg + iW2 * s.qHtf + iW3 * s.qLoc + iW4 * s.qLiq + iW5 * math.min(s.qOF, cap) + iW6 * s.qAgg + iW7 * s.qStr + iW8 * s.qExe) / WSUM)
+    s.score
+
+f_con(Setup s, float sev, string msg) =>
+    s.nCon := s.nCon + 1
+    s.con := s.con + (s.con == "" ? "" : "; ") + msg
+    if sev > s.conSev
+        s.conSev := sev
+        s.conTop := msg
+    s.nCon
+
+// Collects the evidence AGAINST a setup. Informational: it never changes the
+// score and never hides the opportunity.
+f_contra(Eng e, Setup s, Ctx x, Htf h4, Htf h1, Htf m15) =>
+    int d = s.dir
+    string side = d > 0 ? "buying" : "selling"
+    s.nCon := 0
+    s.conSev := 0.0
+    s.con := ""
+    s.conTop := "No material contradiction found"
+    if h4.trend == -d and h1.trend == -d
+        f_con(s, 0.90, "4H and 1H structure both point the other way")
+    else if h4.trend == -d
+        f_con(s, 0.55, "4H structure points the other way")
+    else if h1.trend == -d
+        f_con(s, 0.50, "1H structure points the other way")
+    if (d > 0 ? x.rAbsS : x.rAbsL) >= 0.45
+        f_con(s, 0.85, d > 0 ? "Recent buyer absorption sits against this long" : "Recent seller absorption sits against this short")
+    if x.cvdS * d < -0.35
+        f_con(s, 0.75, "Estimated CVD is moving against the trade")
+    if x.reg == (d > 0 ? 2 : 1)
+        f_con(s, 0.80, "Regime is " + str.lower(f_regTxt(x.reg)))
+    if x.relVol < 0.75
+        f_con(s, 0.60, "Participation is below normal for this time of day")
+    if s.qLiq > 0 and s.qStr < 0.5
+        f_con(s, 0.65, "Liquidity was taken but there is no displacement or structure break yet")
+    if x.slope * d < -0.35 and s.model != 3
+        f_con(s, 0.45, "VWAP is sloping against the trade")
+    if s.qAgg < 0.35
+        f_con(s, 0.70, "Follow-through " + side + " is weak")
+    bool opp = d > 0 ? (not na(h1.spB) and h1.spB >= x.c and h1.spB - x.c < 0.8 * x.atr or not na(h4.spB) and h4.spB >= x.c and h4.spB - x.c < 0.8 * x.atr) : (not na(h1.dmT) and h1.dmT <= x.c and x.c - h1.dmT < 0.8 * x.atr or not na(h4.dmT) and h4.dmT <= x.c and x.c - h4.dmT < 0.8 * x.atr)
+    if opp
+        f_con(s, 0.58, d > 0 ? "Higher-timeframe supply is directly overhead" : "Higher-timeframe demand is directly below")
+    if x.accSt == -d
+        f_con(s, 0.68, d > 0 ? "Market has been accepting price below prior value" : "Market has been accepting price above prior value")
+    if x.tier < 2
+        f_con(s, 0.40, "Delta comes from whole bars only, so order flow evidence is capped")
+    if s.qLiq == 0
+        f_con(s, 0.30, "No liquidity was taken before the entry")
+    s.nCon
+
+// Moves one opportunity through its lifecycle on a closed bar.
+f_advance(Eng e, Setup s, Ctx x, Htf h4, Htf h1, Htf m15) =>
+    int d = s.dir
+    float pExt = d > 0 ? x.l : x.h
+    float pLead = d > 0 ? x.h : x.l
+    int age = x.bi - s.born
+    if s.stage < 8
+        s.nD := s.nD + (age > 0 or s.stage >= 5 ? 1 : 0)
+        s.sumD := s.sumD + (age > 0 or s.stage >= 5 ? x.delta * d : 0.0)
+        s.pkD := age > 0 or s.stage >= 5 ? math.max(s.pkD, x.dInt * d) : s.pkD
+        float br = x.brk * d == 2 ? 0.95 : x.brk * d == 1 ? 0.85 : x.mBrk * d > 0 ? 0.65 : 0.0
+        float dq = x.disp == d ? 0.60 : 0.0
+        float nq = br > 0 and dq > 0 ? math.min(1.0, br + 0.15) : math.max(br, dq)
+        // A continuation needs its trend intact, not a new structure break.
+        if nq > 0 and (s.model == 3 or s.model == 8) and x.trend == d
+            nq := math.min(1.0, nq + 0.25)
+        s.qStr := math.max(s.qStr, nq)
+        float nLiq = d > 0 ? x.swL : x.swS
+        if nLiq > s.qLiq
+            s.qLiq := nLiq
+            s.liqNm := d > 0 ? x.swLn : x.swSn
+        float nLoc = d > 0 ? x.qLocL : x.qLocS
+        if s.stage < 6 and nLoc > s.qLoc
+            s.qLoc := nLoc
+            s.locNm := d > 0 ? x.nLocL : x.nLocS
+        // The evidence low (or high) may extend while the thesis is still alive.
+        if s.stage < 6 and s.model != 4 and s.model != 6 and age > 0 and d * (s.anchor - pExt) > 0
+            s.anchor := pExt
+            s.trig := d > 0 ? math.min(s.trig, x.h) : math.max(s.trig, x.l)
+        if s.stage >= 6
+            s.lead := d > 0 ? math.max(s.lead, x.h) : math.min(s.lead, x.l)
+    if d * (x.c - s.invalid) < 0
+        s.why := "Closed beyond structural invalidation"
+        e.cIv.set(s.model, e.cIv.get(s.model) + 1)
+        bool was = s.stage >= 6
+        f_stage(s, 9, x)
+        s.done := true
+        if was
+            e.evt.push(Evt.new(9, d, "Technical invalidation", s.score, s.invalid, na, s))
+    else if s.stage < 8 and age > iExp
+        s.why := s.stage >= 6 ? "Moved on without a valid retracement" : "Confirmation never arrived"
+        e.cEx.set(s.model, e.cEx.get(s.model) + 1)
+        f_stage(s, 10, x)
+        s.done := true
+    else if s.stage == 8 and x.bi - s.entryBar > 36
+        s.done := true
+    else if s.stage < 8
+        bool enter = false
+        bool flow = x.dInt * d > 0 or s.sumD > 0
+        bool thr = d * (x.c - s.trig) > 0
+        bool strict = CONF < 2 or x.disp == d or s.qStr >= 0.6
+        if s.stage < 6
+            if thr and flow and strict
+                f_stage(s, 6, x)
+                s.lead := pLead
+                s.invalid := s.model == 6 ? s.invalid : s.anchor - d * 0.15 * x.atr
+                e.cAr.set(s.model, e.cAr.get(s.model) + 1)
+                e.evt.push(Evt.new(7, d, "Setup armed", s.score, s.trig, na, s))
+                float away = d * (x.c - (d > 0 ? s.zTop : s.zBot))
+                enter := CONF == 0 and not s.retest or CONF == 1 and not s.retest and away <= 0.7 * x.atr
+            else
+                if s.stage == 4 and (flow or thr) and age > 0
+                    f_stage(s, 5, x)
+                s.wait := not thr ? "a close " + (d > 0 ? "above " : "below ") + str.tostring(s.trig, format.mintick) : not flow ? "estimated delta to turn " + (d > 0 ? "positive" : "negative") : "displacement or a structure break"
+        else
+            float edge = d > 0 ? s.zTop : s.zBot
+            float fib = s.lead - 0.30 * (s.lead - s.anchor)
+            float lim = s.retest ? edge : d > 0 ? math.max(edge + 0.1 * x.atr, fib) : math.min(edge - 0.1 * x.atr, fib)
+            if s.stage == 6 and d * (lim - pExt) >= 0 and x.bi > s.stageBar
+                f_stage(s, 7, x)
+            if s.stage == 7
+                float rg = x.h - x.l
+                float cl = rg > 0 ? (d > 0 ? x.c - x.l : x.h - x.c) / rg : 0.5
+                float ref = s.model == 4 ? edge - d * 0.1 * x.atr : s.model == 6 ? (s.zTop + s.zBot) / 2.0 : d > 0 ? s.zBot : s.zTop
+                bool hold = d * (x.c - ref) > 0
+                enter := hold and cl >= 0.5 and (CONF == 2 ? x.dInt * d > 0 and d * (x.c - x.pc) > 0 : x.dInt * d > -0.35)
+                s.wait := "the retracement to hold and close " + (d > 0 ? "strong" : "weak")
+            else
+                s.wait := "a retracement toward " + str.tostring(lim, format.mintick)
+        f_score(s, x, h4, h1, m15)
+        if enter
+            f_stage(s, 8, x)
+            s.entry := x.c
+            s.entryBar := x.bi
+            s.entryT := x.t
+            s.reg := f_regTxt(x.reg)
+            s.ses := f_sesTxt(x.ses)
+            s.wait := ""
+            f_contra(e, s, x, h4, h1, m15)
+            e.cEn.set(s.model, e.cEn.get(s.model) + 1)
+            e.evt.push(Evt.new(8, d, "Entry confirmed", s.score, s.entry, s.invalid, s))
+    s.stage

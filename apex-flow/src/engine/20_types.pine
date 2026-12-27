@@ -1,0 +1,284 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION B · TYPES
+// ═════════════════════════════════════════════════════════════════════════════
+// Confirmed higher-timeframe context (always one closed bar behind).
+type Htf
+    int   t
+    int   trend = 0
+    int   brk = 0
+    float sh
+    float sl
+    float gbT
+    float gbB
+    float gsT
+    float gsB
+    float dmT
+    float dmB
+    float spT
+    float spB
+    float pd = 0.5
+
+// Estimated order flow for one bar.
+type Flow
+    float buy = 0.0
+    float sell = 0.0
+    float delta = 0.0
+    float d1 = 0.0
+    float d2 = 0.0
+    float cHi
+    float cLo
+    float cDelta = 0.0
+    int   n = 0
+    int   tier = 0
+
+// Volume-at-price profile with 30-minute time brackets.
+type Profile
+    int   b0
+    float step = 1.0
+    array<float> vol
+    array<int>   tpo
+    array<int>   last
+    int   poc = 0
+    float total = 0.0
+
+// A price level and the business conducted there.
+type Level
+    string nm
+    float  p
+    int    side = 0
+    float  w = 0.0
+    int    cls = 0
+    bool   dyn = false
+    int    born = 0
+    int    bDir = 0
+    int    bBar = 0
+    int    beyond = 0
+    float  bExt
+    float  bDelta = 0.0
+    int    state = 0
+    float  tVol = 0.0
+    float  tDelta = 0.0
+    int    tBars = 0
+    int    lastT = 0
+
+// Fair value gap, or inverted gap once a candle closes through it.
+type Gap
+    float top
+    float bot
+    int   dir
+    int   born
+    int   bornT
+    bool  inv = false
+    int   invBar = 0
+
+// Concentrated one-sided participation that has not yet been resolved.
+type Inv
+    float hi
+    float lo
+    int   dir
+    int   born
+    float ext
+    float pw = 0.0
+    float qLoc = 0.0
+    string locNm = ""
+
+// Reaction zone: absorption (1), mitigation block (2), breaker (3).
+type Zone
+    float top
+    float bot
+    int   dir
+    int   born
+    int   bornT
+    int   kind
+    float pw = 0.0
+
+type Loc
+    float q = 0.0
+    string nm = "none"
+    float best = 0.0
+    int   n = 0
+    array<bool> seen
+
+// One independently tracked opportunity.
+type Setup
+    string id
+    int    model
+    int    style = 0
+    int    dir
+    int    stage = 4
+    int    born
+    int    bornT
+    int    stageBar
+    float  anchor
+    float  zTop
+    float  zBot
+    float  trig
+    float  invalid
+    bool   retest = false
+    bool   done = false
+    float  lead
+    float  qReg = 0.0
+    float  qHtf = 0.0
+    float  qLoc = 0.0
+    float  qLiq = 0.0
+    float  qOF = 0.0
+    float  qAgg = 0.0
+    float  qStr = 0.0
+    float  qExe = 0.0
+    string locNm = "none"
+    string liqNm = "none"
+    string ofNm = "none"
+    float  sumD = 0.0
+    int    nD = 0
+    float  pkD = 0.0
+    float  score = 0.0
+    float  entry
+    int    entryBar
+    int    entryT
+    string reg = ""
+    string ses = ""
+    int    nCon = 0
+    float  conSev = 0.0
+    string conTop = "No material contradiction found"
+    string con = ""
+    string wait = ""
+    string trace = ""
+    string why = ""
+
+// Everything the engine knows about the current bar.
+type Ctx
+    int   bi
+    int   t
+    float o
+    float h
+    float l
+    float c
+    float v
+    float pc
+    float atr
+    int   tier = 0
+    int   nI = 0
+    float delta = 0.0
+    float buy = 0.0
+    float sell = 0.0
+    float dAvg = 1.0
+    float dInt = 0.0
+    float relVol = 1.0
+    float relBuy = 1.0
+    float relSell = 1.0
+    float cvd = 0.0
+    float cvdS = 0.0
+    float prsB = 50.0
+    float prsS = 50.0
+    float eff = 0.0
+    float part = 1.0
+    int   disp = 0
+    int   dispR = 0
+    int   trend = 0
+    int   brk = 0
+    int   mBrk = 0
+    float sh
+    float sl
+    float vwD
+    float sdD = 0.0
+    float vwW
+    float sdW = 0.0
+    float vwS
+    float sdS = 0.0
+    float vwA
+    float sdA = 0.0
+    float slope = 0.0
+    string vwSt = "n/a"
+    int   ses = 0
+    int   mins = 0
+    float absL = 0.0
+    float absS = 0.0
+    float exhL = 0.0
+    float exhS = 0.0
+    float trpL = 0.0
+    float trpS = 0.0
+    float rAbsL = 0.0
+    float rAbsS = 0.0
+    float rExhL = 0.0
+    float rExhS = 0.0
+    float rTrpL = 0.0
+    float rTrpS = 0.0
+    float swL = 0.0
+    float swS = 0.0
+    string swLn = ""
+    string swSn = ""
+    float swLx
+    float swSx
+    float swLp
+    float swSp
+    bool  faL = false
+    bool  faS = false
+    float faLx
+    float faSx
+    float faD = 0.0
+    float qLocL = 0.0
+    float qLocS = 0.0
+    string nLocL = "none"
+    string nLocS = "none"
+    bool  hzL = false
+    bool  hzS = false
+    float dPoc
+    float dVah
+    float dVal
+    int   reg = 0
+    int   regDir = 0
+    float regQ = 0.0
+    float er = 0.0
+    int   accSt = 0
+    float hh
+    float ll
+    bool  newD = false
+    bool  newW = false
+
+type Evt
+    int    kind
+    int    dir
+    string msg
+    float  pw = 0.0
+    float  p1
+    float  p2
+    Setup  s
+
+// Persistent engine state. One instance per instrument.
+type Eng
+    array<Level> lv
+    array<Gap>   gaps
+    array<Inv>   invs
+    array<Zone>  zones
+    array<Setup> live
+    array<Setup> hist
+    array<Evt>   evt
+    array<int>   cSp
+    array<int>   cAr
+    array<int>   cEn
+    array<int>   cIv
+    array<int>   cEx
+    array<float> slot
+    Profile cur
+    int   swLb = 0
+    int   swSb = 0
+    float swLw = 0.0
+    float swSw = 0.0
+    float swLe
+    float swSe
+    string swLn = "none"
+    string swSn = "none"
+    bool  pbL = false
+    bool  pbS = false
+    int   scL = 0
+    int   scS = 0
+    int   scLb = 0
+    int   scSb = 0
+    string scLn = ""
+    string scSn = ""
+    string prof = "n/a"
+    float spTop
+    float spBot
+    int   lastEv = 0
+    int   ifL = 0
+    int   ifS = 0

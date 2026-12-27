@@ -1,0 +1,200 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION C · MARKET ANALYSIS FUNCTIONS
+// ═════════════════════════════════════════════════════════════════════════════
+f_c01(float a) => math.max(0.0, math.min(1.0, nz(a)))
+
+f_dirTxt(int d) => d > 0 ? "LONG" : d < 0 ? "SHORT" : "FLAT"
+
+f_tick(float p, float tick) => tick > 0 ? math.round(p / tick) * tick : p
+
+// Logistic approximation of the normal CDF. Used by bulk volume classification.
+f_cdf(float z) => 1.0 / (1.0 + math.exp(-1.702 * math.max(-20.0, math.min(20.0, z))))
+
+// Estimated share of volume initiated by buyers in one bar (0 to 1).
+f_buyShare(float o, float h, float l, float c, float pc, float sig) =>
+    float rng = h - l
+    float clv = rng > 0 ? ((c - l) - (h - c)) / rng : 0.0
+    float z   = sig > 0 ? (c - nz(pc, o)) / sig : 0.0
+    float d   = c > o ? 1.0 : c < o ? 0.0 : c > nz(pc, o) ? 1.0 : c < nz(pc, o) ? 0.0 : 0.5
+    DMODE == 0 ? f_cdf(z) : DMODE == 1 ? d : 0.5 + 0.5 * clv
+
+// Splits a bar into estimated buy and sell volume using its intrabars.
+// tier 2 = intrabar estimate, tier 1 = chart-bar estimate, tier 0 = no volume.
+f_flow(float o, float h, float l, float c, float v, array<float> ao, array<float> ah, array<float> al, array<float> ac, array<float> av) =>
+    var float s2 = na
+    var float lpc = na
+    float sig1 = ta.stdev(c - c[1], 50)
+    Flow f = Flow.new()
+    int n = na(ac) ? 0 : ac.size()
+    float best = 0.0
+    if n > 0
+        for i = 0 to n - 1
+            float io = ao.get(i)
+            float ih = ah.get(i)
+            float il = al.get(i)
+            float ic = ac.get(i)
+            float iv = nz(av.get(i))
+            float ch = ic - nz(lpc, io)
+            float sg = na(s2) ? math.max(ih - il, math.abs(ch)) : math.sqrt(s2)
+            float bs = f_buyShare(io, ih, il, ic, lpc, sg)
+            float idl = iv * (2.0 * bs - 1.0)
+            f.buy   += iv * bs
+            f.sell  += iv * (1.0 - bs)
+            f.delta += idl
+            if i < n / 2.0
+                f.d1 += idl
+            else
+                f.d2 += idl
+            if math.abs(idl) > best
+                best := math.abs(idl)
+                f.cHi := ih
+                f.cLo := il
+                f.cDelta := idl
+            s2 := na(s2) ? ch * ch : s2 + 0.02 * (ch * ch - s2)
+            lpc := ic
+        f.n := n
+        f.tier := n >= 2 ? 2 : 1
+    if f.buy + f.sell <= 0 and nz(v) > 0
+        float bs = f_buyShare(o, h, l, c, c[1], sig1)
+        f.buy    := v * bs
+        f.sell   := v * (1.0 - bs)
+        f.delta  := v * (2.0 * bs - 1.0)
+        f.cHi    := math.max(o, c)
+        f.cLo    := math.min(o, c)
+        f.cDelta := f.delta
+        f.tier   := 1
+    if f.buy + f.sell <= 0
+        f.tier := 0
+    f
+
+// Swing structure: last confirmed swings, trend state and structure breaks.
+// brk: 1 = break of structure, 2 = change of character. Sign is direction.
+f_struct(float h, float l, float c, simple int len) =>
+    var float sh = na
+    var float sl = na
+    var int shB = na
+    var int slB = na
+    var bool shX = false
+    var bool slX = false
+    var int trend = 0
+    int brk = 0
+    float ph = ta.pivothigh(h, len, len)
+    float pl = ta.pivotlow(l, len, len)
+    if not na(ph)
+        sh := ph
+        shB := bar_index - len
+        shX := false
+    if not na(pl)
+        sl := pl
+        slB := bar_index - len
+        slX := false
+    if not na(sh) and not shX and c > sh
+        brk := trend >= 0 ? 1 : 2
+        trend := 1
+        shX := true
+    else if not na(sl) and not slX and c < sl
+        brk := trend <= 0 ? -1 : -2
+        trend := -1
+        slX := true
+    [trend, sh, sl, brk, shB, slB, ph, pl]
+
+// Runs inside each higher timeframe. Every field is offset by one bar, so the
+// caller only ever receives values from a CLOSED higher-timeframe candle.
+f_htf() =>
+    [trend, sh, sl, brk, _a, _b, _c, _d] = f_struct(high, low, close, 2)
+    float a = ta.atr(14)
+    var float bT = na
+    var float bB = na
+    var float sT = na
+    var float sB = na
+    var float dT = na
+    var float dB = na
+    var float uT = na
+    var float uB = na
+    var float xT = na
+    var float xB = na
+    var float yT = na
+    var float yB = na
+    if low - high[2] > 0.15 * a
+        bT := low
+        bB := high[2]
+    if low[2] - high > 0.15 * a
+        sT := low[2]
+        sB := high
+    if close < bB
+        bT := na
+        bB := na
+    if close > sT
+        sT := na
+        sB := na
+    if close < open
+        xT := high
+        xB := low
+    if close > open
+        yT := high
+        yB := low
+    if brk > 0
+        dT := xT
+        dB := xB
+    if brk < 0
+        uT := yT
+        uB := yB
+    if close < dB
+        dT := na
+        dB := na
+    if close > uT
+        uT := na
+        uB := na
+    float r = sh - sl
+    float pd = r > 0 ? (close - sl) / r : 0.5
+    Htf.new(time[1], nz(trend[1]), nz(brk[1]), sh[1], sl[1], bT[1], bB[1], sT[1], sB[1], dT[1], dB[1], uT[1], uB[1], nz(pd[1], 0.5))
+
+// Resettable volume-weighted mean and standard deviation.
+f_vwap(float src, float vol, bool rst) =>
+    var float a = 0.0
+    var float b = 0.0
+    var float d = 0.0
+    if rst
+        a := 0.0
+        b := 0.0
+        d := 0.0
+    float w = nz(vol)
+    a += src * w
+    b += w
+    d += src * src * w
+    float m = b > 0 ? a / b : src
+    float s = b > 0 ? math.sqrt(math.max(d / b - m * m, 0.0)) : 0.0
+    [m, s]
+
+// High and low of a session. Only sessions observed from their first bar are
+// reported, so a chart that loads mid-session never yields a false level.
+f_sessHL(bool inS, float h, float l) =>
+    var float ch = na
+    var float cl = na
+    var float ph = na
+    var float pl = na
+    bool st = inS and not inS[1] and bar_index > 0
+    bool en = not inS and inS[1]
+    if en
+        ph := na(ch) ? ph : ch
+        pl := na(cl) ? pl : cl
+        ch := na
+        cl := na
+    if st
+        ch := h
+        cl := l
+    else if inS and not na(ch)
+        ch := math.max(ch, h)
+        cl := math.min(cl, l)
+    [ph, pl]
+
+// 1 Asia  2 London  3 Pre-market  4 Opening range  5 New York  6 Afternoon  7 Late
+f_session(int m, int rS, int rE) =>
+    m >= 1080 or m < 120 ? 1 : m < 480 ? 2 : m < rS ? 3 : m < rS + 30 ? 4 : m < math.min(780, rE) ? 5 : m < rE ? 6 : 7
+
+f_sesTxt(int s) =>
+    s == 1 ? "Asia" : s == 2 ? "London" : s == 3 ? "Pre-market" : s == 4 ? "NY Opening Range" : s == 5 ? "New York" : s == 6 ? "NY Afternoon" : "Late session"
+
+// 1 = equity index, 2 = metals, 3 = other.
+f_family(string root) =>
+    root == "NQ" or root == "MNQ" or root == "ES" or root == "MES" or root == "YM" or root == "MYM" or root == "RTY" or root == "M2K" ? 1 : root == "GC" or root == "MGC" or root == "SI" or root == "SIL" or root == "HG" or root == "MHG" ? 2 : 3

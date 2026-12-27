@@ -1,0 +1,293 @@
+// ── VOLUME PROFILE ───────────────────────────────────────────────────────────
+f_profNew(float step) => Profile.new(na, step, array.new<float>(), array.new<int>(), array.new<int>(), 0, 0.0)
+
+f_profAdd(Profile p, float hi, float lo, float vol, int per) =>
+    if not na(hi) and not na(lo) and p.step > 0
+        int i0 = int(math.floor(lo / p.step))
+        int i1 = math.min(int(math.floor(hi / p.step)), i0 + 119)
+        if na(p.b0)
+            p.b0 := i0
+        while p.b0 > i0 and p.vol.size() < 1500
+            p.vol.unshift(0.0)
+            p.tpo.unshift(0)
+            p.last.unshift(0)
+            p.b0 := p.b0 - 1
+            p.poc := p.poc + 1
+        while p.b0 + p.vol.size() <= i1 and p.vol.size() < 1500
+            p.vol.push(0.0)
+            p.tpo.push(0)
+            p.last.push(0)
+        float each = nz(vol) / (i1 - i0 + 1)
+        int sz = p.vol.size()
+        for k = i0 - p.b0 to i1 - p.b0
+            if k >= 0 and k < sz
+                float nv = p.vol.get(k) + each
+                p.vol.set(k, nv)
+                if p.last.get(k) != per
+                    p.last.set(k, per)
+                    p.tpo.set(k, p.tpo.get(k) + 1)
+                if nv > p.vol.get(p.poc)
+                    p.poc := k
+        p.total := p.total + nz(vol)
+    p.total
+
+f_profPx(Profile p, int k) => (p.b0 + k + 0.5) * p.step
+
+// Value area: expands outward from the point of control one row at a time.
+f_profVA(Profile p, float pct) =>
+    float vah = na
+    float val = na
+    float poc = na
+    int n = p.vol.size()
+    if n > 2 and p.total > 0
+        int up = p.poc
+        int dn = p.poc
+        float acc = p.vol.get(p.poc)
+        float goal = p.total * pct / 100.0
+        while acc < goal and (up < n - 1 or dn > 0)
+            float vu = up < n - 1 ? p.vol.get(up + 1) : -1.0
+            float vd = dn > 0 ? p.vol.get(dn - 1) : -1.0
+            if vu >= vd
+                up += 1
+                acc += vu
+            else
+                dn -= 1
+                acc += vd
+        vah := (p.b0 + up + 1) * p.step
+        val := (p.b0 + dn) * p.step
+        poc := f_profPx(p, p.poc)
+    [vah, val, poc]
+
+// Strongest high-volume and low-volume nodes away from the point of control.
+f_profNodes(Profile p) =>
+    float hv = na
+    float lv = na
+    int n = p.vol.size()
+    if n > 12 and p.total > 0
+        float avg = p.total / n
+        float bh = avg * 1.15
+        float bl = avg * 0.75
+        for k = 3 to n - 4
+            float m = (p.vol.get(k - 1) + p.vol.get(k) + p.vol.get(k + 1)) / 3.0
+            float a = (p.vol.get(k - 3) + p.vol.get(k - 2)) / 2.0
+            float b = (p.vol.get(k + 2) + p.vol.get(k + 3)) / 2.0
+            if math.abs(k - p.poc) > math.max(3, int(n * 0.12))
+                if m > bh and m > a and m > b
+                    bh := m
+                    hv := f_profPx(p, k)
+                if m < bl and m < a and m < b
+                    bl := m
+                    lv := f_profPx(p, k)
+    [hv, lv]
+
+// Auction quality at the extremes. A poor extreme was visited in two or more
+// 30-minute brackets with no tail. An excess extreme ended in a clean tail.
+f_profAuction(Profile p) =>
+    int n = p.tpo.size()
+    int hiT = 0
+    int loT = 0
+    float sT = na
+    float sB = na
+    if n > 6
+        while hiT < n - 1 and p.tpo.get(n - 1 - hiT) <= 1
+            hiT += 1
+        while loT < n - 1 and p.tpo.get(loT) <= 1
+            loT += 1
+        int run = 0
+        int bestR = 2
+        for k = loT to n - 1 - hiT
+            if p.tpo.get(k) <= 1
+                run += 1
+                if run > bestR
+                    bestR := run
+                    sT := (p.b0 + k + 1) * p.step
+                    sB := (p.b0 + k + 1 - run) * p.step
+            else
+                run := 0
+    [hiT, loT, sT, sB]
+
+// ── LEVEL BOOK ───────────────────────────────────────────────────────────────
+f_lvl(string nm, int side, float w, int cls) => Level.new(nm, na, side, w, cls)
+
+f_engNew() =>
+    Eng e = Eng.new(array.new<Level>(), array.new<Gap>(), array.new<Inv>(), array.new<Zone>(), array.new<Setup>(), array.new<Setup>(), array.new<Evt>(), array.new<int>(9, 0), array.new<int>(9, 0), array.new<int>(9, 0), array.new<int>(9, 0), array.new<int>(9, 0), array.new<float>(1440, na), f_profNew(1.0))
+    e.lv.push(f_lvl("PDH", 1, 1.0, 1))
+    e.lv.push(f_lvl("PDL", -1, 1.0, 1))
+    e.lv.push(f_lvl("PWH", 1, 1.0, 1))
+    e.lv.push(f_lvl("PWL", -1, 1.0, 1))
+    e.lv.push(f_lvl("ONH", 1, 0.9, 1))
+    e.lv.push(f_lvl("ONL", -1, 0.9, 1))
+    e.lv.push(f_lvl("ASIA H", 1, 0.85, 1))
+    e.lv.push(f_lvl("ASIA L", -1, 0.85, 1))
+    e.lv.push(f_lvl("LDN H", 1, 0.85, 1))
+    e.lv.push(f_lvl("LDN L", -1, 0.85, 1))
+    e.lv.push(f_lvl("PREV NY H", 1, 0.9, 1))
+    e.lv.push(f_lvl("PREV NY L", -1, 0.9, 1))
+    e.lv.push(f_lvl("PVAH", 1, 0.9, 3))
+    e.lv.push(f_lvl("PVAL", -1, 0.9, 3))
+    e.lv.push(f_lvl("PPOC", 0, 0.75, 3))
+    e.lv.push(f_lvl("ORH", 1, 0.75, 2))
+    e.lv.push(f_lvl("ORL", -1, 0.75, 2))
+    e.lv.push(f_lvl("4H HIGH", 1, 0.95, 1))
+    e.lv.push(f_lvl("4H LOW", -1, 0.95, 1))
+    e.lv.push(f_lvl("1H HIGH", 1, 0.8, 1))
+    e.lv.push(f_lvl("1H LOW", -1, 0.8, 1))
+    e.lv.push(f_lvl("PREV HVN", 0, 0.65, 4))
+    e.lv.push(f_lvl("PREV LVN", 0, 0.6, 4))
+    e.lv.push(f_lvl("GAMMA FLIP", 0, 0.7, 5))
+    e.lv.push(f_lvl("CALL WALL", 1, 0.85, 5))
+    e.lv.push(f_lvl("PUT WALL", -1, 0.85, 5))
+    e
+
+f_setLvl(Eng e, int i, float p, int bi) =>
+    Level L = e.lv.get(i)
+    if not na(p) and (na(L.p) or L.p != p)
+        L.p := p
+        L.born := bi
+        L.bDir := 0
+        L.beyond := 0
+        L.state := 0
+        L.tVol := 0.0
+        L.tDelta := 0.0
+        L.tBars := 0
+    i
+
+f_emit(Eng e, int kind, int dir, string msg, float pw, float p1, float p2) =>
+    e.evt.push(Evt.new(kind, dir, msg, pw, p1, p2))
+    e.evt.size()
+
+// Registers a swing as internal liquidity, or upgrades a match to EQH / EQL.
+f_addSwing(Eng e, float p, int side, int bi, float atr) =>
+    bool hit = false
+    int n = e.lv.size()
+    if not na(p) and n > 26
+        for i = 26 to n - 1
+            Level L = e.lv.get(i)
+            if L.side == side and L.state <= 1 and math.abs(L.p - p) <= 0.12 * atr
+                hit := true
+                L.nm := side > 0 ? "EQH" : "EQL"
+                L.w := 0.85
+                L.p := side > 0 ? math.max(L.p, p) : math.min(L.p, p)
+    if not na(p) and not hit
+        e.lv.push(Level.new(side > 0 ? "SWING H" : "SWING L", p, side, 0.55, 2, true, bi))
+        if e.lv.size() > 42
+            e.lv.remove(26)
+    e.lv.size()
+
+// Tracks each excursion through a level and classifies how it resolves:
+// 2 sweep and reversal, 3 consumption, 4 breakout and acceptance, 5 failed breakout.
+f_levels(Eng e, Ctx x) =>
+    int n = e.lv.size()
+    if n > 0
+        for i = n - 1 to 0
+            Level L = e.lv.get(i)
+            bool kill = false
+            if not na(L.p) and not na(x.pc)
+                if math.min(math.abs(x.l - L.p), math.abs(x.h - L.p)) <= 0.35 * x.atr or (x.l <= L.p and x.h >= L.p)
+                    if x.bi - L.lastT > 12
+                        L.tVol := 0.0
+                        L.tDelta := 0.0
+                        L.tBars := 0
+                    L.tVol := L.tVol + x.v
+                    L.tDelta := L.tDelta + x.delta
+                    L.tBars := L.tBars + 1
+                    L.lastT := x.bi
+                    if L.state == 0
+                        L.state := 1
+                if L.bDir == 0
+                    int d = x.pc <= L.p and x.h > L.p ? 1 : x.pc >= L.p and x.l < L.p ? -1 : 0
+                    if d != 0
+                        L.bDir := d
+                        L.bBar := x.bi
+                        L.beyond := 0
+                        L.bExt := d > 0 ? x.h : x.l
+                        L.bDelta := 0.0
+                if L.bDir != 0
+                    int d = L.bDir
+                    L.bExt := d > 0 ? math.max(L.bExt, x.h) : math.min(L.bExt, x.l)
+                    L.bDelta := L.bDelta + x.delta
+                    if d * (x.c - L.p) > 0
+                        L.beyond := L.beyond + 1
+                        if L.beyond >= iAcc
+                            L.state := 4
+                            L.bDir := 0
+                            kill := L.dyn
+                        else if L.beyond == 1 and x.disp == d and x.delta * d > 0
+                            L.state := 3
+                    else
+                        bool own = L.side == 0 or L.side == d
+                        float pw = L.w * (own ? 1.0 : 0.6) * (L.cls == 4 or L.side == 0 ? 0.6 : 1.0)
+                        L.state := L.beyond >= 2 ? 5 : 2
+                        L.bDir := 0
+                        kill := L.dyn and own
+                        if L.cls != 4
+                            if d < 0 and pw > x.swL
+                                x.swL := pw
+                                x.swLn := L.nm + (L.state == 5 ? " failed breakdown" : own ? " swept" : " reclaimed")
+                                x.swLx := L.bExt
+                                x.swLp := L.p
+                            if d > 0 and pw > x.swS
+                                x.swS := pw
+                                x.swSn := L.nm + (L.state == 5 ? " failed breakout" : own ? " swept" : " lost")
+                                x.swSx := L.bExt
+                                x.swSp := L.p
+                        if i == 13 and d < 0
+                            x.faL := true
+                            x.faLx := L.bExt
+                            x.faD := L.bDelta
+                        if i == 12 and d > 0
+                            x.faS := true
+                            x.faSx := L.bExt
+                            x.faD := L.bDelta
+                if L.dyn and x.bi - L.born > 400
+                    kill := true
+            if kill
+                e.lv.remove(i)
+    n
+
+// ── LOCATION QUALITY ─────────────────────────────────────────────────────────
+// A level counts as support when price reached it and has not closed through it.
+// Confluence adds credit only across DIFFERENT classes of evidence.
+f_locAdd(Loc k, float p, float w, string nm, int cls, int dir, float ext, float c, float atr) =>
+    if not na(p) and math.abs(ext - p) <= 0.35 * atr and dir * (c - p) >= -0.10 * atr
+        if not k.seen.get(cls)
+            k.seen.set(cls, true)
+            k.n := k.n + 1
+        if w > k.best
+            k.best := w
+            k.nm := nm
+    k.n
+
+f_locZone(Loc k, float top, float bot, float w, string nm, int cls, int dir, float ext, float c, float atr) =>
+    if not na(top) and not na(bot) and ext <= top + 0.15 * atr and ext >= bot - 0.15 * atr and dir * (c - (dir > 0 ? bot : top)) >= 0
+        if not k.seen.get(cls)
+            k.seen.set(cls, true)
+            k.n := k.n + 1
+        if w > k.best
+            k.best := w
+            k.nm := nm
+    k.n
+
+f_loc(Eng e, Ctx x, int dir, Htf h4, Htf h1) =>
+    Loc k = Loc.new(seen = array.new<bool>(12, false))
+    float ext = dir > 0 ? x.l : x.h
+    for L in e.lv
+        f_locAdd(k, L.p, L.w, L.nm, L.cls, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.vwD, 0.6, "Daily VWAP", 6, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.vwW, 0.7, "Weekly VWAP", 6, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.vwA, 0.6, "Anchored VWAP", 6, dir, ext, x.c, x.atr)
+    if x.sdD > 0.5 * x.atr
+        f_locAdd(k, x.vwD - dir * x.sdD, 0.55, "VWAP 1 SD", 6, dir, ext, x.c, x.atr)
+        f_locAdd(k, x.vwD - dir * 2.0 * x.sdD, 0.8, "VWAP 2 SD", 6, dir, ext, x.c, x.atr)
+        f_locAdd(k, x.vwD - dir * 3.0 * x.sdD, 0.9, "VWAP 3 SD", 6, dir, ext, x.c, x.atr)
+    f_locAdd(k, x.dPoc, 0.6, "Developing POC", 3, dir, ext, x.c, x.atr)
+    f_locAdd(k, dir > 0 ? x.dVal : x.dVah, 0.65, dir > 0 ? "Developing VAL" : "Developing VAH", 3, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h4.gbT : h4.gsT, dir > 0 ? h4.gbB : h4.gsB, 0.8, "4H fair value gap", 7, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h4.dmT : h4.spT, dir > 0 ? h4.dmB : h4.spB, 0.85, dir > 0 ? "4H demand" : "4H supply", 7, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h1.gbT : h1.gsT, dir > 0 ? h1.gbB : h1.gsB, 0.65, "1H fair value gap", 8, dir, ext, x.c, x.atr)
+    f_locZone(k, dir > 0 ? h1.dmT : h1.spT, dir > 0 ? h1.dmB : h1.spB, 0.7, dir > 0 ? "1H demand" : "1H supply", 8, dir, ext, x.c, x.atr)
+    for z in e.zones
+        if z.dir == dir and z.born < x.bi - 2
+            f_locZone(k, z.top, z.bot, 0.6, z.kind == 1 ? "Absorption zone" : z.kind == 2 ? "Mitigation zone" : "Breaker zone", 9, dir, ext, x.c, x.atr)
+    k.q := k.best > 0 ? f_c01(k.best + 0.10 * (math.min(k.n, 4) - 1)) : 0.0
+    k

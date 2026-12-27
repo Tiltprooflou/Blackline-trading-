@@ -1,0 +1,81 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION F · TRADE PLANNING — ADVISORY ONLY
+//  Runs after detection, scoring and lifecycle are finished for the bar.
+//  It reads the engine and never writes to it. Switch it off and every signal
+//  is unchanged. A missing or unattractive plan never hides a setup.
+// ═════════════════════════════════════════════════════════════════════════════
+const string G9 = "9 · TRADE PLANNING (advisory only)"
+bool   rkOn    = input.bool(true, "Show advisory trade plan", group = G9, tooltip = "Reference levels only. Nothing in this group can create, remove, delay, grade or rank a signal.")
+string rkStopM = input.string("Structural", "Suggested stop", options = ["Structural", "ATR multiple"], group = G9)
+float  rkAtr   = input.float(1.5, "ATR multiple", minval = 0.1, step = 0.1, group = G9)
+int    rkBuf   = input.int(2, "Stop buffer (ticks)", minval = 0, group = G9)
+string rkTgtM  = input.string("Structural", "Suggested targets", options = ["Structural", "R multiples"], group = G9)
+float  rkR1    = input.float(1.0, "TP1 (R)", minval = 0.1, step = 0.5, group = G9)
+float  rkR2    = input.float(2.0, "TP2 (R)", minval = 0.1, step = 0.5, group = G9)
+float  rkR3    = input.float(3.0, "TP3 (R)", minval = 0.1, step = 0.5, group = G9)
+float  rkUsd   = input.float(0.0, "My reference risk ($)", minval = 0, group = G9, tooltip = "Optional. When above zero the plan also shows how many contracts that amount covers. Display only.")
+
+type Plan
+    float entry
+    float stop
+    float t1
+    float t2
+    float t3
+    string n1 = ""
+    string n2 = ""
+    string n3 = ""
+    float vwT
+    float ndT
+    float pts
+    float ticks
+    float usd
+    float rr1
+    float rr2
+    float rr3
+    float qty
+
+// Nearest open liquidity beyond a price in the trade direction.
+f_rkNext(Eng e, int dir, float from, bool nodes) =>
+    float best = na
+    string nm = ""
+    for L in e.lv
+        bool ok = nodes ? L.cls == 4 or L.nm == "PPOC" : (L.side == dir and L.state != 4)
+        if ok and not na(L.p) and dir * (L.p - from) > 0
+            if na(best) or dir * (best - L.p) > 0
+                best := L.p
+                nm := L.nm
+    [best, nm]
+
+f_plan(Eng e, Ctx x, Setup s, float tick, float ptv) =>
+    Plan p = Plan.new(s.entry)
+    int d = s.dir
+    p.stop := f_tick((rkStopM == "Structural" ? s.invalid : s.entry - d * rkAtr * x.atr) - d * rkBuf * tick, tick)
+    float r = d * (p.entry - p.stop)
+    p.pts := r > 0 ? r : na
+    p.ticks := p.pts / tick
+    p.usd := p.pts * ptv
+    p.qty := rkUsd > 0 and p.usd > 0 ? math.floor(rkUsd / p.usd) : na
+    [a, an] = f_rkNext(e, d, s.entry + d * 0.25 * x.atr, false)
+    [b, bn] = f_rkNext(e, d, nz(a, s.entry) + d * 0.35 * x.atr, false)
+    [g, gn] = f_rkNext(e, d, nz(b, nz(a, s.entry)) + d * 0.35 * x.atr, false)
+    [nd, ndn] = f_rkNext(e, d, s.entry + d * 0.25 * x.atr, true)
+    p.ndT := nd
+    p.vwT := d * (x.vwD - s.entry) > 0 ? x.vwD : na
+    if rkTgtM == "Structural"
+        p.t1 := a
+        p.n1 := an
+        p.t2 := b
+        p.n2 := bn
+        p.t3 := g
+        p.n3 := gn
+    else
+        p.t1 := f_tick(p.entry + d * rkR1 * p.pts, tick)
+        p.t2 := f_tick(p.entry + d * rkR2 * p.pts, tick)
+        p.t3 := f_tick(p.entry + d * rkR3 * p.pts, tick)
+        p.n1 := str.tostring(rkR1) + "R"
+        p.n2 := str.tostring(rkR2) + "R"
+        p.n3 := str.tostring(rkR3) + "R"
+    p.rr1 := d * (p.t1 - p.entry) / p.pts
+    p.rr2 := d * (p.t2 - p.entry) / p.pts
+    p.rr3 := d * (p.t3 - p.entry) / p.pts
+    p

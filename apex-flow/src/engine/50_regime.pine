@@ -1,0 +1,64 @@
+// ── MARKET REGIME (price-and-volume proxy, not dealer positioning) ───────────
+f_regTxt(int r) =>
+    switch r
+        1 => "Bullish expansion"
+        2 => "Bearish expansion"
+        3 => "Balanced market"
+        4 => "Accumulation candidate"
+        5 => "Distribution candidate"
+        6 => "Mean reversion"
+        7 => "Breakout"
+        8 => "Exhaustion"
+        9 => "Transitional market"
+        => "Uncertain market"
+
+// Fit between an entry model's thesis and the current regime, 0 to 1.
+f_regFit(int model, int dir, int r, int rd) =>
+    bool cont = model == 3 or model == 8
+    float q = 0.45
+    if r == 1 or r == 2 or r == 7
+        int rs = r == 1 ? 1 : r == 2 ? -1 : rd
+        q := cont ? (rs == dir ? 1.0 : 0.10) : model == 6 ? (rs == dir ? 0.95 : 0.35) : (rs == dir ? 0.75 : 0.25)
+    else if r == 3
+        q := cont ? 0.45 : 0.85
+    else if r == 4 or r == 5
+        int rs = r == 4 ? 1 : -1
+        q := cont ? (rs == dir ? 0.65 : 0.25) : (rs == dir ? 1.0 : 0.30)
+    else if r == 6
+        q := cont ? 0.40 : 0.95
+    else if r == 8
+        q := cont ? (rd == dir ? 0.75 : 0.30) : (rd == dir ? 1.0 : 0.50)
+    else if r == 9
+        q := cont ? 0.55 : 0.70
+    q
+
+// Scores nine competing descriptions of the auction and keeps the strongest.
+// A challenger must beat the incumbent by a margin, which stops flicker.
+f_regime(bool go, Ctx x, float c, float vw, float sd, float slope, float erS, float volx, bool inVal, int accUp, int accDn, int orS, int rot, float absN, float cvdS, float pos48, float rvA, int trend, int t15, int brk, bool dispB) =>
+    var int cur = 0
+    var int curD = 0
+    float er = math.abs(erS)
+    float flat = f_c01((0.32 - er) / 0.32)
+    // A pullback inside a 15-minute trend is still that trend while VWAP holds.
+    float bull = 0.38 * f_c01(erS / 0.45) + 0.22 * f_c01(slope / 0.5) + 0.10 * (c > vw ? 1.0 : 0.0) + 0.20 * (t15 == 1 and c > vw ? 1.0 : 0.0) + 0.10 * f_c01((volx - 0.8) / 0.5)
+    float bear = 0.38 * f_c01(-erS / 0.45) + 0.22 * f_c01(-slope / 0.5) + 0.10 * (c < vw ? 1.0 : 0.0) + 0.20 * (t15 == -1 and c < vw ? 1.0 : 0.0) + 0.10 * f_c01((volx - 0.8) / 0.5)
+    int bd = accUp >= 3 and accUp <= 14 and orS >= 0 ? 1 : accDn >= 3 and accDn <= 14 and orS <= 0 ? -1 : 0
+    float brkS = bd == 0 ? 0.0 : 0.30 + 0.20 * f_c01(rvA / 1.5) + 0.25 * f_c01(erS * bd / 0.45) + 0.15 * (orS == bd ? 1.0 : 0.0) + 0.10 * (dispB ? 1.0 : 0.0)
+    float bal = 0.45 * flat + 0.30 * (inVal ? 1.0 : 0.0) + 0.25 * f_c01(1.0 - math.abs(slope) / 0.35)
+    float mr = 0.35 * flat + 0.30 * f_c01(rot / 4.0) + 0.35 * f_c01((math.abs(c - vw) / math.max(sd, 0.0001) - 0.5) / 1.5) * (er < 0.35 ? 1.0 : 0.3)
+    float acc = 0.35 * flat + 0.35 * f_c01(absN / 0.12) + 0.15 * (cvdS > 0 ? 1.0 : 0.0) + 0.15 * (pos48 < 0.45 ? 1.0 : 0.0)
+    float dis = 0.35 * flat + 0.35 * f_c01(-absN / 0.12) + 0.15 * (cvdS < 0 ? 1.0 : 0.0) + 0.15 * (pos48 > 0.55 ? 1.0 : 0.0)
+    float exq = math.max(x.rExhL, x.rExhS)
+    float exh = exq > 0 ? 0.45 + 0.40 * exq + 0.15 * f_c01(math.abs(c - vw) / math.max(sd, 0.0001) / 2.5) : 0.0
+    bool lostV = t15 == 1 and c < vw or t15 == -1 and c > vw
+    float trn = 0.35 + 0.20 * (math.abs(brk) == 2 ? 1.0 : 0.0) + 0.25 * (trend != t15 and lostV ? 1.0 : 0.0)
+    float unc = 0.42 + (rvA < 0.5 ? 0.2 : 0.0) + (x.tier == 0 ? 0.4 : 0.0)
+    array<float> s = array.from(unc, bull, bear, bal, acc, dis, mr, brkS, exh, trn)
+    int bi = 0
+    for i = 1 to 9
+        if s.get(i) > s.get(bi)
+            bi := i
+    if go and (s.get(bi) > s.get(cur) + 0.07 or s.get(cur) < 0.40)
+        cur := bi
+        curD := bi == 1 ? 1 : bi == 2 ? -1 : bi == 7 ? bd : bi == 8 ? (x.rExhL >= x.rExhS ? 1 : -1) : bi == 4 ? 1 : bi == 5 ? -1 : 0
+    [cur, curD, f_c01(s.get(cur))]
