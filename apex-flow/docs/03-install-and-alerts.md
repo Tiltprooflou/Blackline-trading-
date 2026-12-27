@@ -4,7 +4,7 @@
 
 1. Open a **5-minute** chart of `CME_MINI:NQ1!`, `CME_MINI:ES1!`, `CBOT_MINI:YM1!` or `COMEX:GC1!`. Micros work too.
 2. Open **Pine Editor** at the bottom of TradingView. Choose **Create new → Indicator**.
-3. Delete everything in the editor. Paste the whole Indicator file.
+3. Delete **every line** of TradingView's starter code. Paste the whole Indicator file. Then scroll to the bottom: the last line of code must start with `alertcondition`. If you see `is subject to the terms` or `plot(close)` below it, that is leftover starter code. Delete it.
 4. Press **Save**, then **Add to chart**.
 5. In chart settings, turn on **extended (electronic) trading hours**. Without the overnight session, the Asia, London and overnight levels stay empty.
 
