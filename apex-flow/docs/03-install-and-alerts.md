@@ -9,7 +9,7 @@
 5. In chart settings, turn on **extended (electronic) trading hours**. Without the overnight session, the Asia, London and overnight levels stay empty.
 6. Leave space to the right of price for names and targets: **chart settings → Canvas → Margins → Right**, about 25 bars.
 
-The defaults suit a phone. On a large screen, set **Dashboard** to Full, turn on **Intelligence brief**, and set **Panel text size** to Small.
+The defaults suit a phone. If another indicator already has a panel in the bottom right, choose a free corner beside **Dashboard** in the settings. On a large screen, set **Dashboard** to Full, turn on **Intelligence brief**, and set **Panel text size** to Small.
 
 **Updating an older copy?** Remove APEX FLOW from the chart and add it again. TradingView can match saved settings by position, so old choices may land on the wrong setting.
 
@@ -23,7 +23,7 @@ Do the same for the Scanner on any one 5-minute CME chart. The Research strategy
 
 | Mark | Meaning |
 |---|---|
-| Filled flag, such as `04` over `A 92` | Entry confirmed, grade A. Model 04, score 92 |
+| Arrow with bold `04` over `A 92` | Entry confirmed, grade A. Model 04, score 92 |
 | Arrow with `04` over `B 84` | Entry confirmed, grade B |
 | Small arrow with a model number | Entry confirmed, grade C |
 | Small arrow on its own | Another entry in the same group. A stronger one nearby carries the text |
@@ -34,7 +34,7 @@ Do the same for the Scanner on any one 5-minute CME chart. The Research strategy
 | Short red or green dash | Liquidity sweep at that price |
 | Amber box, `06 ▲ armed 82` | A setup is armed or retracing |
 | Dashed amber box | Inverted fair value gap |
-| `ENTRY`, `STOP`, `TP1` to `TP3` | Advisory plan for the latest entry, shown for 36 bars. Reference only |
+| `ENTRY`, `STOP`, `TP1` to `TP3` | Advisory plan for the latest entry that carries text, shown for 36 bars. Reference only |
 
 Every confirmed entry keeps a mark on the bar that confirmed it, and that mark never moves. When entries bunch up, the text moves to the strongest one in the group, so **a tidy old chart shows more of the best entries than you would have seen live**. Set **Group nearby entries** to 0 to label every entry. Alerts are never grouped.
 

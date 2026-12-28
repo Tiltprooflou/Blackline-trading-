@@ -89,11 +89,11 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Setting | Default | Choices | What it does |
 |---|---|---|---|
 | Minimum display score | 70 | min 0, max 100 | Chart marks only. Everything is still detected. |
-| Show grade from score | 80 | min 0, max 100 | Entries at or above this score show model, grade and score. A grades also get a filled flag. Entries below it show a small arrow with the model number. |
+| Show grade from score | 80 | min 0, max 100 | Entries at or above this score show model, grade and score. A grades are bold. Entries below it show a small arrow with the model number. |
 | Group nearby entries (bars) | 12 | min 0, max 60 | When several entries confirm close together on the same side, the strongest keeps its text and the others become arrows on their own bars. Set 0 to label every entry. Alerts are not affected. |
 | Also mark lower-scoring entries | Off | On, Off |  |
 | Dashboard | Compact | Compact, Full, Off |  |
-| Dashboard position | Top right | Top right, Middle right, Bottom right, Top left, Bottom left | Compact suits a phone. Full lists every field. |
+| Dashboard position | Bottom right | Bottom right, Top right, Middle right, Top left, Bottom left | Compact suits a phone. Full lists every field. If another indicator already uses a corner, pick a free one here. |
 | Intelligence brief | Off | On, Off |  |
 | Intelligence brief position | Bottom left | Bottom left, Bottom right, Top left, Bottom center | Eight standing questions answered in plain words. Best on a large screen. |
 | Diagnostics panel | Off | On, Off | Shows how many candidates each model found, where they stopped, and what the engine is waiting for. |

@@ -1963,11 +1963,11 @@ bool   ivOnly = input.bool(false, "Alert only inside my windows", group = G5, to
 
 const string G6 = "6 · DISPLAY"
 float  ivMin  = input.float(70, "Minimum display score", minval = 0, maxval = 100, group = G6, display = display.none)
-float  ivTxt  = input.float(80, "Show grade from score", minval = 0, maxval = 100, group = G6, tooltip = "Entries at or above this score show model, grade and score. A grades also get a filled flag. Entries below it show a small arrow with the model number.", display = display.none)
+float  ivTxt  = input.float(80, "Show grade from score", minval = 0, maxval = 100, group = G6, tooltip = "Entries at or above this score show model, grade and score. A grades are bold. Entries below it show a small arrow with the model number.", display = display.none)
 int    ivGrp  = input.int(12, "Group nearby entries (bars)", minval = 0, maxval = 60, group = G6, tooltip = "When several entries confirm close together on the same side, the strongest keeps its text and the others become arrows on their own bars. Set 0 to label every entry. Alerts are not affected.", display = display.none)
 bool   ivLow  = input.bool(false, "Also mark lower-scoring entries", group = G6)
 string ivHud  = input.string("Compact", "Dashboard", options = ["Compact", "Full", "Off"], inline = "h", group = G6, display = display.none)
-string ivHudP = input.string("Top right", "", options = ["Top right", "Middle right", "Bottom right", "Top left", "Bottom left"], inline = "h", group = G6, tooltip = "Compact suits a phone. Full lists every field.", display = display.none)
+string ivHudP = input.string("Bottom right", "", options = ["Bottom right", "Top right", "Middle right", "Top left", "Bottom left"], inline = "h", group = G6, tooltip = "Compact suits a phone. Full lists every field. If another indicator already uses a corner, pick a free one here.", display = display.none)
 bool   ivBrf  = input.bool(false, "Intelligence brief", inline = "b", group = G6)
 string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Bottom right", "Top left", "Bottom center"], inline = "b", group = G6, tooltip = "Eight standing questions answered in plain words. Best on a large screen.", display = display.none)
 bool   ivDia  = input.bool(false, "Diagnostics panel", group = G6, tooltip = "Shows how many candidates each model found, where they stopped, and what the engine is waiting for.")
@@ -2063,11 +2063,12 @@ type Flag
     int    more = 0
     string code = ""
     string tip = ""
+    Setup  s
 
 f_flagTxt(Flag f, int d) =>
     string c = f.code + (f.more > 0 ? " +" + str.tostring(f.more) : "")
     string t = f.score >= ivTxt ? c + "\n" + f_grade(f.score) + " " + str.tostring(f.score, "#") : c
-    f.score >= ivTxt and f.score >= 90 ? t : d > 0 ? "▲\n" + t : t + "\n▼"
+    d > 0 ? "▲\n" + t : t + "\n▼"
 
 var array<Flag> fl = array.from(Flag.new(score = -1.0, bar = -1000), Flag.new(score = -1.0, bar = -1000))
 var Plan PL = na
@@ -2093,25 +2094,33 @@ for v in E.evt
                 if near
                     more := f.more + 1
                     tip += "\nSame group: " + f.code + " " + f_grade(f.score) + " " + str.tostring(f.score, "#")
-                    f.lb.set_style(label.style_none)
-                    f.lb.set_color(#00000000)
-                    f.lb.set_textcolor(f.score >= ivMin ? f_dCol(s.dir) : K_DIM)
                     f.lb.set_size(size.tiny)
+                    f.lb.set_text_formatting(text.format_none)
                     f.lb.set_text(s.dir > 0 ? "▲" : "▼")
-                Flag n = Flag.new(lb, s.score, bar_index, more, code, tip)
+                Flag n = Flag.new(lb, s.score, bar_index, more, code, tip, s)
                 fl.set(k, n)
                 lb.set_text(f_flagTxt(n, s.dir))
                 lb.set_tooltip(tip)
-                // Only A grades get a filled flag. B grades stay as text so candles show through.
+                // Text only, never a filled box, so candles always show through.
                 if s.score >= ivTxt
                     lb.set_size(size.small)
                     if s.score >= 90
-                        lb.set_style(s.dir > 0 ? label.style_label_up : label.style_label_down)
-                        lb.set_color(color.new(col, 10))
-                        lb.set_textcolor(K_WHT)
-            if rkOn and s.score >= ivMin
-                PL := f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
-                PBAR := bar_index
+                        lb.set_text_formatting(text.format_bold)
+                // The plan belongs to the entry that carries the text.
+                if rkOn and s.score >= ivMin
+                    PL := f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
+                    PBAR := bar_index
+
+// When several entries confirm together, the panels show the one the chart names.
+f_shown(Setup b) =>
+    Setup r = b
+    if not na(b)
+        if b.stage == 8
+            Flag f = fl.get(b.dir > 0 ? 0 : 1)
+            if not na(f.s)
+                if f.s.stage == 8 and f.score >= b.score and math.abs(f.bar - b.entryBar) < math.max(ivGrp, 1)
+                    r := f.s
+    r
 
 // ── Live overlay: rebuilt on the last bar from engine state ──────────────────
 // Names sit just right of price. When two would print on top of each other, the
@@ -2301,7 +2310,7 @@ f_arr(int d) => d > 0 ? "▲" : d < 0 ? "▼" : "–"
 
 // ── Compact dashboard: one narrow column that fits beside the chart legend ───
 if barstate.islast and CMP
-    Setup b = f_best(E, bar_index, ivMin)
+    Setup b = f_shown(f_best(E, bar_index, ivMin))
     bool has = not na(b)
     int stg = has ? b.stage : math.max(E.scL, E.scS)
     int nA = math.min(SAL, SAS)
@@ -2325,7 +2334,7 @@ if barstate.islast and CMP
 
 // ── Full dashboard ───────────────────────────────────────────────────────────
 if barstate.islast and ivHud == "Full"
-    Setup b = f_best(E, bar_index, ivMin)
+    Setup b = f_shown(f_best(E, bar_index, ivMin))
     bool has = not na(b)
     int bd = has ? b.dir : 0
     int stg = has ? b.stage : math.max(E.scL, E.scS)
@@ -2361,7 +2370,7 @@ if barstate.islast and ivHud == "Full"
     r := f_row(tHud, r, "Data quality", X.tier == 2 ? "Est. delta, " + str.tostring(X.nI) + " intrabars" : X.tier == 1 ? "Est. delta, whole bar" : "No volume", X.tier == 2 ? K_SIL : K_AMB, f_tierTxt(X.tier, X.nI))
 
 if barstate.islast and ivBrf
-    Setup b = f_best(E, bar_index, ivMin)
+    Setup b = f_shown(f_best(E, bar_index, ivMin))
     bool has = not na(b)
     f_head(tBrf, 2, "INTELLIGENCE BRIEF", has ? f_modTxt(b.model, b.style) + " " + f_dirTxt(b.dir) : "No active setup")
     int r = 1
