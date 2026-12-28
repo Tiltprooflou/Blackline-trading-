@@ -27,7 +27,7 @@ Sells bullish gaps that failed, and bearish gaps nested inside a larger one. Wor
 Tools:
 - snapshot: verified bars and features at one time
 - assess: writes the eighteen-field report
-- resolve: scores a finished setup
+- resolve: scores a finished idea
 
 Feeds this role may read, once connected:
 - Bullish gaps price has closed through

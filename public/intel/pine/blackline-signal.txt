@@ -1,0 +1,27 @@
+//@version=6
+// BLACKLINE SIGNAL. Lets a strategy you are still working on report to your BLACKLINE server, where it is
+// scored on paper next to your other strategies. Copy the marked block into your own script and set the
+// six values. The example below is only a placeholder so that this file compiles: it is not a strategy.
+indicator("BLACKLINE Signal example", overlay = true)
+
+// ---- your own rules replace these lines ----------------------------------------------------------------
+bool  goLong  = ta.crossover(close, ta.highest(high, 20)[1])
+bool  goShort = ta.crossunder(close, ta.lowest(low, 20)[1])
+float low5    = ta.lowest(low, 5)
+float high5   = ta.highest(high, 5)
+float myStop  = goLong ? low5 : high5
+float risk    = math.abs(close - myStop)
+float myT1    = goLong ? close + 2 * risk : close - 2 * risk
+float myT2    = goLong ? close + 3 * risk : close - 3 * risk
+
+// ---- copy from here ------------------------------------------------------------------------------------
+string BL_KEY  = input.string("", "BLACKLINE feed key")
+string BL_NAME = input.string("My new strategy", "Strategy name")
+f_blackline(bool long, float stop, float t1, float t2, string note) =>
+    string p = "#.####"
+    alert('{"key":"' + BL_KEY + '","type":"signal","strategy":"' + BL_NAME + '","symbol":"' + syminfo.ticker + '","time":' + str.tostring(time_close) + ',"side":"' + (long ? "long" : "short") + '","entry":' + str.tostring(close, p) + ',"stop":' + str.tostring(stop, p) + ',"t1":' + str.tostring(t1, p) + ',"t2":' + str.tostring(t2, p) + ',"note":"' + note + '"}', alert.freq_once_per_bar_close)
+if (goLong or goShort) and barstate.isconfirmed and str.length(BL_KEY) >= 20
+    f_blackline(goLong, myStop, myT1, myT2, "What the setup was")
+// ---- to here --------------------------------------------------------------------------------------------
+plotshape(goLong, "Long", shape.triangleup, location.belowbar, color.teal)
+plotshape(goShort, "Short", shape.triangledown, location.abovebar, color.red)

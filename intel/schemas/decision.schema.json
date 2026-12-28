@@ -20,8 +20,10 @@
         "SUPPORTED",
         "CONDITIONAL",
         "NOT SUPPORTED",
+        "WAITING",
         "NO SETUP"
-      ]
+      ],
+      "description": "SUPPORTED and NOT SUPPORTED say whether the desk agrees with a rule that fired. WAITING means a rule could still fire"
     },
     "say": {
       "type": "string"
@@ -53,7 +55,7 @@
         "string",
         "null"
       ],
-      "description": "Assessment id"
+      "description": "Id of the founder's setup. In league tests, a specialist's"
     },
     "alternative": {
       "type": [

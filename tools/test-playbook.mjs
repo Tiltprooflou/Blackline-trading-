@@ -1,0 +1,18 @@
+// Scores the founder's own strategies on real five-minute bars, by their own entries, stops and exits.
+// Usage: node tools/test-playbook.mjs <folder with YM.csv etc.> [last trade date] [result file] [first trade date]
+// With a result file, the numbers are added to it under `playbook`. Averages only, never prices.
+import fs from 'node:fs'; import path from 'node:path'; import { fromFiles, parseCsv } from '../public/intel/core/tape.js'; import { STRATEGIES, signalsOf, costR } from '../public/intel/core/playbook.js'; import { runWarRoom } from '../public/intel/core/warroom.js'; import { DESK_KEYS } from '../public/intel/core/instruments.js'; import { mean, rng } from '../public/intel/core/util.js';
+const [dir, to = '9999', out, from = '0000'] = process.argv.slice(2); if (!dir) throw new Error('Pass the folder that holds the bar files.');
+const week = (d) => Math.floor((Date.parse(d + 'T12:00:00Z') / 864e5 + 3) / 7), f3 = (x) => (Number.isFinite(x) ? +x.toFixed(3) : null);
+export function range(rows, key, reps = 2000) { const g = new Map(); for (const x of rows) { const w = week(x.date), e = g.get(w) || [0, 0]; e[0] += x[key]; e[1]++; g.set(w, e); } const G = [...g.values()], r = rng(7), o = []; if (G.length < 10) return null; for (let i = 0; i < reps; i++) { let a = 0, n = 0; for (let j = 0; j < G.length; j++) { const e = G[Math.floor(r.u() * G.length)]; a += e[0]; n += e[1]; } o.push(a / n); } o.sort((x, y) => x - y); return [f3(o[Math.floor(reps * 0.05)]), f3(o[Math.ceil(reps * 0.95) - 1])]; }
+const pack = (rows) => ({ n: rows.length, net: rows.length ? f3(mean(rows.map((x) => x.r))) : null, ci: range(rows, 'r'), gross: rows.length ? f3(mean(rows.map((x) => x.g))) : null, gci: range(rows, 'g'), win: rows.length ? f3(mean(rows.map((x) => (x.r > 0 ? 1 : 0)))) : null }), split = (rows, f) => Object.fromEntries([...new Set(rows.map(f))].sort().map((k) => [k, pack(rows.filter((x) => f(x) === k))]));
+const result = {};
+for (const k of DESK_KEYS) {
+  const file = path.join(dir, `${k}.csv`); if (!fs.existsSync(file)) continue; const p = parseCsv(fs.readFileSync(file, 'utf8')); p.bars = p.bars.filter((b) => b.d <= to); const tape = fromFiles({ [k]: p }), bars = tape.m[k], first = [from, tape.dates[20] || tape.dates[0]].sort().at(-1), res = (result[k] = { from: first, to: bars.at(-1).d, days: tape.dates.filter((d) => d >= first).length, strategies: {} });
+  for (const id of Object.keys(STRATEGIES)) {
+    const rows = []; for (const x of signalsOf(bars, k, id).signals) { const b = bars[x.i]; if (!x.exit || b.d < first) continue; const w = runWarRoom(tape, { date: b.d, min: (b.min + 5) % 1440 }), d = w.desks?.[k]?.director, a = d && (x.side > 0 ? d.bull : d.bear), z = d && (x.side > 0 ? d.bear : d.bull); rows.push({ date: b.d, side: x.side, grade: x.grade, model: x.model, g: x.r, r: x.r - costR(k, x.risk), agrees: !!a && a.strength - z.strength >= 10 && a.strength >= 40 && a.independent >= 2 }); }
+    res.strategies[id] = { name: STRATEGIES[id].name, ...pack(rows), years: split(rows, (x) => x.date.slice(0, 4)), models: split(rows, (x) => x.model), grades: split(rows, (x) => x.grade), agrees: pack(rows.filter((x) => x.agrees)), disagrees: pack(rows.filter((x) => !x.agrees)) };
+  }
+  console.log(`${k}: ${first} to ${res.to}, ${res.days} trading days`); console.table(Object.fromEntries(Object.values(res.strategies).map((s) => [s.name, { trades: s.n, net: s.net, range: s.ci?.join(' to '), beforeCosts: s.gross, deskAgrees: s.agrees.net, deskDisagrees: s.disagrees.net }])));
+}
+if (out) { const old = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : {}; fs.writeFileSync(out, JSON.stringify({ ...old, playbook: { ...old.playbook, ...result } })); }

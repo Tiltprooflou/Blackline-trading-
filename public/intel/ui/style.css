@@ -194,3 +194,12 @@ html:has(#app),body:has(#app){margin:0;background:#0b0c0e}
 }
 @media (prefers-reduced-motion:reduce){#app *{scroll-behavior:auto!important;transition:none!important}}
 @media (pointer:coarse){#app :is(.who,td .who){min-height:44px;padding:0 4px}#app :is(p,h2,h3,.sub,#caption) .who{min-height:0;padding:0}}
+
+/* playbook */
+#app .steps.one{columns:1;max-width:68ch}
+#app .book{list-style:none;padding:0;margin:0 0 12px;display:grid}
+#app .book li{padding:10px 0;border-top:1px solid var(--line)}
+#app .book li>div{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+#app .book p{margin:4px 0 0}
+#app .checks{padding-left:18px;margin:0}
+#app textarea[readonly]{width:100%;box-sizing:border-box;background:#0d0f12;color:var(--ink2);border:1px solid var(--line);border-radius:4px;padding:10px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;white-space:pre;overflow:auto}

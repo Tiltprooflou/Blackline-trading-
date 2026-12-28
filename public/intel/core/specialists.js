@@ -179,7 +179,7 @@ export const sideOf = (n) => (BULLS.includes(n) ? 1 : -1);
 // What each method is allowed to look at when it argues against itself.
 const FEEDS = { APOLLO: ['h', 'v'], PHOENIX: ['h', 'f'], FALCON: ['v', 'h'], ORION: ['h', 'g'], HERCULES: ['r', 'v'], HADES: ['h', 'r'], VIPER: ['h', 'r'], COBRA: ['h', 'v'], ECLIPSE: ['h', 'g'], KRAKEN: ['v', 'r'] };
 const MISSING = { APOLLO: ['Weekly structure'], PHOENIX: ['Resting order book depth'], FALCON: ['True footprint: this delta is aggregated by bar'], ORION: ['Gaps on the daily chart'], HERCULES: ['Scheduled releases in the next hour'], HADES: ['Composite multi-week value'], VIPER: ['Resting order book depth'], COBRA: ['Open interest change'], ECLIPSE: ['Gaps on the daily chart'], KRAKEN: ['Cross-asset liquidation: yields, dollar, volatility index'] };
-function against(s, side, name) {
+export function against(s, side, name) {
   const o = [], w = side > 0 ? 'down' : 'up', q = {
     h: () => { if (s.s60.dir === -side) o.push(ev('structure.60m', 'structure', `Hourly structure is ${w}`, 0.7)); if (s.s15.dir === -side) o.push(ev('structure.15m', 'structure', `15-minute structure is ${w}`, 0.6)); },
     v: () => { if (side * (s.px - s.vwap) < -0.2 * s.vsd) o.push(ev('value.vwap', 'value', `Price is ${Math.abs(s.zVwap).toFixed(1)} deviations ${side > 0 ? 'below' : 'above'} VWAP`, 0.5)); },
@@ -187,7 +187,7 @@ function against(s, side, name) {
     g: () => { const g = s.g5.find((x) => x.side === -side && x.inv === null && (side > 0 ? x.lo > s.px : x.hi < s.px) && Math.abs((side > 0 ? x.lo : x.hi) - s.px) < 2 * s.A); if (g) o.push(ev(`gap.${g.lo}`, 'imbalance', `An open ${side > 0 ? 'bearish' : 'bullish'} gap at ${fmtPx(s, g.lo)} is in the way`, 0.5)); },
     r: () => { if (side > 0 ? s.posDay > 0.9 : s.posDay < 0.1) o.push(ev('location.day', 'value', `Already at the ${side > 0 ? 'top' : 'bottom'} tenth of the day\u2019s range`, 0.5)); if (s.regime === 'balanced' && ['HERCULES', 'KRAKEN'].includes(name)) o.push(ev('regime', 'momentum', 'The regime is balanced: momentum entries do worst here', 0.6)); },
   };
-  for (const f of FEEDS[name]) q[f]();
+  for (const f of FEEDS[name] || Object.keys(q)) q[f]();
   return o;
 }
 

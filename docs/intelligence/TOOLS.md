@@ -7,7 +7,7 @@ Every tool is ordinary code that gives the same answer every time. No tool can p
 | Tool | What it does | Where, under `public/intel/` | Used by |
 |---|---|---|---|
 | `assess` | writes the eighteen-field report | `core/specialists.js` | 40 roles |
-| `resolve` | scores a finished setup | `core/specialists.js` | 40 roles |
+| `resolve` | scores a finished idea | `core/specialists.js` | 40 roles |
 | `snapshot` | verified bars and features at one time | `core/features.js` | 40 roles |
 | `read` | published data with source and date | `data/macro.json` | 26 roles |
 | `forecast` | seals a dated prediction | `core/council.js` | 12 roles |

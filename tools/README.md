@@ -4,6 +4,7 @@
 |---|---|
 | `npm run intel:docs` | Rewrites the role, skill, tool and recipe documents from `public/intel/core/org.js` |
 | `npm run intel:study` | Reruns the comparison of ways to choose trades. About a minute. Arguments: tapes, days |
+| `node tools/test-playbook.mjs <folder> [last date] [result file] [first date]` | Scores your own strategies on those files, by their own entries, stops and exits. About 15 seconds for four years of one market |
 | `node tools/build-bars.mjs <out folder> <files>` | Turns Databento 1-minute files into the 5-minute files the War Room reads. One market per file |
 | `node tools/test-bars.mjs <folder> [last date] [result file]` | Runs the league on those files. About 25 seconds for four years of one market |
 | `node tools/build-stress.mjs <folder>` | Rebuilds the stress and MIRROR data from daily closes you supply |

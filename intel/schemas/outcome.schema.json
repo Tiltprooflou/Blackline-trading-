@@ -36,8 +36,10 @@
     "state": {
       "enum": [
         "TARGET",
+        "HALF AT TARGET",
         "STOPPED",
         "TIMED OUT",
+        "CUT EARLY",
         "EXPIRED",
         "INVALIDATED",
         "OPEN"
@@ -63,6 +65,10 @@
     },
     "end": {
       "type": "integer"
+    },
+    "book": {
+      "type": "boolean",
+      "description": "True for one of the founder's strategies, false for a specialist's own idea"
     }
   },
   "required": [
@@ -75,7 +81,8 @@
     "minority",
     "state",
     "r",
-    "filled"
+    "filled",
+    "book"
   ],
   "additionalProperties": false
 }

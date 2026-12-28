@@ -27,7 +27,7 @@ Buys the discounted half of a protected leg after structure breaks up. Works onl
 Tools:
 - snapshot: verified bars and features at one time
 - assess: writes the eighteen-field report
-- resolve: scores a finished setup
+- resolve: scores a finished idea
 
 Feeds this role may read, once connected:
 - 5, 15 and 60-minute swings

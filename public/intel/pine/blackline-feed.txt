@@ -1,0 +1,53 @@
+//@version=6
+// BLACKLINE FEED. Sends closed five-minute bars from this chart to your own BLACKLINE server.
+// Read-only: it draws one label, places no orders and holds no strategy.
+// Set-up: 5-minute chart of MNQ1! with electronic trading hours, add this script, paste your feed key, then create one alert on it with
+// condition "Any alert() function call" and your webhook address. Repeat on MES1!, MYM1! and MGC1! if you
+// want the other desks. A saved alert keeps the key and settings it was created with.
+indicator("BLACKLINE Feed", overlay = true, max_labels_count = 1)
+
+string KEY  = input.string("", "Feed key", tooltip = "From the Playbook page of your BLACKLINE server. It can only add prices and signals. It cannot log in or trade.")
+int    LAST = input.int(12, "Bars resent every time", minval = 1, maxval = 50, tooltip = "The server skips bars it already has, so an hour of overlap repairs a missed delivery by itself.")
+int    BACK = input.int(5000, "Bars of history to send first", minval = 0, maxval = 9000, tooltip = "Sent in pieces, one piece per closed bar, so the desks have a past to compare with.")
+int    PIECE = input.int(400, "Bars in each piece", minval = 50, maxval = 500)
+
+bool okFrame = timeframe.isminutes and timeframe.multiplier == 5
+bool okKey   = str.length(KEY) >= 20
+
+// Buyers minus sellers, estimated from the one-minute candles inside each bar: up counts as buying, down as
+// selling, flat as neither. TradingView gives scripts no bid and ask data, so this is never true delta.
+f_signed() => close > open ? volume : close < open ? -volume : 0.0
+array<float> parts = request.security_lower_tf(syminfo.tickerid, "1", f_signed(), ignore_invalid_timeframe = true)
+float delta = parts.size() > 0 ? parts.sum() : na
+
+f_num(float v) => na(v) ? "null" : str.tostring(v, "#.####")
+f_bar() => "[" + str.tostring(time) + "," + f_num(open) + "," + f_num(high) + "," + f_num(low) + "," + f_num(close) + "," + f_num(volume) + "," + f_num(delta) + "]"
+
+var array<string> rows = array.new<string>()
+if barstate.isconfirmed and okFrame
+    rows.push(f_bar())
+    if rows.size() > BACK + LAST + 600
+        rows.shift()
+
+f_join(int first, int past) =>
+    string out = ""
+    if past > first
+        for i = first to past - 1
+            out += (i > first ? "," : "") + rows.get(i)
+    out
+
+var int sent = 0  // bars of history already sent by this alert
+if barstate.isrealtime and barstate.isconfirmed and okFrame and okKey
+    int n      = rows.size()
+    int recent = math.max(0, n - LAST)
+    int upto   = math.max(0, recent - sent)
+    int start  = math.max(0, upto - PIECE)
+    bool more  = sent < BACK and upto > 0
+    string old = more ? f_join(start, upto) : ""
+    string all = old + (old != "" ? "," : "") + f_join(recent, n)
+    alert('{"key":"' + KEY + '","type":"bars","symbol":"' + syminfo.ticker + '","tf":"5","bars":[' + all + "]}", alert.freq_once_per_bar_close)
+    sent := (more ? sent + upto - start : sent) + 1
+
+if barstate.islast
+    string msg = not okFrame ? "BLACKLINE feed: switch this chart to 5 minutes" : not okKey ? "BLACKLINE feed: paste your feed key in the settings" : "BLACKLINE feed is ready. Create one alert on it: Any alert() function call"
+    label.new(bar_index, high, msg, style = label.style_label_down, color = okFrame and okKey ? #1f7a69 : #a8433d, textcolor = color.white, size = size.small)

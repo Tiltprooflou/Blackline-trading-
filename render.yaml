@@ -14,6 +14,8 @@ services:
         value: /var/data/blackline.db
       - key: BOTS
         value: "on"
+      - key: FOUNDER_EMAILS     # the account that may make the TradingView feed key. Render asks for it
+        sync: false
     disk:
       name: blackline-data
       mountPath: /var/data

@@ -27,7 +27,7 @@ Buys the first return to a fresh bullish imbalance made by real displacement. Wo
 Tools:
 - snapshot: verified bars and features at one time
 - assess: writes the eighteen-field report
-- resolve: scores a finished setup
+- resolve: scores a finished idea
 
 Feeds this role may read, once connected:
 - Open gaps on 5 and 15 minutes

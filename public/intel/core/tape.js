@@ -73,14 +73,16 @@ export function parseCsv(text) {
   if (bars.length < 300) throw new Error(`Only ${bars.length} usable bars. Load at least 300, about two sessions.`);
   const gaps = bars.slice(1).map((b, i) => b.t - bars[i].t).sort((a, b) => a - b), step = gaps[gaps.length >> 1] / 6e4;
   if (step !== BAR_MIN) throw new Error(`These look like ${step}-minute bars. Export the 5-minute chart.`);
-  for (const b of bars) { const e = et(b.t); b.min = e.min; b.d = e.min >= OPEN ? next(e.date) : e.date; }
+  stamp(bars);
   return { bars, bad, from: bars[0].d, to: bars.at(-1).d, volume: c.v >= 0, delta: c.dl >= 0 };
 }
+// Adds the New York minute and the trade date. A trade date starts at 18:00 the evening before.
+export function stamp(bars) { for (const b of bars) { const e = et(b.t); b.min = e.min; b.d = e.min >= OPEN ? next(e.date) : e.date; } return bars; }
 const next = (d) => { let x = addDays(d, 1); while ([0, 6].includes(new Date(x + 'T12:00:00Z').getUTCDay())) x = addDays(x, 1); return x; };
-export function fromFiles(map) {
+export function fromFiles(map, label = 'Your bars') {
   const m = {}; for (const k of DESK_KEYS) m[k] = map[k]?.bars || []; if (!Object.values(m).some((x) => x.length)) throw new Error('No bars were loaded.');
   const dates = [...new Set(Object.values(m).flat().map((b) => b.d))].sort();
-  return { source: 'file', label: 'Your bars', real: true, dates, m };
+  return { source: 'file', label, real: true, dates, m };
 }
 
 // Index of the last bar that has CLOSED by `min` on trade date `d`; the only bars a snapshot may see.

@@ -27,7 +27,7 @@ Sells back at the average price of recent net buyers once they are losing. Works
 Tools:
 - snapshot: verified bars and features at one time
 - assess: writes the eighteen-field report
-- resolve: scores a finished setup
+- resolve: scores a finished idea
 
 Feeds this role may read, once connected:
 - Bars with strong positive delta

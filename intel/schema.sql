@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS intel_ai_calls (      -- every language model call an
   seq INTEGER PRIMARY KEY, day TEXT NOT NULL, agent TEXT NOT NULL, model TEXT NOT NULL, stop TEXT NOT NULL,
   tokens_in INTEGER NOT NULL, tokens_cached INTEGER NOT NULL, tokens_out INTEGER NOT NULL, usd REAL NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS intel_bars (          -- closed five-minute bars from the TradingView feed. First delivery wins.
+  desk TEXT NOT NULL, t INTEGER NOT NULL, o REAL NOT NULL, h REAL NOT NULL, l REAL NOT NULL, c REAL NOT NULL,
+  v REAL NOT NULL, dl REAL, at TEXT NOT NULL, PRIMARY KEY (desk, t)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS intel_signals (       -- signals sent by the founder's own TradingView scripts
+  id TEXT PRIMARY KEY, strategy TEXT NOT NULL, name TEXT NOT NULL, desk TEXT NOT NULL, t INTEGER NOT NULL,   -- t = close of the bar
+  side INTEGER NOT NULL, entry REAL NOT NULL, stop REAL NOT NULL, t1 REAL NOT NULL, t2 REAL, note TEXT, at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS intel_feed_keys (     -- only a hash is kept. The newest row is the key in force.
+  seq INTEGER PRIMARY KEY, hash TEXT NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS intel_audit (         -- hash chain: changing any row breaks every later one
   seq INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, ref TEXT NOT NULL,
   body_hash TEXT NOT NULL, prev TEXT NOT NULL, hash TEXT NOT NULL

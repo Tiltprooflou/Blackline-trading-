@@ -27,7 +27,7 @@ Buys where heavy net selling fails to move price lower. Works only YM and MYM.
 Tools:
 - snapshot: verified bars and features at one time
 - assess: writes the eighteen-field report
-- resolve: scores a finished setup
+- resolve: scores a finished idea
 
 Feeds this role may read, once connected:
 - Signed volume per bar

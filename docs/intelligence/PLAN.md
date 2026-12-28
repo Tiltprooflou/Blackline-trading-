@@ -4,23 +4,25 @@ For Lou Rivera. State of the build on 28 December 2026.
 
 ![The War Room, round five](images/floor.jpg)
 
-More pictures: [cross-examination](images/debate.jpg), [decision board](images/board.jpg), [phone](images/phone.jpg).
+More pictures: [cross-examination](images/debate.jpg), [decision board](images/board.jpg), [playbook](images/playbook.jpg), [phone](images/phone.jpg).
 
 ## Where it stands
 
-The War Room works end to end on simulated prices or on bar files you load. The YM desk has now been tested on four years of real Dow prices and has not shown a trading edge. NQ, ES and GC have not been tested on real prices. It cannot place orders: there is no order table, order route or broker connection.
+The War Room runs on your own strategies. A setup exists only when one of your rules fires, and the desks argue about it. Prices can come from a TradingView alert, from files or from the simulator. On four years of real Dow prices none of your strategies is proven after costs, and neither are the specialists' own ideas. MNQ, the market you trade, still needs the long test. It cannot place orders: there is no order table, order route or broker connection.
 
 | Part | State |
 |---|---|
 | Four desks of 11, five-round War Room, REAPER and ATLAS | Built and tested |
+| Playbook: ORB Odds on the board, an Asia draft and iFVG on paper | Built. Takes the same trades as your Strategy Lab |
+| TradingView webhook for bars and for your own scripts' signals | Built and tested with simulated deliveries. Not yet used with a real alert |
 | Setup discovery kept apart from risk advice | Built and tested |
 | Economic council, threat index, historical archive | Built on public figures collected on 27 December 2026. They do not refresh by themselves |
 | Agent league with walk-forward test | Built. Run on real prices for YM only |
-| Trading floor, decision board and six other views | Built |
+| Trading floor, decision board and seven other views | Built |
 | Database, audit log and founder approvals | Built. Start with the server |
 | Schedule | Built, off. Debates, council briefings and reconciliation can run. The other jobs are logged as `BY HAND` |
 | Language model layer | Built, off. Not yet called with real credentials |
-| Live futures prices | Not connected |
+| Live futures prices | Ready. Needs the server deployed and an alert created |
 | Order execution | Not built |
 
 ## How a War Room runs
@@ -28,8 +30,10 @@ The War Room works end to end on simulated prices or on bar files you load. The 
 1. **Independent analysis.** Ten specialists per desk each write a full report from closed bars only. Each report is sealed with SHA-256 before anyone sees another. An agent whose side has no case must say `UNSUPPORTED`.
 2. **Presentations.** The hall reads out the supported cases.
 3. **Cross-examination.** Opponents ask questions computed from the same bars. Answers are `ANSWERED`, `CONCEDED` or `UNRESOLVED`.
-4. **Director assessment.** A fact counts once however many agents cite it. The second fact in a family counts half, the third a quarter. Support needs strength 40, a lead of 10 and two independent families. Headcount is shown and never used.
-5. **Cross-market comparison.** ATLAS ranks the desks and groups index trades that are the same bet. REAPER, which sealed its own view first, attacks each finalist.
+4. **Director assessment.** Your playbook is read out only after every report is sealed. The director then says whether the desk agrees with a rule that fired. A desk that disagrees cannot block it. A fact counts once however many agents cite it. The second fact in a family counts half, the third a quarter. Support needs strength 40, a lead of 10 and two independent families. Headcount is shown and never used.
+5. **Cross-market comparison.** ATLAS puts the market you trade first and calls the rest research. REAPER, which sealed its own view first, attacks each setup and quotes the strategy's real record.
+
+The league test still lets the specialists' own ideas compete, because that is what it measures.
 
 Overruled opinions are kept and scored like the winners.
 
@@ -37,9 +41,36 @@ Overruled opinions are kept and scored like the winners.
 
 Discovery code never imports the risk module, and a test enforces it. FORTRESS reads a finished setup and reports size, dollars at risk and broken limits. It cannot hide, change or rank a setup. You decide whether to accept the exposure.
 
+## The playbook
+
+| Strategy | Status | Where the rule comes from |
+|---|---|---|
+| ORB Odds | On the board, New York | 2027 Trading Rulebook, section 2, and your Strategy Lab code |
+| Asia range | Draft, on paper | 2027 Trading Rulebook, section 2.2. The rulebook gives no entry, stop or targets, so these are borrowed from ORB Odds until you confirm them |
+| iFVG retest | On paper | iFVG Rules & Playbook, version 3. Your 2027 rulebook gives New York to ORB Odds alone |
+| Any name you choose | Draft, on paper | Signals from your own TradingView script |
+
+You put a strategy on or off the board, and each change is logged. Paper strategies are scored the same way and never reach the decision.
+
 ## What the tests showed
 
-### Real Dow prices
+### Your strategies on real Dow prices
+
+MYM, 11 January 2022 to 12 December 2025. Average result per trade in multiples of the amount risked. Costs are commission and one tick of slippage each way.
+
+| Strategy | Trades | Before costs | After costs | 90% range after costs |
+|---|---|---|---|---|
+| ORB Odds | 751 | +0.05 | −0.02 | −0.09 to +0.04 |
+| Asia range, draft | 455 | −0.10 | −0.27 | −0.34 to −0.20 |
+| iFVG retest | 794 | 0.00 | −0.18 | −0.26 to −0.10 |
+| iFVG on the inversion close | 971 | +0.02 | −0.08 | −0.150 to −0.003 |
+
+- ORB Odds is not proven either way. The other three lose after costs.
+- The desk's opinion did not help. ORB Odds trades it agreed with averaged −0.03, the rest −0.02. So it advises and has no veto.
+- The best slice of ORB Odds was grade A (+0.02, range −0.05 to +0.10). It was found after the fact among many slices, so do not act on it.
+- MNQ, MES and MGC were checked on 28 to 43 days in 2026 with 3 to 48 trades per strategy. That is too few to conclude anything.
+
+### The specialists' own ideas on real Dow prices
 
 MYM, 11 January 2022 to 12 December 2025: 1,015 trading days, 9,124 War Rooms. Average result per trade in multiples of the amount risked. Ranges resample whole weeks.
 
@@ -94,8 +125,8 @@ Each stage needs your approval. A stage that misses its gate stops there.
 | Stage | Work | Gate |
 |---|---|---|
 | 1. Engine (done) | Desks, debate, league, archive | All tests pass. No edge appears on control prices |
-| 2. Your bars (YM done, gate not met) | Load NQ, ES and GC as well, so all four desks and their cross-checks run. Add signed volume if you have it | Six months or more of history. The full organization beats a coin flip with a 90% range above zero |
-| 3. Shadow running | Connect a licensed feed to `INTEL_BARS_DIR`, turn on `INTEL_SCHEDULE`, run both War Rooms daily without trading | 60 trading days. 100 or more scored primary setups. Audit log intact |
+| 2. Your bars (YM done, gate not met) | Run ORB Odds and your new strategy on several years of MNQ | Six months or more of history. A strategy makes money after costs with a 90% range above zero |
+| 3. Shadow running | Deploy the server, connect TradingView, turn on `INTEL_SCHEDULE`, and let your rules fire without trading | 60 trading days. 100 or more scored signals per strategy. Audit log intact |
 | 4. Economic data | Official feeds with first-release vintages and a consensus source | 30 scored forecasts. Error below the naive forecast |
 | 5. Prune | Retire or retrain agents that add nothing | Removing an agent must not lower the result of its desk |
 | 6. Your use | You read the board and decide by hand | Your decision, reviewed monthly |
@@ -138,7 +169,7 @@ A job with no data is logged as `NO DATA`. A missed job is not filled in later. 
 
 | Data | Why | State |
 |---|---|---|
-| Five-minute futures bars with signed volume | Every desk | Not connected. Load by file |
+| Five-minute futures bars | Every desk | TradingView webhook built, not yet connected. Buy and sell volume is estimated from one-minute candles |
 | Economic calendar and consensus | Surprise size, no-trade windows | Not connected. Four release dates entered by hand |
 | First-release vintages | Honest forecast history | Not connected. Current values may include later revisions |
 | Order book depth | PHOENIX and VIPER | Not connected |

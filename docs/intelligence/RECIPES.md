@@ -23,8 +23,8 @@ The ten specialist methods are shared by the four desks. Their thresholds are no
 
 ## ATLAS: Chief of staff and floor director
 
-1. Rank desks by evidence, not excitement
-2. Count same-direction index setups once
+1. Read the founder’s playbook for each desk
+2. Lead with the traded market, and call the rest research
 3. Send finalists to REAPER
 4. Put the result in front of the founder
 
@@ -142,9 +142,10 @@ Abstains: Says so when its inputs are missing.
 3. Adjust for regime and for each author’s shrunken track record
 4. Subtract contradictions and unanswered objections
 5. Compare the two sides
-6. Write what would change the decision
+6. Read the founder’s playbook only after every report is sealed
+7. State agreement or objection, and what would change it
 
-Abstains: Reports NO SETUP when neither division can support a case.
+Abstains: Reports NO SETUP when none of the founder’s rules can fire, and WAITING while one still can.
 
 ## APOLLO: Bullish structure
 

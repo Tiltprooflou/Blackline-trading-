@@ -4,7 +4,7 @@ import { hm } from '../core/util.js';
 export const C = { bg: '#0d0f12', line: '#262a30', edge: '#3a4048', ink: '#f0f2f4', ink2: '#b3bac2', ink3: '#858e98', up: '#2aa88f', dn: '#e8706a', warn: '#d6a24a' };
 const F = (w, s) => `${w} ${s}px Archivo, "Helvetica Neue", Arial, sans-serif`;
 const fit = (x, t, w) => { if (x.measureText(t).width <= w) return t; while (t.length > 1 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
-export const CALL = { SUPPORTED: ['Supported', 'up'], CONDITIONAL: ['Only if it triggers', 'warn'], 'NOT SUPPORTED': ['Not supported', 'ink3'], 'NO SETUP': ['No setup', 'ink3'] };
+export const CALL = { SUPPORTED: ['Supported', 'up'], CONDITIONAL: ['Only if it triggers', 'warn'], 'NOT SUPPORTED': ['Not supported', 'ink3'], 'NO SETUP': ['No setup', 'ink3'], WAITING: ['Waiting', 'warn'] };
 
 export function deskBoard(x, W, H, { desk, bars, at, vwap, stage, sealed, decision, plan, result, real }) {
   const D = DESKS[desk]; x.fillStyle = C.bg; x.fillRect(0, 0, W, H); x.fillStyle = D.jacket; x.fillRect(0, 0, W, 10);

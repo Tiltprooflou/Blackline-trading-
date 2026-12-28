@@ -39,9 +39,18 @@ Data is stored in `data/blackline.db` (SQLite, built into Node). Delete that fil
 | `LIVE_ROOM_URL` | none | `https://` link the "Join the live room" button opens for logged-in members. |
 | `FOUNDER_EMAILS` | `COACH_EMAILS` | Comma-separated emails that may save War Rooms, approve changes and ask agents. |
 | `INTEL_SCHEDULE` | off | `on` runs the War Room schedule in New York time. Without bars it logs `NO DATA`. |
-| `INTEL_BARS_DIR` | none | Folder with `YM.csv`, `NQ.csv`, `ES.csv` and `GC.csv`: 5-minute bars that another program keeps up to date. |
+| `INTEL_BARS_DIR` | none | Used only for markets the TradingView feed does not cover. Folder with `YM.csv`, `NQ.csv`, `ES.csv` and `GC.csv`: 5-minute bars that another program keeps up to date. |
 | `INTEL_AI` | off | `on` lets the founder ask agents questions through the Claude API. |
 | `INTEL_AI_DAILY_USD` | `2` | The server stops calling the model at this many dollars a day. |
+
+### Live prices from TradingView
+
+TradingView can post each closed five-minute bar to `https://your-site/api/intel/tv`. Set `FOUNDER_EMAILS`, sign in with that account, open `/warroom#playbook` and follow **Connect TradingView**. That page makes the key and holds both scripts to copy:
+
+- `public/intel/pine/blackline-feed.txt` sends bars. One alert per market.
+- `public/intel/pine/blackline-signal.txt` lets your own script send its signals, so a strategy can be scored before it is coded here.
+
+When one of your rules fires on a new bar, the server runs the War Room and records it. The key can add prices and signals and nothing else. The server needs a public `https` address, so this does not work from a laptop.
 
 ### War Room extras
 

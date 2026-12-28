@@ -7,7 +7,7 @@ const ROOT = Object.fromEntries(Object.entries(DESKS).flatMap(([k, d]) => [[k, k
 const hours = new Map(), clock = (t) => { const h = Math.floor(t / 36e5); let o = hours.get(h); if (o === undefined) { const e = et(h * 36e5); o = { date: e.date, min: e.min }; hours.set(h, o); } return { date: o.date, min: o.min + Math.floor((t - h * 36e5) / 6e4) }; };
 const weekend = (d) => [0, 6].includes(new Date(d + 'T12:00:00Z').getUTCDay()), roll = (d) => { let x = addDays(d, 1); while (weekend(x)) x = addDays(x, 1); return x; };
 
-export async function read(file) { // contract -> trade date -> five-minute bars
+export async function read(file, size = 3e5) { // contract -> trade date -> five-minute bars
   let s = fs.createReadStream(file); if (file.endsWith('.zst')) s = s.pipe(zlib.createZstdDecompress()); const by = new Map(), c = {}; let head = null, key = null, rows = 0, bad = 0;
   for await (const line of rl.createInterface({ input: s })) {
     const f = line.split(','); if (!head) { head = f; f.forEach((h, i) => { c[h.trim()] = i; }); for (const h of ['ts_event', 'open', 'high', 'low', 'close', 'volume', 'symbol']) if (c[h] === undefined) throw new Error(`Column missing: ${h}`); continue; }
@@ -15,7 +15,7 @@ export async function read(file) { // contract -> trade date -> five-minute bars
     const raw = f[c.ts_event], t = /^\d+$/.test(raw) ? Math.floor(+raw / 1e6) : Date.parse(raw.slice(0, 19) + 'Z'), p = (h) => { const x = +f[c[h]]; return x > 1e8 ? x / 1e9 : x; }, o = p('open'), h = p('high'), l = p('low'), cl = p('close'), v = +f[c.volume];
     if (![t, o, h, l, cl, v].every(Number.isFinite) || h < Math.max(o, cl) || l > Math.min(o, cl) || l <= 0) { bad++; continue; } rows++;
     const e = clock(t), d = e.min >= 1080 ? roll(e.date) : weekend(e.date) ? null : e.date; if (!d) { bad++; continue; }
-    const q = Math.floor(t / 3e5) * 3e5; let days = by.get(m[0]); if (!days) by.set(m[0], (days = new Map())); let day = days.get(d); if (!day) days.set(d, (day = { v: 0, bars: [] })); const last = day.bars.at(-1); day.v += v;
+    const q = Math.floor(t / size) * size; let days = by.get(m[0]); if (!days) by.set(m[0], (days = new Map())); let day = days.get(d); if (!day) days.set(d, (day = { v: 0, bars: [] })); const last = day.bars.at(-1); day.v += v;
     if (last && last.t === q) { last.h = Math.max(last.h, h); last.l = Math.min(last.l, l); last.c = cl; last.v += v; } else day.bars.push({ t: q, o, h, l, c: cl, v });
   }
   return { key, by, rows, bad };

@@ -4,8 +4,9 @@ The page is `/warroom`. A separate copy in `intel/artifact` runs without the ser
 
 | View | Answers | Contents |
 |---|---|---|
-| Floor | What is the organization saying now? | 3D hall and four pods, five rounds, speaker captions, play, skip, and your decision at the end |
+| Floor | Has one of my rules fired, and what does the desk say? | 3D hall and four pods, five rounds, speaker captions, play, skip, and your decision at the end |
 | Decisions | What is supported, and what would prove it wrong? | Ranking, output A, output B, chart of the plan, director's eight outputs, facts counted, cross-examination, overruled opinions, your account limits |
+| Playbook | What are my rules, and do they work? | Each strategy with its status, record on real prices and an on or off button, your scripts' signals, the TradingView connection |
 | Council | What does the economy mean for each market? | ORACLE's summary, effect on each desk, 12 reports, sealed forecasts |
 | Threat index | How much stress is visible, and how much can we see? | Score, range, coverage, ten categories, 1998 to 2026 chart, alarm test |
 | Archive | Has this happened before? | MIRROR's test result first, closest months, then each episode with similarities and differences |
