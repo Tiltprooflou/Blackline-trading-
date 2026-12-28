@@ -99,6 +99,7 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Diagnostics panel | Off | On, Off | Shows how many candidates each model found, where they stopped, and what the engine is waiting for. |
 | Panel text size | Tiny | Tiny, Small, Normal |  |
 | Zones and levels shown | Nearest only | Nearest only, All in range | Nearest only draws the closest zone, gap and three levels on each side of price. The engine always uses all of them. |
+| Absorption levels | On | On, Off | Boxes where heavy selling or buying failed to move price. Green sits below price, red above. The size is an estimate. x2 means it happened again at the same level. The dashboard line shows how often these levels held on this chart, with broken ones counted. About half is what chance gives. |
 | Reaction zones | On | On, Off |  |
 | FVG and iFVG zones | On | On, Off |  |
 | Levels | On | On, Off |  |
@@ -169,6 +170,6 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Ledger slippage per side (ticks) | 2 | min 0 |  |
 | Out-of-sample begins | 2026-10-01 | any | Tune settings only on data before this date. Judge them only on data after it. Set this before you look at results, then leave it alone. |
 | Results table | Exit comparison | Exit comparison, By model, By session, By regime, By score, In vs out of sample |  |
-| Exit used in breakdown tables | 2R | 1R, 2R, 3R, Structural, Time |  |
+| Exit used in breakdown tables | 2R | 1R, 2R, 2R breakeven, 3R, Structural, Time |  |
 | Place Strategy Tester orders | On | On, Off |  |
 | Table layout | Compact | Compact, Full | Compact fits a phone. Full adds excursion and net columns. |

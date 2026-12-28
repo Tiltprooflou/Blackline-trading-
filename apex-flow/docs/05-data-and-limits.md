@@ -8,6 +8,7 @@
 | Volume profile, POC, value area, nodes | Built from 1-minute bars | **Approximate.** Volume is spread across each bar's range |
 | Delta, CVD, buyer and seller strength | Inferred from 1-minute price and volume | **Estimated** |
 | Absorption, exhaustion, trapped traders | Effort compared with result | **Estimated** |
+| Contracts absorbed at a level | Estimated aggressive volume on the absorbing candles | **Estimated.** Footprint tools that show an exact count, such as "381 sold", need TradingView Premium or Ultimate |
 | Regime | Price and volume | **Proxy.** Not dealer positioning |
 | Gamma flip, call wall, put wall | Numbers you type in | **Yours.** Otherwise N/A |
 | GEX, DEX, charm | Not available in Pine | **Not shown** |

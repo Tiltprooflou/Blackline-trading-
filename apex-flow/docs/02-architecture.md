@@ -17,7 +17,7 @@
         ▼                        ▼                         ▼
    INDICATOR                 SCANNER                RESEARCH STRATEGY
    trade planning            ranking                signal ledger
-   dashboard, brief          table                  five exits compared
+   dashboard, brief          table                  six exits compared 
    alerts                    alerts                 results tables
 ```
 

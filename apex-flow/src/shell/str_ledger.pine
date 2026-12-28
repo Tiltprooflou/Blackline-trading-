@@ -12,7 +12,7 @@ float  sCom   = input.float(4.5, "Ledger commission, round turn ($ per contract)
 float  sSlip  = input.float(2, "Ledger slippage per side (ticks)", minval = 0, group = S1, display = display.none)
 int    sSplit = input.time(timestamp("2026-10-01T00:00:00"), "Out-of-sample begins", group = S1, tooltip = "Tune settings only on data before this date. Judge them only on data after it.", display = display.none)
 string sView  = input.string("Exit comparison", "Results table", options = ["Exit comparison", "By model", "By session", "By regime", "By score", "In vs out of sample"], group = S1, display = display.none)
-string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "3R", "Structural", "Time"], group = S1, display = display.none)
+string sViewX = input.string("2R", "Exit used in breakdown tables", options = ["1R", "2R", "2R breakeven", "3R", "Structural", "Time"], group = S1, display = display.none)
 bool   sOrd   = input.bool(true, "Place Strategy Tester orders", group = S1)
 string sLay   = input.string("Compact", "Table layout", options = ["Compact", "Full"], group = S1, tooltip = "Compact fits a phone. Full adds excursion and net columns.", display = display.none)
 
@@ -33,10 +33,12 @@ type Rec
     float  mae = 0.0
     bool   live = true
     bool   overlap = false
+    bool   be = false
     array<float> r
 
-const int NX = 5
-f_xIdx(string s) => s == "1R" ? 0 : s == "2R" ? 1 : s == "3R" ? 2 : s == "Structural" ? 3 : 4
+// Exit 5 is the 2R target with the stop moved to entry once price has gone 1R.
+const int NX = 6
+f_xIdx(string s) => s == "1R" ? 0 : s == "2R" ? 1 : s == "3R" ? 2 : s == "Structural" ? 3 : s == "Time" ? 4 : 5
 
 var array<Rec> LED = array.new<Rec>()
 var array<Rec> OPN = array.new<Rec>()
@@ -51,16 +53,20 @@ f_resolve(Rec q, float o, float h, float l, float c, int bi) =>
     float fav = d > 0 ? h : l
     q.mfe := math.max(q.mfe, d * (fav - q.entry) / q.risk)
     q.mae := math.max(q.mae, d * (q.entry - adv) / q.risk)
-    bool stopHit = d * (q.stop - adv) >= 0
+    bool beOn = q.be
     for k = 0 to NX - 1
         if na(q.r.get(k))
-            if stopHit
-                float fill = d * (q.stop - o) > 0 ? o : q.stop
+            float sp = k == 5 and beOn ? q.entry : q.stop
+            if d * (sp - adv) >= 0
+                float fill = d * (sp - o) > 0 ? o : sp
                 q.r.set(k, d * (fill - q.entry) / q.risk - q.cost)
             else
-                float tp = k <= 2 ? q.entry + d * (k + 1.0) * q.risk : k == 3 ? q.tgt : na
+                float tp = k <= 2 ? q.entry + d * (k + 1.0) * q.risk : k == 3 ? q.tgt : k == 5 ? q.entry + d * 2.0 * q.risk : na
                 if not na(tp) and d * (fav - tp) >= 0
                     q.r.set(k, d * (tp - q.entry) / q.risk - q.cost)
+    // Takes effect on the next intrabar, because the order inside this one is unknown.
+    if d * (fav - q.entry) >= q.risk
+        q.be := true
     bi
 
 float TK = syminfo.mintick
@@ -187,7 +193,7 @@ f_keyTxt(string view, int g) =>
         "By regime" => f_regTxt(g)
         "By score" => g == 0 ? "A+  95 to 100" : g == 1 ? "A   90 to 94" : g == 2 ? "B   80 to 89" : g == 3 ? "C   70 to 79" : "D   below 70"
         "In vs out of sample" => g == 0 ? "In sample" : "Out of sample"
-        => g == 0 ? "1R target" : g == 1 ? "2R target" : g == 2 ? "3R target" : g == 3 ? "Structural target" : "Time exit"
+        => g == 0 ? "1R target" : g == 1 ? "2R target" : g == 2 ? "3R target" : g == 3 ? "Structural target" : g == 4 ? "Time exit" : "2R, breakeven"
 
 f_key(string view, Rec q) =>
     switch view
@@ -209,6 +215,8 @@ if barstate.islast
     for i = 0 to rows - 1
         st.push(Stat.new())
     int ovl = 0
+    int beS = 0
+    int beC = 0
     if LED.size() > 0
         for q in LED
             if q.overlap
@@ -216,6 +224,11 @@ if barstate.islast
             if sView == "Exit comparison"
                 for k = 0 to NX - 1
                     f_stAdd(st.get(k), q, k)
+                float rA = q.r.get(1)
+                float rB = q.r.get(5)
+                if not na(rA) and not na(rB) and rA != rB
+                    beS += rA < rB ? 1 : 0
+                    beC += rA > rB ? 1 : 0
             else
                 f_stAdd(st.get(f_key(sView, q)), q, kx)
     float days = math.max((time - nz(LED.size() > 0 ? LED.first().t : na, time)) / 86400000.0, 1.0)
@@ -239,7 +252,8 @@ if barstate.islast
             tRes.cell(6, i + 2, some ? str.tostring(a.mfe / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = sTx)
             tRes.cell(7, i + 2, some ? str.tostring(a.mae / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = sTx)
             tRes.cell(8, i + 2, some ? str.tostring(a.sum, "#.#") : "-", text_color = tc, text_size = sTx)
-    string fShort = str.tostring(SEEN) + " signals, " + str.tostring(ovl) + " overlapping, " + str.tostring(OPN.size()) + " open, " + str.tostring(VOID) + " gapped.\nCosts included. Fewer than 100 signals\nin a group proves nothing."
-    string fLong = str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven."
+    string sBeN = sView == "Exit comparison" ? "\nBreakeven stop: helped " + str.tostring(beS) + ", hurt " + str.tostring(beC) : ""
+    string fShort = str.tostring(SEEN) + " signals, " + str.tostring(ovl) + " overlapping, " + str.tostring(OPN.size()) + " open, " + str.tostring(VOID) + " gapped.\nCosts included. Fewer than 100 signals\nin a group proves nothing." + sBeN
+    string fLong = str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven." + sBeN
     tRes.cell(0, 13, sCmp ? fShort : fLong, text_color = #F5A524, text_size = sTx, text_halign = text.align_left)
     tRes.merge_cells(0, 13, sCol - 1, 13)

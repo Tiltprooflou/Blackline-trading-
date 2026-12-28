@@ -31,7 +31,11 @@ Do the same for the Scanner on any one 5-minute CME chart. The Research strategy
 | Red dot under price | Sellers were absorbed. Bigger means more effort for less result |
 | Green dot above price | Buyers were absorbed |
 | Amber diamond | Estimated exhaustion. One mark per run |
-| Short red or green dash | Liquidity sweep at that price |
+| Short red or green dash | Liquidity sweep or failed break at that price. Red: price went above and could not stay. Green: price went below and came back. It starts on the candle whose close confirmed it |
+| Green box, `Absorbed ~1.9K` | Nearest level below price where heavy selling failed. The size is estimated contracts |
+| Red box, `Absorbed ~1.9K` | Nearest level above price where heavy buying failed |
+| `x2` after the size | It was absorbed again at the same level, after a gap of more than three bars |
+| `abs` beside a target or stop | An absorption level sits at that same price |
 | Amber box, `06 ▲ armed 82` | A setup is armed or retracing |
 | Dashed amber box | Inverted fair value gap |
 | `ENTRY`, `STOP`, `TP1` to `TP3` | Advisory plan for the latest entry that carries text, shown for 36 bars. Reference only |
@@ -47,8 +51,11 @@ Every confirmed entry keeps a mark on the bar that confirmed it, and that mark n
 | 3 | `London · >VWAP` | Session, and price above or below daily VWAP |
 | 4 | `est. CVD▲ B85 S15` | Estimated CVD, buyer and seller strength out of 100 |
 | 5 | `Sellers absorbed 8b` | Latest absorption or sweep, in bars |
-| 6 | `01 LONG B 81` | Best current setup |
-| 7 | `Confirmed 03:35` | Its status, New York time |
+| 6 | `Absorption held 52% of 240` | How often absorption levels held on this chart |
+| 7 | `01 LONG B 81` | Best current setup |
+| 8 | `Confirmed 03:35` | Its status, New York time |
+
+**How the absorption record is counted.** Each visit to a level is judged once. It held if price moved one ATR away before moving one ATR through. It broke if the opposite happened first. When one candle does both, it counts as broken. Broken levels leave the chart but stay in the count. Both distances are equal, so **about half is what chance gives**: 51% on random prices in testing. Under 30 visits the line shows a count, not a percentage. The record is information only. It never changes a score, a signal or an alert.
 
 If nothing is happening, turn on **Diagnostics panel**. It shows what each model found, where candidates stopped, and why the engine is quiet.
 

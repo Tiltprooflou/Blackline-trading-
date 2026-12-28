@@ -1,0 +1,111 @@
+// ═════════════════════════════════════════════════════════════════════════════
+//  SECTION G2 · ABSORPTION LEVELS — DISPLAY AND RECORD ONLY
+//  Remembers where one side was absorbed, how often it happened again at the same
+//  place, and what price did next. It reads the engine and never writes to it.
+//  Record rule: from the start of a visit, did price travel one ATR away from the
+//  level before it travelled one ATR through it? The two distances are equal, so
+//  chance alone gives about half. One ATR through is a break: it is counted and the
+//  level is removed. A smaller poke through leaves the level alive but not drawn
+//  until price is back on its side.
+// ═════════════════════════════════════════════════════════════════════════════
+type AbsLv
+    float top
+    float bot
+    int   dir
+    int   t
+    int   last
+    float vol
+    float edge
+    float rng
+    int   n = 1
+    bool  test = true
+    bool  first = true
+
+type AbsRec
+    int h1 = 0
+    int b1 = 0
+    int h2 = 0
+    int b2 = 0
+
+// 1 held, -1 broke, 0 undecided. When one bar reaches both sides it counts as broke.
+f_absStep(AbsLv a, float o, float h, float l, float c, float pc, float atr) =>
+    int d = a.dir
+    float near = d > 0 ? a.top : a.bot
+    int res = 0
+    bool touch = false
+    if not a.test and d * (pc - near) > 0 and (d > 0 ? l <= near : h >= near)
+        a.test := true
+        a.first := false
+        a.edge := d > 0 ? math.min(near, o) : math.max(near, o)
+        a.rng := atr
+        touch := true
+    if a.test
+        // The best price of the touch bar may predate the touch, so use its close.
+        float bad = d > 0 ? a.edge - l : h - a.edge
+        float good = touch ? d * (c - a.edge) : d > 0 ? h - a.edge : a.edge - l
+        res := bad >= a.rng ? -1 : good >= a.rng ? 1 : 0
+        if res != 0
+            a.test := false
+    res
+
+f_absAdd(array<AbsLv> al, int d, float top, float bot, float vol, float c, float atr, int bi, int t) =>
+    int n = 0
+    if al.size() > 0
+        for a in al
+            if n == 0 and a.dir == d and bot <= a.top + 0.25 * atr and top >= a.bot - 0.25 * atr
+                // Same place again. Neighbouring bars are one event, not a repeat.
+                if bi - a.last > 3
+                    a.n := a.n + 1
+                a.last := bi
+                a.vol := a.vol + vol
+                if d > 0
+                    a.bot := math.min(a.bot, bot)
+                else
+                    a.top := math.max(a.top, top)
+                n := a.n
+    if n == 0
+        n := 1
+        al.push(AbsLv.new(top, bot, d, t, bi, vol, c, atr))
+        if al.size() > 40
+            al.shift()
+    n
+
+// Index of the closest level on one side that price is not currently beyond.
+f_absNear(array<AbsLv> al, int d, float c) =>
+    int at = -1
+    float best = na
+    if al.size() > 0
+        for i = 0 to al.size() - 1
+            AbsLv a = al.get(i)
+            float near = d > 0 ? a.top : a.bot
+            if a.dir == d and d * (c - (d > 0 ? a.bot : a.top)) >= 0
+                if at < 0 or d * (near - best) > 0
+                    at := i
+                    best := near
+    at
+
+f_absRec(int h, int b) =>
+    int n = h + b
+    n == 0 ? "no visits yet" : n < 30 ? str.tostring(h) + " of " + str.tostring(n) : str.tostring(100.0 * h / n, "#") + "% of " + str.tostring(n)
+
+var array<AbsLv> AL = array.new<AbsLv>()
+var AbsRec AR = AbsRec.new()
+var int ALN = 1
+if barstate.isconfirmed
+    if AL.size() > 0
+        for i = AL.size() - 1 to 0
+            AbsLv a = AL.get(i)
+            int res = f_absStep(a, open, high, low, close, nz(X.pc, open), X.atr)
+            if res != 0
+                if a.first
+                    AR.h1 := AR.h1 + (res > 0 ? 1 : 0)
+                    AR.b1 := AR.b1 + (res < 0 ? 1 : 0)
+                else
+                    AR.h2 := AR.h2 + (res > 0 ? 1 : 0)
+                    AR.b2 := AR.b2 + (res < 0 ? 1 : 0)
+            if res < 0 or not a.test and bar_index - a.last > 600
+                AL.remove(i)
+    if X.absL >= 0.45
+        ALN := f_absAdd(AL, 1, math.max(math.min(open, close), low + 0.15 * X.atr), low, X.sell, close, X.atr, bar_index, time)
+    if X.absS >= 0.45
+        ALN := f_absAdd(AL, -1, high, math.min(math.max(open, close), high - 0.15 * X.atr), X.buy, close, X.atr, bar_index, time)

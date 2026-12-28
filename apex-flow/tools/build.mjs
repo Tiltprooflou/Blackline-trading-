@@ -8,7 +8,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(root, 'src', f), 'utf8').trimEnd() + '\n';
 export const ENGINE = ['10_inputs', '20_types', '30_flow', '40_levels', '50_regime', '60_setups', '70_engine'].map(f => `engine/${f}.pine`);
 export const TARGETS = {
-  'BLACKLINE_APEX_FLOW_1.1_Indicator.pine': ['shell/ind_00_header.pine', ...ENGINE, 'shell/feed_chart.pine', 'shell/risk.pine', 'shell/text.pine', 'shell/ind_visual.pine', 'shell/ind_alerts.pine'],
+  'BLACKLINE_APEX_FLOW_1.1_Indicator.pine': ['shell/ind_00_header.pine', ...ENGINE, 'shell/feed_chart.pine', 'shell/risk.pine', 'shell/text.pine', 'shell/ind_levels.pine', 'shell/ind_visual.pine', 'shell/ind_alerts.pine'],
   'BLACKLINE_APEX_FLOW_1.1_Strategy.pine': ['shell/str_00_header.pine', ...ENGINE, 'shell/feed_chart.pine', 'shell/str_ledger.pine'],
   'BLACKLINE_APEX_FLOW_1.1_Scanner.pine': ['shell/scn_00_header.pine', ...ENGINE, 'shell/scn_body.pine'],
 };

@@ -21,6 +21,7 @@ string ivBrfP = input.string("Bottom left", "", options = ["Bottom left", "Botto
 bool   ivDia  = input.bool(false, "Diagnostics panel", group = G6, tooltip = "Shows how many candidates each model found, where they stopped, and what the engine is waiting for.")
 string ivSz   = input.string("Tiny", "Panel text size", options = ["Tiny", "Small", "Normal"], group = G6, display = display.none)
 string ivDet  = input.string("Nearest only", "Zones and levels shown", options = ["Nearest only", "All in range"], group = G6, tooltip = "Nearest only draws the closest zone, gap and three levels on each side of price. The engine always uses all of them.", display = display.none)
+bool   ivAbs  = input.bool(true, "Absorption levels", group = G6, tooltip = "Boxes where heavy selling or buying failed to move price. Green sits below price, red above. The size is an estimate. x2 means it happened again at the same level. The dashboard line shows how often these levels held on this chart, with broken ones counted. About half is what chance gives.")
 bool   ivZon  = input.bool(true, "Reaction zones", group = G6)
 bool   ivGap  = input.bool(true, "FVG and iFVG zones", group = G6)
 bool   ivLvl  = input.bool(true, "Levels", group = G6)
@@ -97,7 +98,7 @@ for v in E.evt
     if v.kind == 5 and ivTrp and v.pw >= 0.45
         f_mark(bar_index, v.dir, "TRAP", f_dCol(v.dir), v.msg + "\nConcentration " + f_px(v.p2) + " to " + f_px(v.p1))
     if v.kind == 2 and ivSwp and v.pw >= 0.5
-        line.new(bar_index - 1, v.p1, bar_index + 1, v.p1, xloc.bar_index, extend.none, f_dCol(v.dir), line.style_solid, 2)
+        line.new(bar_index, v.p1, bar_index + 2, v.p1, xloc.bar_index, extend.none, f_dCol(v.dir), line.style_solid, 2)
 if ivBubA and barstate.isconfirmed and math.abs(X.dInt) >= 1.8 and X.relVol >= 1.3 and X.absL == 0 and X.absS == 0
     f_bub(bar_index, X.delta > 0 ? high + 0.25 * X.atr : low - 0.25 * X.atr, math.min(1.0, math.abs(X.dInt) / 4.0), color.new(X.delta > 0 ? K_EMR : K_CRM, 40), "", f_evTip(X, X.delta > 0 ? "Aggressive buying (estimated)" : "Aggressive selling (estimated)", math.min(1.0, math.abs(X.dInt) / 4.0)))
 
@@ -237,6 +238,22 @@ if barstate.islast
         if s.stage >= 6 and s.stage < 8 and s.score >= ivMin - 10 and (all or s.id == top.id)
             oBx.push(box.new(s.bornT, s.zTop, time, s.zBot, color.new(K_AMB, 30), 1, line.style_solid, extend.none, xloc.bar_time, color.new(K_AMB, 90)))
             f_tag((s.zTop + s.zBot) / 2, "0" + str.tostring(s.model) + (s.dir > 0 ? " ▲ " : " ▼ ") + (s.stage == 7 ? "retrace " : "armed ") + str.tostring(s.score, "#"), "", K_AMB, gap, f_modTxt(s.model, s.style) + " " + f_dirTxt(s.dir) + "\nWaiting for: " + s.wait)
+    // One absorption level each side: the place price last left and the next one ahead.
+    bool aU = false
+    bool aD = false
+    if ivAbs and AL.size() > 0
+        int iD = f_absNear(AL, 1, close)
+        int iU = f_absNear(AL, -1, close)
+        for i = 0 to AL.size() - 1
+            AbsLv a = AL.get(i)
+            float nr = a.dir > 0 ? a.top : a.bot
+            bool side = a.dir * (close - (a.dir > 0 ? a.bot : a.top)) >= 0
+            if (i == iD or i == iU or all and side) and math.abs(nr - close) < reach
+                aU := aU or a.dir < 0
+                aD := aD or a.dir > 0
+                color ac = f_dCol(a.dir)
+                oBx.push(box.new(a.t, a.top, time, a.bot, color.new(ac, 45), 1, line.style_solid, extend.none, xloc.bar_time, color.new(ac, 86)))
+                f_tag((a.top + a.bot) / 2, "Absorbed ~" + f_kfm(a.vol) + (a.n > 1 ? " x" + str.tostring(a.n) : ""), "abs", ac, gap, (a.dir > 0 ? "Sellers absorbed (estimated)" : "Buyers absorbed (estimated)") + "\n" + f_px(a.bot) + " to " + f_px(a.top) + "\nEst. contracts " + f_kfm(a.vol) + "\nTimes absorbed here " + str.tostring(a.n))
     if ivLvl
         oPx.clear()
         oNm.clear()
@@ -279,19 +296,20 @@ if barstate.islast
         float nU = 1e10
         float nD = 1e10
         for z in E.zones
-            if z.kind == 1 or z.kind == 3
+            if z.kind == 3
                 float d = f_near(z.top, z.bot)
                 if (z.top + z.bot) / 2 >= close
                     nU := math.min(nU, d)
                 else
                     nD := math.min(nD, d)
         for z in E.zones
-            if (z.kind == 1 or z.kind == 3) and math.abs(z.top - close) < reach
+            if z.kind == 3 and math.abs(z.top - close) < reach
                 float mid = (z.top + z.bot) / 2
-                if all or f_near(z.top, z.bot) <= (mid >= close ? nU : nD)
+                // An absorption level on that side takes the place of a breaker.
+                if all or not (mid >= close ? aU : aD) and f_near(z.top, z.bot) <= (mid >= close ? nU : nD)
                     color zc = z.dir > 0 ? K_EMR : K_CRM
-                    oBx.push(box.new(z.bornT, z.top, time, z.bot, color.new(zc, z.kind == 1 ? 65 : 80), 1, z.kind == 1 ? line.style_solid : line.style_dotted, extend.none, xloc.bar_time, color.new(zc, 91)))
-                    f_tag(mid, z.kind == 1 ? "Absorption zone" : "Breaker zone", "", color.new(zc, 25), gap, f_px(z.bot) + " to " + f_px(z.top))
+                    oBx.push(box.new(z.bornT, z.top, time, z.bot, color.new(zc, 80), 1, line.style_dotted, extend.none, xloc.bar_time, color.new(zc, 91)))
+                    f_tag(mid, "Breaker zone", "", color.new(zc, 25), gap, f_px(z.bot) + " to " + f_px(z.top))
     if ivGap and E.gaps.size() > 0
         int shown = 0
         bool gU = false
@@ -365,7 +383,7 @@ if barstate.islast and CMP
     int lL = E.swLw > 0 ? bar_index - E.swLb : 999
     int lS = E.swSw > 0 ? bar_index - E.swSb : 999
     int nS = math.min(lL, lS)
-    string ev = nA > 24 and nS > 48 ? "No recent event" : nA <= nS ? (SAL <= SAS ? "Sellers" : "Buyers") + " absorbed " + str.tostring(nA) + "b" : (lL <= lS ? E.swLn : E.swSn) + " " + str.tostring(nS) + "b"
+    string ev = nA > 24 and nS > 48 ? "No recent event" : nA <= nS ? (SAL <= SAS ? "Sellers" : "Buyers") + " absorbed " + (ALN > 1 ? "x" + str.tostring(ALN) + " " : "") + str.tostring(nA) + "b" : (lL <= lS ? E.swLn : E.swSn) + " " + str.tostring(nS) + "b"
     int sum = H4.trend + H1.trend + HM.trend + X.trend
     int r = 0
     if str.startswith(ivHudP, "Top")
@@ -377,6 +395,8 @@ if barstate.islast and CMP
     r := f_line(tHud, r, f_sesTxt(X.ses) + (X.c > X.vwD ? " · >VWAP" : " · <VWAP"), INW ? K_WHT : K_SIL, X.vwSt)
     r := f_line(tHud, r, X.tier == 0 ? "No volume, flow off" : "est. CVD" + f_arr(X.cvdS > 0.25 ? 1 : X.cvdS < -0.25 ? -1 : 0) + " B" + str.tostring(X.prsB, "#") + " S" + str.tostring(X.prsS, "#"), X.tier == 0 ? K_AMB : X.prsB >= 55 ? K_EMR : X.prsS >= 55 ? K_CRM : K_SIL, f_tierTxt(X.tier, X.nI))
     r := f_line(tHud, r, ev, math.min(nA, nS) <= 6 ? K_AMB : K_SIL, "Most recent absorption or liquidity sweep, in bars")
+    if ivAbs
+        r := f_line(tHud, r, "Absorption held " + f_absRec(AR.h1 + AR.h2, AR.b1 + AR.b2), K_SIL, "Visits to absorption levels on this chart that bounced one ATR before breaking one ATR. Broken levels are counted. About half is chance.")
     r := f_line(tHud, r, has ? "0" + str.tostring(b.model) + (b.style == 1 ? "A" : b.style == 2 ? "B" : "") + " " + f_dirTxt(b.dir) + " " + f_grade(b.score) + " " + str.tostring(b.score, "#") : "No active setup", has ? f_dCol(b.dir) : K_SIL, has ? f_modTxt(b.model, b.style) + "\n" + f_quality(b) : "")
     r := f_line(tHud, r, stg == 8 and has ? "Confirmed " + str.format_time(b.entryT, "HH:mm", TZ) : stg == 7 ? "Retracing" : stg == 6 ? "Armed" : stg >= 4 ? "Developing" : stg >= 2 ? "At a key level" : "Monitoring", stg == 8 ? K_EMR : stg >= 4 ? K_AMB : K_SIL, has ? b.trace : "")
 
@@ -408,6 +428,7 @@ if barstate.islast and ivHud == "Full"
     r := f_row(tHud, r, "Buyer strength", f_gauge(X.prsB), X.prsB >= 55 ? K_EMR : K_SIL, "Estimated")
     r := f_row(tHud, r, "Seller strength", f_gauge(X.prsS), X.prsS >= 55 ? K_CRM : K_SIL, "Estimated")
     r := f_row(tHud, r, "Absorption", aTx, math.min(aL, aS) <= 6 ? K_AMB : K_SIL, "Estimated from effort versus result")
+    r := f_row(tHud, r, "Absorption record", "First " + f_absRec(AR.h1, AR.b1) + " · return " + f_absRec(AR.h2, AR.b2), K_SIL, "How often an absorption level held on this chart: the first move away, then later returns. Held means price went one ATR away before going one ATR through. About half is chance.")
     r := f_row(tHud, r, "Liquidity event", lTx, math.min(lL, lS) <= 6 ? K_AMB : K_SIL, "Prior day auction: " + E.prof)
     r := f_row(tHud, r, "Entry model", has ? f_modTxt(b.model, b.style) + " " + f_dirTxt(bd) : "None active", has ? f_dCol(bd) : K_DIM, has ? b.id : "")
     r := f_row(tHud, r, "Technical score", has ? str.tostring(b.score, "#") + " / 100" + (b.stage < 8 ? " (developing)" : "") : "n/a", has ? K_WHT : K_DIM, has ? f_quality(b) : "")
