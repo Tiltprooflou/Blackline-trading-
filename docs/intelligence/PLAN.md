@@ -1,6 +1,6 @@
 # BLACKLINE Intelligence 2.0: implementation plan
 
-For Lou Rivera. State of the build on 27 December 2026.
+For Lou Rivera. State of the build on 28 December 2026.
 
 ![The War Room, round five](images/floor.jpg)
 
@@ -8,14 +8,14 @@ More pictures: [cross-examination](images/debate.jpg), [decision board](images/b
 
 ## Where it stands
 
-The War Room works end to end on simulated prices or on bar files you load. It has not shown a trading edge. It cannot place orders: there is no order table, order route or broker connection.
+The War Room works end to end on simulated prices or on bar files you load. The YM desk has now been tested on four years of real Dow prices and has not shown a trading edge. NQ, ES and GC have not been tested on real prices. It cannot place orders: there is no order table, order route or broker connection.
 
 | Part | State |
 |---|---|
 | Four desks of 11, five-round War Room, REAPER and ATLAS | Built and tested |
 | Setup discovery kept apart from risk advice | Built and tested |
 | Economic council, threat index, historical archive | Built on public figures collected on 27 December 2026. They do not refresh by themselves |
-| Agent league with walk-forward test | Built. Runs on simulated prices until you load bars |
+| Agent league with walk-forward test | Built. Run on real prices for YM only |
 | Trading floor, decision board and six other views | Built |
 | Database, audit log and founder approvals | Built. Start with the server |
 | Schedule | Built, off. Debates, council briefings and reconciliation can run. The other jobs are logged as `BY HAND` |
@@ -39,6 +39,30 @@ Discovery code never imports the risk module, and a test enforces it. FORTRESS r
 
 ## What the tests showed
 
+### Real Dow prices
+
+MYM, 11 January 2022 to 12 December 2025: 1,015 trading days, 9,124 War Rooms. Average result per trade in multiples of the amount risked. Ranges resample whole weeks.
+
+| Way of choosing | Trades | Before costs | After costs | 90% range |
+|---|---|---|---|---|
+| Full organization | 285 | −0.01 | −0.11 | −0.24 to +0.02 |
+| Without REAPER | 733 | −0.03 | −0.21 | −0.30 to −0.13 |
+| Shared facts counted twice | 1,016 | −0.03 | −0.27 | −0.34 to −0.19 |
+| Majority vote | 1,209 | −0.04 | −0.31 | −0.38 to −0.24 |
+| One bull and one bear | 693 | −0.05 | −0.27 | −0.36 to −0.17 |
+| Best single setup, no debate | 1,736 | −0.03 | −0.31 | −0.38 to −0.25 |
+| Coin flip | 9,124 | | −0.17 | −0.19 to −0.16 |
+
+- **Stage 2's gate is not met for YM.** Before costs every method comes out near zero, so the setups did not predict direction.
+- The full organization lost least because it skips trades with small stops, where costs weigh most. Its lead over a coin flip could still be luck (range −0.07 to +0.19).
+- By year it made −0.23, −0.10, +0.04 and +0.13. The last two rest on 34 and 44 trades, which is too few to call an improvement.
+- No agent made money after costs. APOLLO, PHOENIX, ORION, VIPER and ECLIPSE meet the rule for a retirement review, and KRAKEN for retraining. Each waits for your approval.
+- FALCON and COBRA made no trades, because these bars have no buy and sell volume. Checks against NQ and ES were off, because only one market was loaded.
+- Separate code re-scored the same 285 trades on 1-minute prices: 272 were identical, and the average was −0.110 against −0.107.
+- The 12 months after 12 December 2025 were not tested. They are kept to check any later change on prices it has never seen.
+
+### Simulated prices
+
 Average result per trade in multiples of the amount risked, after costs. Twelve simulated tapes of 80 days each.
 
 | Way of choosing | No edge in the prices | Trend planted in the prices |
@@ -53,7 +77,6 @@ Average result per trade in multiples of the amount risked, after costs. Twelve 
 
 - Counting evidence once and REAPER's challenge each cut losses against the simpler versions.
 - The full organization did about as well as a coin flip. That is what should happen when prices hold no edge. It also means nothing here is proof that the methods make money.
-- These are generated prices. Real bars are the test that matters.
 
 | Research test | Result |
 |---|---|
@@ -71,7 +94,7 @@ Each stage needs your approval. A stage that misses its gate stops there.
 | Stage | Work | Gate |
 |---|---|---|
 | 1. Engine (done) | Desks, debate, league, archive | All tests pass. No edge appears on control prices |
-| 2. Your bars | Export 5-minute NQ, ES, YM and GC bars and load them. Add signed volume if you have it | Six months or more of history. The full organization beats a coin flip with a 90% range above zero |
+| 2. Your bars (YM done, gate not met) | Load NQ, ES and GC as well, so all four desks and their cross-checks run. Add signed volume if you have it | Six months or more of history. The full organization beats a coin flip with a 90% range above zero |
 | 3. Shadow running | Connect a licensed feed to `INTEL_BARS_DIR`, turn on `INTEL_SCHEDULE`, run both War Rooms daily without trading | 60 trading days. 100 or more scored primary setups. Audit log intact |
 | 4. Economic data | Official feeds with first-release vintages and a consensus source | 30 scored forecasts. Error below the naive forecast |
 | 5. Prune | Retire or retrain agents that add nothing | Removing an agent must not lower the result of its desk |

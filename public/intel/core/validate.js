@@ -27,19 +27,20 @@ function choose(p, run, d, coin) {
 }
 
 export function walkForward(tape, { warm = 20, times = TIMES, onProgress, seed = 5 } = {}) {
-  const dates = tape.dates.slice(Math.min(warm, Math.max(0, tape.dates.length - 5))), coin = rng(seed + 900), closed = {}, pending = [], track = {}, pol = {}, polEnd = {}, polRows = {}, agents = {}, minority = { cases: 0, minorityWon: 0, primaryWon: 0, both: 0 };
+  const dates = tape.dates.slice(Math.min(warm, Math.max(0, tape.dates.length - 5))), coin = rng(seed + 900), closed = {}, pending = [], track = {}, pol = {}, polEnd = {}, polRows = {}, agents = {}, chance = [], minority = { cases: 0, minorityWon: 0, primaryWon: 0, both: 0 };
   for (const p in POLICIES) { pol[p] = []; polRows[p] = []; }
   for (const k of DESK_KEYS) for (const a of SPECIALISTS) agents[`${k}.${a}`] = { rows: [], seen: 0, active: 0, abst: [], act: [], miss: 0, chance: 0, uniq: [], fams: [], gaps: 0, end: -1 };
-  let runs = 0;
+  let runs = 0, reports = 0;
   dates.forEach((date, di) => {
     // Records from earlier dates only.
     for (let q = pending.length - 1; q >= 0; q--) if (pending[q].date < date) { const x = pending.splice(q, 1)[0]; (closed[x.key] ??= []).push(x); }
     for (const key in closed) { const r = closed[key].map((x) => x.r); track[key] = { n: r.length, exp: mean(r), ci: bootMean(r, { reps: 120 }) }; }
     const day = [...times].sort((a, b) => ((a + 360) % 1440) - ((b + 360) % 1440));
     for (const min of day) {
-      const run = runWarRoom(tape, { date, min, track }); if (run.error) continue; runs++;
+      const run = runWarRoom(tape, { date, min, track }); if (run.error) continue; runs++; reports += Object.keys(run.desks).length * 10;
       for (const d of Object.values(run.desks)) {
         const bars = tape.m[d.key], base = { 1: resolve(bars, d.at, plain(d, 1)), [-1]: resolve(bars, d.at, plain(d, -1)) }, res = {};
+        if (base[1].state !== 'OPEN' && base[-1].state !== 'OPEN') chance.push({ date, min, desk: d.key, long: +base[1].r.toFixed(3), short: +base[-1].r.toFixed(3) });
         for (const a of d.assessments) {
           const key = `${d.key}.${a.agent}`, g = agents[key], b = base[a.side]; g.seen++; if (a.missing.some((m) => /volume/i.test(m))) g.gaps++;
           if (b.state !== 'OPEN') { if (b.r > 0) { g.chance++; if (a.status === 'UNSUPPORTED') g.miss++; } if (a.status === 'UNSUPPORTED') g.abst.push(b.r <= 0 ? 1 : 0); else g.act.push(b.r <= 0 ? 1 : 0); }
@@ -53,13 +54,13 @@ export function walkForward(tape, { warm = 20, times = TIMES, onProgress, seed =
           const row = { key, date, min, r: r.r, hit: r.state === 'TARGET' ? 1 : 0, p, be, q: a.quality, regime: a.regime, state: r.state, bad }; g.rows.push(row); pending.push(row);
         }
         const P = res[d.director.primary]; if (P?.filled && P.state !== 'OPEN') for (const m of run.minority.filter((x) => x.desk === d.key).slice(0, 1)) { const M = res[m.id]; if (!M?.filled || M.state === 'OPEN') continue; minority.cases++; if (M.r > 0 && P.r <= 0) minority.minorityWon++; else if (P.r > 0 && M.r <= 0) minority.primaryWon++; else minority.both++; }
-        for (const p in POLICIES) { const c = coin.u(), a = choose(p, run, d, c); if (!a || d.at <= (polEnd[p + d.key] ?? -1)) continue; const r = resolve(bars, d.at, a); if (!r?.filled || r.state === 'OPEN') continue; polEnd[p + d.key] = r.end; pol[p].push(r.r); polRows[p].push({ date, min, desk: d.key, r: +r.r.toFixed(3), regime: d.regime }); }
+        for (const p in POLICIES) { const c = coin.u(), a = choose(p, run, d, c); if (!a || d.at <= (polEnd[p + d.key] ?? -1)) continue; const r = resolve(bars, d.at, a); if (!r?.filled || r.state === 'OPEN') continue; polEnd[p + d.key] = r.end; pol[p].push(r.r); polRows[p].push({ date, min, desk: d.key, side: a.side, r: +r.r.toFixed(3), risk: +a.risk.toFixed(4), regime: d.regime }); }
       }
     }
     onProgress?.((di + 1) / dates.length);
   });
   const league = Object.entries(agents).map(([key, g]) => grade(key, g, dates));
-  return { source: tape.label, real: tape.real, seed: tape.seed ?? null, from: dates[0], to: dates.at(-1), dates: dates.length, runs, assessments: runs * 40, policies: Object.fromEntries(Object.keys(POLICIES).map((p) => [p, { ...stats(pol[p]), name: POLICIES[p] }])), rows: polRows, league, minority, track, tests: league.length + Object.keys(POLICIES).length };
+  return { source: tape.label, real: tape.real, seed: tape.seed ?? null, from: dates[0], to: dates.at(-1), dates: dates.length, runs, assessments: reports, policies: Object.fromEntries(Object.keys(POLICIES).map((p) => [p, { ...stats(pol[p]), name: POLICIES[p] }])), rows: polRows, chance, league, minority, track, tests: league.length + Object.keys(POLICIES).length };
 }
 
 function grade(key, g, dates) {

@@ -83,7 +83,7 @@ export function snapshot(tape, key, i) {
   for (const b of day) { const tp = (b.h + b.l + b.c) / 3, q = b.v || 1; pv += tp * q; vv += q; p2 += tp * tp * q; cvd += b.dl ?? 0; cv.push(cvd); }
   const vwap = pv / vv, vsd = Math.sqrt(Math.max(0, p2 / vv - vwap * vwap)) || A;
   // Volume against the same five minutes on the previous twenty dates.
-  const same = [], sameA = []; for (let q = di - 1; q >= 0 && same.length < 20; q--) { const [s, e] = map.get(keys[q]); const j = s + (i - start); if (j <= e && all[j].min === cur.min) { same.push(all[j].v); if (j > 14) sameA.push(atr(all.slice(j - 14, j + 1))); } }
+  const same = [], sameA = []; for (let q = di - 1; q >= 0 && same.length < 20; q--) { const [s, e] = map.get(keys[q]); let j = Math.min(e, s + (i - start)); while (j > s && ord(all[j].min) > ord(cur.min)) j--; while (j < e && ord(all[j].min) < ord(cur.min)) j++; if (all[j].min === cur.min) { same.push(all[j].v); if (j > 14) sameA.push(atr(all.slice(j - 14, j + 1))); } }
   const volZ = same.length > 4 && cur.v ? (cur.v - mean(same)) / (sd(same) || 1) : null;
   const r = w.slice(-24), net = Math.abs(r.at(-1).c - r[0].o), path = r.reduce((s, b) => s + (b.h - b.l), 0) || 1, er = net / path * 2.2;
   // Volatility is ranked against the same clock time on earlier dates, or every open would look volatile.
