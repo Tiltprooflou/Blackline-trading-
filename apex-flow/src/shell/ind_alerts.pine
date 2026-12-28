@@ -13,6 +13,7 @@ bool   alInv = input.bool(true, "Technical invalidation", group = G8)
 bool   alLoc = input.bool(false, "Significant location reached", group = G8)
 bool   alSwp = input.bool(false, "Liquidity sweep", group = G8)
 bool   alAbs = input.bool(false, "Absorption detected", group = G8)
+bool   alChk = input.bool(false, "Three steps met at a level", group = G8, tooltip = "Sent when heavy orders hit a named level and price does not move. A location notice, not a trade signal.")
 bool   alExh = input.bool(false, "Exhaustion detected", group = G8)
 bool   alTrp = input.bool(false, "Trapped traders detected", group = G8)
 
@@ -63,6 +64,8 @@ if barstate.isconfirmed and E.evt.size() > 0
             aFlow += (aFlow == "" ? "" : "\n") + v.msg + ": " + f_modTxt(v.s.model, v.s.style) + " " + f_dirTxt(v.dir) + ", score " + str.tostring(v.s.score, "#")
         else if k == 1 and alLoc or k == 2 and alSwp or k == 3 and alAbs or k == 4 and alExh or k == 5 and alTrp
             aFlow += (aFlow == "" ? "" : "\n") + v.msg + " at " + f_px(v.p1)
+    if alChk and CK.n == 3 and CK.bar == bar_index
+        aFlow += (aFlow == "" ? "" : "\n") + (CK.dir > 0 ? "Sellers" : "Buyers") + " stuck at " + CK.nm + " (estimated) at " + f_px(CK.p)
     // Lower-level events share one message per bar. This respects TradingView's
     // limit of 15 alerts per 3 minutes.
     if aFlow != "" and aQ

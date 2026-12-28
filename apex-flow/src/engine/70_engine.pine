@@ -9,6 +9,28 @@ f_optLvl(string raw, int k) =>
             r := str.tonumber(str.trim(a.get(k)))
     r
 
+// Reads "name price" lines. Commas inside a price are fine. Unreadable lines are skipped.
+f_mine(string raw) =>
+    array<string> nm = array.new<string>()
+    array<float> px = array.new<float>()
+    if str.length(raw) > 0
+        for s in str.split(str.replace_all(str.replace_all(raw, ", ", ";"), "\n", ";"), ";")
+            string q = str.trim(s)
+            if str.length(q) > 0 and px.size() < 6
+                array<string> w = str.split(q, " ")
+                // The price may come last or first.
+                float p = str.tonumber(str.replace_all(w.last(), ",", ""))
+                if na(p)
+                    p := str.tonumber(str.replace_all(w.first(), ",", ""))
+                    w.shift()
+                else
+                    w.pop()
+                string n = str.trim(w.join(" "))
+                if not na(p)
+                    px.push(p)
+                    nm.push(n == "" ? "MY LEVEL" : str.length(n) > 14 ? str.trim(str.substring(n, 0, 14)) : n)
+    [nm, px]
+
 f_engine(bool go, string root, float tick, int t, float o, float h, float l, float c, float v, array<float> ao, array<float> ah, array<float> al, array<float> ac, array<float> av, Htf h4, Htf h1, Htf m15) =>
     var Eng e = f_engNew()
     e.evt.clear()
@@ -151,6 +173,15 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
     var float pPOC = na
     var float pHVN = na
     var float pLVN = na
+    var float pHV2 = na
+    var float pHV3 = na
+    var float oPOC = na
+    var array<string> mNm = array.new<string>()
+    var array<float> mPx = array.new<float>()
+    if barstate.isfirst and str.length(iMine) > 0
+        [zNm, zPx] = f_mine(iMine)
+        mNm := zNm
+        mPx := zPx
     if newD
         pdH := na(dH) ? pdH : dH
         pdL := na(dL) ? pdL : dL
@@ -164,6 +195,9 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
             pPOC := zPoc
             pHVN := zHv
             pLVN := zLv
+            pHV2 := iNod ? f_profNext(e.cur, zHv, na) : na
+            pHV3 := iNod and not na(pHV2) ? f_profNext(e.cur, zHv, pHV2) : na
+            oPOC := na
             e.spTop := zSt
             e.spBot := zSb
             e.prof := (zHt == 0 ? "Poor high (unfinished)" : zHt >= 3 ? "Excess high" : "Normal high") + " / " + (zLt == 0 ? "Poor low (unfinished)" : zLt >= 3 ? "Excess low" : "Normal low")
@@ -177,6 +211,10 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
         dL := math.min(dL, l)
     if ses != nz(ses[1], ses) and ses == 4
         dOpen := o
+    // The overnight profile is frozen at the New York open, before this bar is added.
+    int pMin = nz(mins[1], rS)
+    if iNod and rth and (pMin < rS or pMin >= 1080) and e.cur.total > 0
+        oPOC := f_profPx(e.cur, e.cur.poc)
     int per = int(math.floor(t / 1800000.0) % 100000)
     int na1 = na(ac) ? 0 : ac.size()
     if not na(dH)
@@ -212,6 +250,22 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
         f_setLvl(e, 20, h1.sl, bar_index)
         f_setLvl(e, 21, pHVN, bar_index)
         f_setLvl(e, 22, pLVN, bar_index)
+        // These three can disappear on a new day, so an old price is cleared.
+        if na(pHV2)
+            e.lv.get(26).p := na
+        if na(pHV3)
+            e.lv.get(27).p := na
+        if na(oPOC)
+            e.lv.get(28).p := na
+        f_setLvl(e, 26, pHV2, bar_index)
+        f_setLvl(e, 27, pHV3, bar_index)
+        f_setLvl(e, 28, oPOC, bar_index)
+        if mPx.size() > 0
+            for i = 0 to mPx.size() - 1
+                float mp = mPx.get(i)
+                if math.abs(mp / c - 1.0) < 0.06
+                    e.lv.get(29 + i).nm := mNm.get(i)
+                    f_setLvl(e, 29 + i, mp, bar_index)
         if iOpt
             string raw = fam == 2 ? iOptG : root == "ES" or root == "MES" ? iOptE : root == "NQ" or root == "MNQ" ? iOptN : root == "YM" or root == "MYM" ? iOptY : ""
             f_setLvl(e, 23, f_optLvl(raw, 0), bar_index)
@@ -596,7 +650,9 @@ f_best(Eng e, int bi, float minS) =>
     float bk = -1.0
     if e.live.size() > 0
         for s in e.live
-            float k = (s.stage == 8 ? (bi - s.entryBar <= 12 ? 9.0 : 4.0) : float(s.stage)) * 1000.0 + s.score - (bi - s.born) * 0.5
+            // A confirmed entry ages from its confirmation, not from when it was first spotted.
+            int from = s.stage == 8 ? s.entryBar : s.born
+            float k = (s.stage == 8 ? (bi - s.entryBar <= 12 ? 9.0 : 4.0) : float(s.stage)) * 1000.0 + s.score - (bi - from) * 0.5
             if k > bk and (s.stage < 8 or s.score >= minS)
                 bk := k
                 r := s

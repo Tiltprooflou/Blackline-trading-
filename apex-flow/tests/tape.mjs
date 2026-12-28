@@ -29,3 +29,8 @@ export function tape(name, { seed = 1, start = Date.UTC(2026, 7, 2, 22), days = 
   }
   return { m1, root: S.root, tick: S.tick, ptv: S.ptv, desc: S.desc };
 }
+// A matching ETF: regular session only, priced at the future divided by a ratio that drifts from day to day.
+export const ETFS = { NQ: ['QQQ', 41.1], ES: ['SPY', 10.04], YM: ['DIA', 100.3], GC: ['GLD', 10.9] };
+export function etf(fut, { skip = [] } = {}) { const [nm, r0] = ETFS[fut.root.replace(/^M(?=NQ|ES|YM|GC)/, '')]; const m1 = { t: [], o: [], h: [], l: [], c: [], v: [], d: [] }; const f = fut.m1;
+  f.t.forEach((t, i) => { const d = new Date(t + nyOff(t)), m = d.getUTCHours() * 60 + d.getUTCMinutes(), day = Math.floor((t + nyOff(t)) / 86400000); if (m < 570 || m >= 960 || skip.includes(d.getUTCDay())) return; const q = r0 * (1 + 0.0004 * Math.sin(day)); const p = x => Math.round(x / q * 100) / 100; m1.t.push(t); for (const k of 'ohlc') m1[k].push(p(f[k][i])); m1.v.push(100); m1.d.push(0); });
+  return ['BATS:' + nm, { m1, root: nm, tick: 0.01, ptv: 1, desc: nm }]; }

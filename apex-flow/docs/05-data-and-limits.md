@@ -9,6 +9,9 @@
 | Delta, CVD, buyer and seller strength | Inferred from 1-minute price and volume | **Estimated** |
 | Absorption, exhaustion, trapped traders | Effort compared with result | **Estimated** |
 | Contracts absorbed at a level | Estimated aggressive volume on the absorbing candles | **Estimated.** Footprint tools that show an exact count, such as "381 sold", need TradingView Premium or Ultimate |
+| Round ETF strikes (`QQQ 645`) | ETF and futures prices at the last 4:00 PM ET close | **Arithmetic.** A round strike converted to futures points. It does not know where open interest or dealers are |
+| Dark pool prints, live options flow | Not available in Pine | **Not shown.** Type a level from your own provider into My levels |
+| Stacked imbalances | Need bid and ask volume at each price | **Not shown.** Needs TradingView Premium or Ultimate |
 | Regime | Price and volume | **Proxy.** Not dealer positioning |
 | Gamma flip, call wall, put wall | Numbers you type in | **Yours.** Otherwise N/A |
 | GEX, DEX, charm | Not available in Pine | **Not shown** |

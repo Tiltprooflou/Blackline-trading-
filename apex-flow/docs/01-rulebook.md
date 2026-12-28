@@ -115,6 +115,27 @@ It never changes the score and never hides a setup. It tells you what to look at
 | Breakout and acceptance | 4 closes beyond it |
 | Failed breakout and reclaim | 2 or 3 closes beyond it, then back |
 
+## The level book
+
+| Group | Levels |
+|---|---|
+| Highs and lows | Prior day, prior week, overnight, Asia, London, prior New York, opening range, 4H, 1H, equal highs and lows |
+| Prior day value | PVAH, PVAL, PPOC (the most traded price) |
+| Volume nodes | `PREV HVN`, `HVN 2` and `HVN 3` (the three strongest peaks away from the PPOC), `PREV LVN`, and `ON POC` (the most traded overnight price, fixed at the New York open) |
+| Yours | Gamma flip, call wall and put wall if you type them, and up to six named levels in **My levels** |
+
+`HVN 2`, `HVN 3`, `ON POC` and your own levels can only add location points. They never remove a setup or lower a score. Switch off **More volume nodes** to get the earlier engine back exactly.
+
+## The three-step check
+
+A reading aid on the dashboard. It never changes a setup, a score or an entry alert.
+
+1. **A level.** The bar pushed within 0.35 ATR of a named level and did not close beyond it.
+2. **Heavy orders into it.** At least 1.25 times normal volume, with estimated aggression against the level at 1.15 times normal.
+3. **Price does not move.** The engine reads absorption on that bar.
+
+If price then closes 0.25 ATR beyond the level, the line says `Went through`. The read lasts three bars.
+
 ## Your windows
 
 Asia 7:50 to 11:00 PM, London 2:00 to 5:00 AM, New York 9:50 AM to 12:00 PM, with 10:00 AM marked. All New York time, with daylight saving handled. They are shading only. Scanning never stops. You can choose to limit *notifications* to your windows.

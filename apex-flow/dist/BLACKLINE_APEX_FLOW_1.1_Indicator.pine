@@ -48,10 +48,15 @@ float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, toolti
 const string G4 = "4 · VALUE & OPTIONS CONTEXT"
 float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4, display = display.none)
 bool   iOpt  = input.bool(false, "Use my options levels", group = G4, tooltip = "Pine has no options-positioning feed. Paste levels from your own provider, converted to futures prices. Left off, options context reads N/A.")
+bool   iNod  = input.bool(true, "More volume nodes", group = G4, tooltip = "Adds the second and third strongest volume nodes from the prior day, and the most traded overnight price, as levels. More places count as a key level, so a few setups are added or score higher. None is removed or marked down.")
+string iMine = input.text_area("", "My levels, one per line", group = G4, tooltip = "A name, then the futures price. Example:\nDark pool 26755\nWeekly pivot 26410\nUp to six. Levels far from the current price are ignored, so one list can hold several markets.", display = display.none)
 string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4, display = display.none)
 string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4, display = display.none)
 string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4, display = display.none)
 string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4, display = display.none)
+
+// Fixed slots in the level book. Swings are stored after them.
+const int NFIX = 35
 
 float SENS   = iSens == "Selective" ? 1.2 : iSens == "Aggressive" ? 0.8 : 1.0
 int   DMODE  = iDelta == "Statistical (BVC)" ? 0 : iDelta == "Candle direction" ? 1 : 2
@@ -626,6 +631,22 @@ f_profNodes(Profile p) =>
                     lv := f_profPx(p, k)
     [hv, lv]
 
+// Next strongest high-volume node that is clear of the point of control and of two others.
+f_profNext(Profile p, float x1, float x2) =>
+    float hv = na
+    int n = p.vol.size()
+    if n > 12 and p.total > 0
+        float sep = math.max(3, int(n * 0.12))
+        float bh = p.total / n * 1.15
+        for k = 3 to n - 4
+            float m = (p.vol.get(k - 1) + p.vol.get(k) + p.vol.get(k + 1)) / 3.0
+            float px = f_profPx(p, k)
+            bool clear = math.abs(k - p.poc) > sep and (na(x1) or math.abs(px - x1) > sep * p.step) and (na(x2) or math.abs(px - x2) > sep * p.step)
+            if clear and m > bh and m > (p.vol.get(k - 3) + p.vol.get(k - 2)) / 2.0 and m > (p.vol.get(k + 2) + p.vol.get(k + 3)) / 2.0
+                bh := m
+                hv := px
+    hv
+
 // Auction quality at the extremes. A poor extreme was visited in two or more
 // 30-minute brackets with no tail. An excess extreme ended in a clean tail.
 f_profAuction(Profile p) =>
@@ -683,6 +704,11 @@ f_engNew() =>
     e.lv.push(f_lvl("GAMMA FLIP", 0, 0.7, 5))
     e.lv.push(f_lvl("CALL WALL", 1, 0.85, 5))
     e.lv.push(f_lvl("PUT WALL", -1, 0.85, 5))
+    e.lv.push(f_lvl("HVN 2", 0, 0.62, 4))
+    e.lv.push(f_lvl("HVN 3", 0, 0.58, 4))
+    e.lv.push(f_lvl("ON POC", 0, 0.62, 4))
+    for i = 1 to 6
+        e.lv.push(f_lvl("MINE " + str.tostring(i), 0, 0.75, 5))
     e
 
 f_setLvl(Eng e, int i, float p, int bi) =>
@@ -706,8 +732,8 @@ f_emit(Eng e, int kind, int dir, string msg, float pw, float p1, float p2) =>
 f_addSwing(Eng e, float p, int side, int bi, float atr) =>
     bool hit = false
     int n = e.lv.size()
-    if not na(p) and n > 26
-        for i = 26 to n - 1
+    if not na(p) and n > NFIX
+        for i = NFIX to n - 1
             Level L = e.lv.get(i)
             if L.side == side and L.state <= 1 and math.abs(L.p - p) <= 0.12 * atr
                 hit := true
@@ -716,8 +742,8 @@ f_addSwing(Eng e, float p, int side, int bi, float atr) =>
                 L.p := side > 0 ? math.max(L.p, p) : math.min(L.p, p)
     if not na(p) and not hit
         e.lv.push(Level.new(side > 0 ? "SWING H" : "SWING L", p, side, 0.55, 2, true, bi))
-        if e.lv.size() > 42
-            e.lv.remove(26)
+        if e.lv.size() > NFIX + 16
+            e.lv.remove(NFIX)
     e.lv.size()
 
 // Tracks each excursion through a level and classifies how it resolves:
@@ -1154,6 +1180,28 @@ f_optLvl(string raw, int k) =>
             r := str.tonumber(str.trim(a.get(k)))
     r
 
+// Reads "name price" lines. Commas inside a price are fine. Unreadable lines are skipped.
+f_mine(string raw) =>
+    array<string> nm = array.new<string>()
+    array<float> px = array.new<float>()
+    if str.length(raw) > 0
+        for s in str.split(str.replace_all(str.replace_all(raw, ", ", ";"), "\n", ";"), ";")
+            string q = str.trim(s)
+            if str.length(q) > 0 and px.size() < 6
+                array<string> w = str.split(q, " ")
+                // The price may come last or first.
+                float p = str.tonumber(str.replace_all(w.last(), ",", ""))
+                if na(p)
+                    p := str.tonumber(str.replace_all(w.first(), ",", ""))
+                    w.shift()
+                else
+                    w.pop()
+                string n = str.trim(w.join(" "))
+                if not na(p)
+                    px.push(p)
+                    nm.push(n == "" ? "MY LEVEL" : str.length(n) > 14 ? str.trim(str.substring(n, 0, 14)) : n)
+    [nm, px]
+
 f_engine(bool go, string root, float tick, int t, float o, float h, float l, float c, float v, array<float> ao, array<float> ah, array<float> al, array<float> ac, array<float> av, Htf h4, Htf h1, Htf m15) =>
     var Eng e = f_engNew()
     e.evt.clear()
@@ -1296,6 +1344,15 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
     var float pPOC = na
     var float pHVN = na
     var float pLVN = na
+    var float pHV2 = na
+    var float pHV3 = na
+    var float oPOC = na
+    var array<string> mNm = array.new<string>()
+    var array<float> mPx = array.new<float>()
+    if barstate.isfirst and str.length(iMine) > 0
+        [zNm, zPx] = f_mine(iMine)
+        mNm := zNm
+        mPx := zPx
     if newD
         pdH := na(dH) ? pdH : dH
         pdL := na(dL) ? pdL : dL
@@ -1309,6 +1366,9 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
             pPOC := zPoc
             pHVN := zHv
             pLVN := zLv
+            pHV2 := iNod ? f_profNext(e.cur, zHv, na) : na
+            pHV3 := iNod and not na(pHV2) ? f_profNext(e.cur, zHv, pHV2) : na
+            oPOC := na
             e.spTop := zSt
             e.spBot := zSb
             e.prof := (zHt == 0 ? "Poor high (unfinished)" : zHt >= 3 ? "Excess high" : "Normal high") + " / " + (zLt == 0 ? "Poor low (unfinished)" : zLt >= 3 ? "Excess low" : "Normal low")
@@ -1322,6 +1382,10 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
         dL := math.min(dL, l)
     if ses != nz(ses[1], ses) and ses == 4
         dOpen := o
+    // The overnight profile is frozen at the New York open, before this bar is added.
+    int pMin = nz(mins[1], rS)
+    if iNod and rth and (pMin < rS or pMin >= 1080) and e.cur.total > 0
+        oPOC := f_profPx(e.cur, e.cur.poc)
     int per = int(math.floor(t / 1800000.0) % 100000)
     int na1 = na(ac) ? 0 : ac.size()
     if not na(dH)
@@ -1357,6 +1421,22 @@ f_engine(bool go, string root, float tick, int t, float o, float h, float l, flo
         f_setLvl(e, 20, h1.sl, bar_index)
         f_setLvl(e, 21, pHVN, bar_index)
         f_setLvl(e, 22, pLVN, bar_index)
+        // These three can disappear on a new day, so an old price is cleared.
+        if na(pHV2)
+            e.lv.get(26).p := na
+        if na(pHV3)
+            e.lv.get(27).p := na
+        if na(oPOC)
+            e.lv.get(28).p := na
+        f_setLvl(e, 26, pHV2, bar_index)
+        f_setLvl(e, 27, pHV3, bar_index)
+        f_setLvl(e, 28, oPOC, bar_index)
+        if mPx.size() > 0
+            for i = 0 to mPx.size() - 1
+                float mp = mPx.get(i)
+                if math.abs(mp / c - 1.0) < 0.06
+                    e.lv.get(29 + i).nm := mNm.get(i)
+                    f_setLvl(e, 29 + i, mp, bar_index)
         if iOpt
             string raw = fam == 2 ? iOptG : root == "ES" or root == "MES" ? iOptE : root == "NQ" or root == "MNQ" ? iOptN : root == "YM" or root == "MYM" ? iOptY : ""
             f_setLvl(e, 23, f_optLvl(raw, 0), bar_index)
@@ -1741,7 +1821,9 @@ f_best(Eng e, int bi, float minS) =>
     float bk = -1.0
     if e.live.size() > 0
         for s in e.live
-            float k = (s.stage == 8 ? (bi - s.entryBar <= 12 ? 9.0 : 4.0) : float(s.stage)) * 1000.0 + s.score - (bi - s.born) * 0.5
+            // A confirmed entry ages from its confirmation, not from when it was first spotted.
+            int from = s.stage == 8 ? s.entryBar : s.born
+            float k = (s.stage == 8 ? (bi - s.entryBar <= 12 ? 9.0 : 4.0) : float(s.stage)) * 1000.0 + s.score - (bi - from) * 0.5
             if k > bk and (s.stage < 8 or s.score >= minS)
                 bk := k
                 r := s
@@ -1951,7 +2033,7 @@ f_qPart(Ctx x) =>
     x.part > 1.15 ? "Increasing" : x.part < 0.85 ? "Fading" : "Steady"
 
 // ═════════════════════════════════════════════════════════════════════════════
-//  SECTION G2 · ABSORPTION LEVELS — DISPLAY AND RECORD ONLY
+//  SECTION G2 · ABSORPTION LEVELS AND CHECKLIST — DISPLAY AND RECORD ONLY
 //  Remembers where one side was absorbed, how often it happened again at the same
 //  place, and what price did next. It reads the engine and never writes to it.
 //  Record rule: from the start of a visit, did price travel one ATR away from the
@@ -1972,12 +2054,24 @@ type AbsLv
     int   n = 1
     bool  test = true
     bool  first = true
+    bool  key = false
 
 type AbsRec
     int h1 = 0
     int b1 = 0
     int h2 = 0
     int b2 = 0
+    int hk = 0
+    int bk = 0
+
+// Three-step read: 1 a level, 2 heavy orders into it, 3 price does not move.
+type Check
+    int    n = 0
+    int    dir = 0
+    int    bar = 0
+    string nm = ""
+    float  p
+    bool   thru = false
 
 // 1 held, -1 broke, 0 undecided. When one bar reaches both sides it counts as broke.
 f_absStep(AbsLv a, float o, float h, float l, float c, float pc, float atr) =>
@@ -2000,7 +2094,7 @@ f_absStep(AbsLv a, float o, float h, float l, float c, float pc, float atr) =>
             a.test := false
     res
 
-f_absAdd(array<AbsLv> al, int d, float top, float bot, float vol, float c, float atr, int bi, int t) =>
+f_absAdd(array<AbsLv> al, int d, float top, float bot, float vol, float c, float atr, int bi, int t, bool key) =>
     int n = 0
     if al.size() > 0
         for a in al
@@ -2009,6 +2103,7 @@ f_absAdd(array<AbsLv> al, int d, float top, float bot, float vol, float c, float
                 if bi - a.last > 3
                     a.n := a.n + 1
                 a.last := bi
+                a.key := a.key or key
                 a.vol := a.vol + vol
                 if d > 0
                     a.bot := math.min(a.bot, bot)
@@ -2017,7 +2112,7 @@ f_absAdd(array<AbsLv> al, int d, float top, float bot, float vol, float c, float
                 n := a.n
     if n == 0
         n := 1
-        al.push(AbsLv.new(top, bot, d, t, bi, vol, c, atr))
+        al.push(AbsLv.new(top, bot, d, t, bi, vol, c, atr, key = key))
         if al.size() > 40
             al.shift()
     n
@@ -2040,6 +2135,40 @@ f_absRec(int h, int b) =>
     int n = h + b
     n == 0 ? "no visits yet" : n < 30 ? str.tostring(h) + " of " + str.tostring(n) : str.tostring(100.0 * h / n, "#") + "% of " + str.tostring(n)
 
+// The named level this bar pushed into and did not close beyond. Typed levels can be
+// left out, because a level typed today was not known on yesterday's bars.
+f_keyLv(Eng e, Ctx x, int d, bool typed) =>
+    int at = -1
+    float best = 0.35 * x.atr
+    float ext = d > 0 ? x.l : x.h
+    for i = 0 to NFIX - 1
+        Level L = e.lv.get(i)
+        if not na(L.p) and (typed or L.cls != 5) and d * (x.c - L.p) >= -0.10 * x.atr
+            float ds = math.abs(ext - L.p)
+            if ds <= best
+                best := ds
+                at := i
+    at
+
+f_chkTxt(Check k) => k.thru ? "Went through " + k.nm : k.n == 3 ? "3/3 stuck at " + k.nm : k.n == 2 ? "2/3 heavy at " + k.nm : k.n == 1 ? "1/3 at " + k.nm : "0/3 not at a level"
+
+var Check CK = Check.new()
+if barstate.isconfirmed
+    if bar_index - CK.bar > 3
+        CK := Check.new()
+    // Heavy orders that got price through the level: no reaction.
+    if CK.n >= 2 and not CK.thru and CK.dir * (close - CK.p) < -0.25 * X.atr
+        CK := Check.new(0, CK.dir, bar_index, CK.nm, CK.p, true)
+    for d = -1 to 1 by 2
+        int i = f_keyLv(E, X, d, true)
+        if i >= 0
+            bool stuck = (d > 0 ? X.absL : X.absS) >= 0.45
+            bool heavy = stuck or X.tier > 0 and X.relVol >= 1.25 * SENS and (d > 0 ? X.relSell : X.relBuy) >= 1.15 * SENS
+            int n = stuck ? 3 : heavy ? 2 : 1
+            // A stronger or equal read replaces the last one. A weaker one waits.
+            if n >= CK.n and not (CK.thru and n < 2)
+                CK := Check.new(n, d, bar_index, E.lv.get(i).nm, E.lv.get(i).p)
+
 var array<AbsLv> AL = array.new<AbsLv>()
 var AbsRec AR = AbsRec.new()
 var int ALN = 1
@@ -2055,12 +2184,40 @@ if barstate.isconfirmed
                 else
                     AR.h2 := AR.h2 + (res > 0 ? 1 : 0)
                     AR.b2 := AR.b2 + (res < 0 ? 1 : 0)
+                if a.key
+                    AR.hk := AR.hk + (res > 0 ? 1 : 0)
+                    AR.bk := AR.bk + (res < 0 ? 1 : 0)
             if res < 0 or not a.test and bar_index - a.last > 600
                 AL.remove(i)
     if X.absL >= 0.45
-        ALN := f_absAdd(AL, 1, math.max(math.min(open, close), low + 0.15 * X.atr), low, X.sell, close, X.atr, bar_index, time)
+        ALN := f_absAdd(AL, 1, math.max(math.min(open, close), low + 0.15 * X.atr), low, X.sell, close, X.atr, bar_index, time, f_keyLv(E, X, 1, false) >= 0)
     if X.absS >= 0.45
-        ALN := f_absAdd(AL, -1, high, math.min(math.max(open, close), high - 0.15 * X.atr), X.buy, close, X.atr, bar_index, time)
+        ALN := f_absAdd(AL, -1, high, math.min(math.max(open, close), high - 0.15 * X.atr), X.buy, close, X.atr, bar_index, time, f_keyLv(E, X, -1, false) >= 0)
+
+// ── ROUND ETF STRIKES ────────────────────────────────────────────────────────
+// Options on the matching ETF cluster at round strikes. This converts them to the
+// futures price with the ratio of the two at the last 4:00 PM ET close, so the
+// lines hold still all day. It is arithmetic, not dealer positioning.
+string ETF = switch syminfo.root
+    "NQ" => "QQQ"
+    "MNQ" => "QQQ"
+    "ES" => "SPY"
+    "MES" => "SPY"
+    "YM" => "DIA"
+    "MYM" => "DIA"
+    "GC" => "GLD"
+    "MGC" => "GLD"
+    => ""
+[etC, etT] = request.security(ETF == "" ? syminfo.tickerid : "BATS:" + ETF, timeframe.period, [close, time_close], ignore_invalid_symbol = true)
+var float ETR = na
+float etC1 = etC[1]
+int   etT1 = etT[1]
+int   ftT1 = time_close[1]
+float ftC1 = close[1]
+// Both markets must have closed that same bar, so holidays and delayed data are skipped.
+if ETF != "" and not na(etC1) and not na(ftT1) and etT1 == ftT1
+    if hour(ftT1, TZ) == 16 and minute(ftT1, TZ) == 0
+        ETR := ftC1 / etC1
 
 // ═════════════════════════════════════════════════════════════════════════════
 //  SECTION H · INTERFACE
@@ -2090,7 +2247,9 @@ bool   ivZon  = input.bool(true, "Reaction zones", group = G6)
 bool   ivGap  = input.bool(true, "FVG and iFVG zones", group = G6)
 bool   ivLvl  = input.bool(true, "Levels", group = G6)
 float  ivLvlR = input.float(8, "Level range (ATR)", minval = 1, group = G6, tooltip = "Draws only the levels within this many ATR of price.", display = display.none)
+bool   ivStk  = input.bool(true, "Round ETF strikes", group = G6, tooltip = "The nearest round QQQ, SPY, DIA or GLD option strike above and below, converted to the futures price with the last 4:00 PM ET ratio. A price conversion only. It does not know where dealers are positioned.")
 bool   ivBub  = input.bool(true, "Absorption bubbles", group = G6)
+bool   ivBubN = input.bool(true, "Size on bubbles at a level", group = G6, tooltip = "Writes the estimated contracts on a bubble when it formed at a named level. A bubble without a number formed away from one, or right after a numbered bubble.")
 bool   ivBubA = input.bool(false, "Aggression bubbles", group = G6, tooltip = "Heavy one-sided participation that has not been absorbed.")
 bool   ivBubT = input.bool(false, "Bubble detail text", group = G6)
 bool   ivExh  = input.bool(true, "Exhaustion marks", group = G6)
@@ -2148,12 +2307,19 @@ f_mark(int bi, int d, string txt, color col, string tip) =>
     label.new(bi, d > 0 ? low : high, txt, xloc.bar_index, d > 0 ? yloc.belowbar : yloc.abovebar, #00000000, label.style_none, col, size.tiny, tooltip = tip)
 
 var array<int> exB = array.new<int>(2, -1000)
+var array<int> nbB = array.new<int>(2, -1000)
 for v in E.evt
     int k = v.dir > 0 ? 0 : 1
     if v.kind == 3 and ivBub
         string cls = v.dir > 0 ? "Seller absorption (estimated)" : "Buyer absorption (estimated)"
         string txt = ivBubT ? f_kfm(X.v) + "\nΔe " + f_kfm(X.delta) + "\n" + str.tostring(X.relVol, "#.#") + "x" : ""
-        f_bub(bar_index, v.dir > 0 ? low - 0.25 * X.atr : high + 0.25 * X.atr, v.pw, v.dir > 0 ? K_CRM : K_EMR, txt, f_evTip(X, cls, v.pw))
+        float yb = v.dir > 0 ? low - 0.25 * X.atr : high + 0.25 * X.atr
+        int kl = f_keyLv(E, X, v.dir, true)
+        f_bub(bar_index, yb, v.pw, v.dir > 0 ? K_CRM : K_EMR, txt, f_evTip(X, cls, v.pw) + (kl >= 0 ? "\nAt " + E.lv.get(kl).nm : "\nNot at a named level"))
+        // Neighbouring bubbles share the first number, so two never print on each other.
+        if ivBubN and not ivBubT and kl >= 0 and bar_index - nbB.get(k) > 6
+            nbB.set(k, bar_index)
+            label.new(bar_index, yb, f_kfm(v.dir > 0 ? X.sell : X.buy), xloc.bar_index, yloc.price, #00000000, label.style_label_center, K_WHT, size.tiny)
     if v.kind == 4 and ivExh
         // One mark per run of exhaustion on the same side.
         if bar_index - exB.get(k) > 8
@@ -2186,6 +2352,7 @@ f_flagTxt(Flag f, int d) =>
 var array<Flag> fl = array.from(Flag.new(score = -1.0, bar = -1000), Flag.new(score = -1.0, bar = -1000))
 var Plan PL = na
 var int PBAR = -1000
+var Setup PS = na
 for v in E.evt
     if v.kind == 8
         Setup s = v.s
@@ -2196,8 +2363,12 @@ for v in E.evt
             string code = "0" + str.tostring(s.model) + (s.style == 1 ? "A" : s.style == 2 ? "B" : "")
             string tip = f_modTxt(s.model, s.style) + " " + f_dirTxt(s.dir) + "\n" + s.id + "\n\n" + f_reason(s) + "\n\n" + f_quality(s) + "\n\nStrongest opposing argument: " + s.conTop + "\nLifecycle: " + s.trace
             bool near = bar_index - f.bar < ivGrp
+            // An entry that has already failed gives its text up to a live one.
+            bool dead = false
+            if near and not na(f.s)
+                dead := f.s.stage == 9
             label lb = f_mark(bar_index, s.dir, s.dir > 0 ? "▲" : "▼", col, tip)
-            if near and s.score <= f.score
+            if near and s.score <= f.score and not dead
                 f.more += 1
                 f.tip += "\nSame group: " + code + " " + f_grade(s.score) + " " + str.tostring(s.score, "#")
                 f.lb.set_text(f_flagTxt(f, s.dir))
@@ -2223,6 +2394,7 @@ for v in E.evt
                 if rkOn and s.score >= ivMin
                     PL := f_plan(E, X, s, syminfo.mintick, syminfo.pointvalue)
                     PBAR := bar_index
+                    PS := s
 
 // When several entries confirm together, the panels show the one the chart names.
 f_shown(Setup b) =>
@@ -2287,7 +2459,8 @@ if barstate.islast
     // Room one line of text needs, judged from the range on screen.
     float gap = math.max(0.6 * X.atr, 0.032 * (VHI - VLO))
     float gpP = gap * 0.7
-    if not na(PL) and bar_index - PBAR < 36
+    // The plan comes off the chart as soon as its entry is invalidated.
+    if not na(PL) and bar_index - PBAR < 36 and PS.stage == 8
         f_planLine(PL.entry, "ENTRY", K_WHT, line.style_solid, gpP)
         f_planLine(PL.stop, "STOP", K_CRM, line.style_dashed, gpP)
         f_planLine(PL.t1, "TP1", K_EMR, line.style_dashed, gpP)
@@ -2339,8 +2512,10 @@ if barstate.islast
                     if all or oCn.get(at) <= 2
                         oNm.set(at, oNm.get(at) + " · " + L.nm)
                 else
+                    // A node price has accepted beyond says which side of it price is on.
+                    string st = L.side != 0 or L.state != 4 ? "" : close < L.p ? " lost" : " reclaimed"
                     oPx.push(L.p)
-                    oNm.push(L.nm)
+                    oNm.push(L.nm + (str.length(L.nm) + str.length(st) > 19 ? "" : st))
                     oCn.push(1)
                     oSd.push(L.cls == 3 or L.cls == 4 ? 0 : L.side)
         if oPx.size() > 0
@@ -2393,6 +2568,13 @@ if barstate.islast
                 oBx.push(box.new(g.bornT, g.top, time, g.bot, color.new(gc, g.inv ? 55 : 80), 1, g.inv ? line.style_dashed : line.style_dotted, extend.none, xloc.bar_time, color.new(gc, g.inv ? 90 : 94)))
                 if g.inv
                     f_tag((g.top + g.bot) / 2, dd > 0 ? "iFVG support" : "iFVG resist.", "", color.new(K_AMB, 20), gap, f_px(g.bot) + " to " + f_px(g.top))
+    // Added last, so a strike never takes the place of a real level's name.
+    if ivStk and not na(ETR)
+        for i = 0 to 1
+            float k = (math.floor(close / ETR / 5.0) + i) * 5.0
+            float p = f_tick(k * ETR, syminfo.mintick)
+            if math.abs(p - close) < reach and f_tag(p, ETF + " " + str.tostring(k, "#"), "", K_DIM, gap, f_px(p) + "\nRound " + ETF + " strike at the last 4:00 PM ET ratio. Not dealer positioning.") < 0
+                oLn.push(line.new(bar_index - 40, p, bar_index + 2, p, xloc.bar_index, extend.none, color.new(K_DIM, 40), line.style_dotted, 1))
     if ivVp and E.cur.vol.size() > 3 and not na(E.cur.b0)
         float mx = E.cur.vol.max(0)
         int nR = math.min(E.cur.vol.size(), 160)
@@ -2430,7 +2612,7 @@ f_row(table t, int r, string k, string v, color col, string tip) =>
 
 // A table that is switched off is never created, so it leaves nothing behind.
 bool CMP = ivHud == "Compact"
-var table tHud = ivHud == "Off" ? na : table.new(f_pos(ivHudP), CMP ? 1 : 2, 24, CMP ? #00000000 : K_BG, K_LINE, CMP ? 0 : 1)
+var table tHud = ivHud == "Off" ? na : table.new(f_pos(ivHudP), CMP ? 1 : 2, 26, CMP ? #00000000 : K_BG, K_LINE, CMP ? 0 : 1)
 var table tBrf = ivBrf ? table.new(f_pos(ivBrfP), 2, 12, K_BG, K_LINE, 1) : na
 var table tDia = ivDia ? table.new(position.middle_left, 7, 14, K_BG, K_LINE, 1) : na
 
@@ -2460,9 +2642,14 @@ if barstate.islast and CMP
     r := f_line(tHud, r, f_regTxt(X.reg), X.reg == 0 or X.reg == 9 ? K_AMB : X.regDir == 0 ? K_SIL : f_dCol(X.regDir), "Price-and-volume proxy. Not dealer positioning.")
     r := f_line(tHud, r, f_sesTxt(X.ses) + (X.c > X.vwD ? " · >VWAP" : " · <VWAP"), INW ? K_WHT : K_SIL, X.vwSt)
     r := f_line(tHud, r, X.tier == 0 ? "No volume, flow off" : "est. CVD" + f_arr(X.cvdS > 0.25 ? 1 : X.cvdS < -0.25 ? -1 : 0) + " B" + str.tostring(X.prsB, "#") + " S" + str.tostring(X.prsS, "#"), X.tier == 0 ? K_AMB : X.prsB >= 55 ? K_EMR : X.prsS >= 55 ? K_CRM : K_SIL, f_tierTxt(X.tier, X.nI))
-    r := f_line(tHud, r, ev, math.min(nA, nS) <= 6 ? K_AMB : K_SIL, "Most recent absorption or liquidity sweep, in bars")
+    // While price is at a level this line is the three-step check. Otherwise it is the last event.
+    if CK.n > 0 or CK.thru
+        r := f_line(tHud, r, f_chkTxt(CK), CK.thru ? K_DIM : CK.n == 3 ? f_dCol(CK.dir) : CK.n == 2 ? K_AMB : K_SIL, "1 a level, 2 heavy orders into it, 3 price does not move. Estimated. A reading aid only: it never changes a setup or an alert.")
+    else
+        r := f_line(tHud, r, ev, math.min(nA, nS) <= 6 ? K_AMB : K_SIL, "Most recent absorption or liquidity sweep, in bars")
     if ivAbs
-        r := f_line(tHud, r, "Absorption held " + f_absRec(AR.h1 + AR.h2, AR.b1 + AR.b2), K_SIL, "Visits to absorption levels on this chart that bounced one ATR before breaking one ATR. Broken levels are counted. About half is chance.")
+        int nV = AR.h1 + AR.h2 + AR.b1 + AR.b2
+        r := f_line(tHud, r, "Held " + (nV > 0 ? str.tostring(100.0 * (AR.h1 + AR.h2) / nV, "#") + "%" : "n/a") + " · at levels " + str.tostring(AR.hk) + "/" + str.tostring(AR.hk + AR.bk), K_SIL, "Absorption levels on this chart: how often price moved one ATR away before one ATR through, over " + str.tostring(nV) + " visits. Then the same count for those that formed at a named level. Broken levels are counted. About half is chance.")
     r := f_line(tHud, r, has ? "0" + str.tostring(b.model) + (b.style == 1 ? "A" : b.style == 2 ? "B" : "") + " " + f_dirTxt(b.dir) + " " + f_grade(b.score) + " " + str.tostring(b.score, "#") : "No active setup", has ? f_dCol(b.dir) : K_SIL, has ? f_modTxt(b.model, b.style) + "\n" + f_quality(b) : "")
     r := f_line(tHud, r, stg == 8 and has ? "Confirmed " + str.format_time(b.entryT, "HH:mm", TZ) : stg == 7 ? "Retracing" : stg == 6 ? "Armed" : stg >= 4 ? "Developing" : stg >= 2 ? "At a key level" : "Monitoring", stg == 8 ? K_EMR : stg >= 4 ? K_AMB : K_SIL, has ? b.trace : "")
 
@@ -2495,6 +2682,8 @@ if barstate.islast and ivHud == "Full"
     r := f_row(tHud, r, "Seller strength", f_gauge(X.prsS), X.prsS >= 55 ? K_CRM : K_SIL, "Estimated")
     r := f_row(tHud, r, "Absorption", aTx, math.min(aL, aS) <= 6 ? K_AMB : K_SIL, "Estimated from effort versus result")
     r := f_row(tHud, r, "Absorption record", "First " + f_absRec(AR.h1, AR.b1) + " · return " + f_absRec(AR.h2, AR.b2), K_SIL, "How often an absorption level held on this chart: the first move away, then later returns. Held means price went one ATR away before going one ATR through. About half is chance.")
+    r := f_row(tHud, r, "At a level / away", f_absRec(AR.hk, AR.bk) + " / " + f_absRec(AR.h1 + AR.h2 - AR.hk, AR.b1 + AR.b2 - AR.bk), K_SIL, "The same record split by where the absorption formed: at a named level, or away from one.")
+    r := f_row(tHud, r, "Level check", f_chkTxt(CK), CK.thru ? K_DIM : CK.n == 3 ? f_dCol(CK.dir) : CK.n == 2 ? K_AMB : K_SIL, "1 a level, 2 heavy orders into it, 3 price does not move. Estimated.")
     r := f_row(tHud, r, "Liquidity event", lTx, math.min(lL, lS) <= 6 ? K_AMB : K_SIL, "Prior day auction: " + E.prof)
     r := f_row(tHud, r, "Entry model", has ? f_modTxt(b.model, b.style) + " " + f_dirTxt(bd) : "None active", has ? f_dCol(bd) : K_DIM, has ? b.id : "")
     r := f_row(tHud, r, "Technical score", has ? str.tostring(b.score, "#") + " / 100" + (b.stage < 8 ? " (developing)" : "") : "n/a", has ? K_WHT : K_DIM, has ? f_quality(b) : "")
@@ -2558,6 +2747,7 @@ bool   alInv = input.bool(true, "Technical invalidation", group = G8)
 bool   alLoc = input.bool(false, "Significant location reached", group = G8)
 bool   alSwp = input.bool(false, "Liquidity sweep", group = G8)
 bool   alAbs = input.bool(false, "Absorption detected", group = G8)
+bool   alChk = input.bool(false, "Three steps met at a level", group = G8, tooltip = "Sent when heavy orders hit a named level and price does not move. A location notice, not a trade signal.")
 bool   alExh = input.bool(false, "Exhaustion detected", group = G8)
 bool   alTrp = input.bool(false, "Trapped traders detected", group = G8)
 
@@ -2608,6 +2798,8 @@ if barstate.isconfirmed and E.evt.size() > 0
             aFlow += (aFlow == "" ? "" : "\n") + v.msg + ": " + f_modTxt(v.s.model, v.s.style) + " " + f_dirTxt(v.dir) + ", score " + str.tostring(v.s.score, "#")
         else if k == 1 and alLoc or k == 2 and alSwp or k == 3 and alAbs or k == 4 and alExh or k == 5 and alTrp
             aFlow += (aFlow == "" ? "" : "\n") + v.msg + " at " + f_px(v.p1)
+    if alChk and CK.n == 3 and CK.bar == bar_index
+        aFlow += (aFlow == "" ? "" : "\n") + (CK.dir > 0 ? "Sellers" : "Buyers") + " stuck at " + CK.nm + " (estimated) at " + f_px(CK.p)
     // Lower-level events share one message per bar. This respects TradingView's
     // limit of 15 alerts per 3 minutes.
     if aFlow != "" and aQ

@@ -253,7 +253,8 @@ if barstate.islast
             tRes.cell(7, i + 2, some ? str.tostring(a.mae / a.n, "#.##") : "-", text_color = #A8ADB5, text_size = sTx)
             tRes.cell(8, i + 2, some ? str.tostring(a.sum, "#.#") : "-", text_color = tc, text_size = sTx)
     string sBeN = sView == "Exit comparison" ? "\nBreakeven stop: helped " + str.tostring(beS) + ", hurt " + str.tostring(beC) : ""
-    string fShort = str.tostring(SEEN) + " signals, " + str.tostring(ovl) + " overlapping, " + str.tostring(OPN.size()) + " open, " + str.tostring(VOID) + " gapped.\nCosts included. Fewer than 100 signals\nin a group proves nothing." + sBeN
-    string fLong = str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven." + sBeN
+    string sTyp = str.length(iMine) > 0 or iOpt ? "\nTyped levels are on, so results use hindsight." : ""
+    string fShort = str.tostring(SEEN) + " signals, " + str.tostring(ovl) + " overlapping, " + str.tostring(OPN.size()) + " open, " + str.tostring(VOID) + " gapped.\nCosts included. Fewer than 100 signals\nin a group proves nothing." + sBeN + sTyp
+    string fLong = str.tostring(SEEN) + " signals (" + str.tostring(SEEN / days, "#.#") + " per calendar day), " + str.tostring(ovl) + " arrived during another open signal, " + str.tostring(OPN.size()) + " still open, " + str.tostring(VOID) + " gapped past the stop. Costs included. Treat any group with fewer than 100 signals as unproven." + sBeN + sTyp
     tRes.cell(0, 13, sCmp ? fShort : fLong, text_color = #F5A524, text_size = sTx, text_halign = text.align_left)
     tRes.merge_cells(0, 13, sCol - 1, 13)

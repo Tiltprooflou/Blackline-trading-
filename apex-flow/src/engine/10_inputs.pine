@@ -35,10 +35,15 @@ float iW8 = input.float(5, "Execution precision", minval = 0, group = G3, toolti
 const string G4 = "4 · VALUE & OPTIONS CONTEXT"
 float  iVa   = input.float(70, "Value area %", minval = 50, maxval = 95, group = G4, display = display.none)
 bool   iOpt  = input.bool(false, "Use my options levels", group = G4, tooltip = "Pine has no options-positioning feed. Paste levels from your own provider, converted to futures prices. Left off, options context reads N/A.")
+bool   iNod  = input.bool(true, "More volume nodes", group = G4, tooltip = "Adds the second and third strongest volume nodes from the prior day, and the most traded overnight price, as levels. More places count as a key level, so a few setups are added or score higher. None is removed or marked down.")
+string iMine = input.text_area("", "My levels, one per line", group = G4, tooltip = "A name, then the futures price. Example:\nDark pool 26755\nWeekly pivot 26410\nUp to six. Levels far from the current price are ignored, so one list can hold several markets.", display = display.none)
 string iOptE = input.string("", "ES: flip, call wall, put wall", group = G4, display = display.none)
 string iOptN = input.string("", "NQ: flip, call wall, put wall", group = G4, display = display.none)
 string iOptY = input.string("", "YM: flip, call wall, put wall", group = G4, display = display.none)
 string iOptG = input.string("", "GC: flip, call wall, put wall", group = G4, display = display.none)
+
+// Fixed slots in the level book. Swings are stored after them.
+const int NFIX = 35
 
 float SENS   = iSens == "Selective" ? 1.2 : iSens == "Aggressive" ? 0.8 : 1.0
 int   DMODE  = iDelta == "Statistical (BVC)" ? 0 : iDelta == "Candle direction" ? 1 : 2

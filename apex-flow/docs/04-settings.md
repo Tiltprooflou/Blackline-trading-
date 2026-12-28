@@ -52,6 +52,8 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 |---|---|---|---|
 | Value area % | 70 | min 50, max 95 |  |
 | Use my options levels | Off | On, Off | Pine has no options-positioning feed. Paste levels from your own provider, converted to futures prices. Left off, options context reads N/A. |
+| More volume nodes | On | On, Off | Adds the second and third strongest volume nodes from the prior day, and the most traded overnight price, as levels. More places count as a key level, so a few setups are added or score higher. None is removed or marked down. |
+| My levels, one per line | empty | any | A name, then the futures price. Example: Dark pool 26755 Weekly pivot 26410 Up to six. Levels far from the current price are ignored, so one list can hold several markets. |
 | ES: flip, call wall, put wall | empty | any |  |
 | NQ: flip, call wall, put wall | empty | any |  |
 | YM: flip, call wall, put wall | empty | any |  |
@@ -104,7 +106,9 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | FVG and iFVG zones | On | On, Off |  |
 | Levels | On | On, Off |  |
 | Level range (ATR) | 8 | min 1 | Draws only the levels within this many ATR of price. |
+| Round ETF strikes | On | On, Off | The nearest round QQQ, SPY, DIA or GLD option strike above and below, converted to the futures price with the last 4:00 PM ET ratio. A price conversion only. It does not know where dealers are positioned. |
 | Absorption bubbles | On | On, Off |  |
+| Size on bubbles at a level | On | On, Off | Writes the estimated contracts on a bubble when it formed at a named level. A bubble without a number formed away from one, or right after a numbered bubble. |
 | Aggression bubbles | Off | On, Off | Heavy one-sided participation that has not been absorbed. |
 | Bubble detail text | Off | On, Off |  |
 | Exhaustion marks | On | On, Off |  |
@@ -130,6 +134,7 @@ Generated from the scripts by `node tools/settings-doc.mjs`, so it always matche
 | Significant location reached | Off | On, Off |  |
 | Liquidity sweep | Off | On, Off |  |
 | Absorption detected | Off | On, Off |  |
+| Three steps met at a level | Off | On, Off | Sent when heavy orders hit a named level and price does not move. A location notice, not a trade signal. |
 | Exhaustion detected | Off | On, Off |  |
 | Trapped traders detected | Off | On, Off |  |
 

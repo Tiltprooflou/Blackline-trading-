@@ -80,6 +80,22 @@ f_profNodes(Profile p) =>
                     lv := f_profPx(p, k)
     [hv, lv]
 
+// Next strongest high-volume node that is clear of the point of control and of two others.
+f_profNext(Profile p, float x1, float x2) =>
+    float hv = na
+    int n = p.vol.size()
+    if n > 12 and p.total > 0
+        float sep = math.max(3, int(n * 0.12))
+        float bh = p.total / n * 1.15
+        for k = 3 to n - 4
+            float m = (p.vol.get(k - 1) + p.vol.get(k) + p.vol.get(k + 1)) / 3.0
+            float px = f_profPx(p, k)
+            bool clear = math.abs(k - p.poc) > sep and (na(x1) or math.abs(px - x1) > sep * p.step) and (na(x2) or math.abs(px - x2) > sep * p.step)
+            if clear and m > bh and m > (p.vol.get(k - 3) + p.vol.get(k - 2)) / 2.0 and m > (p.vol.get(k + 2) + p.vol.get(k + 3)) / 2.0
+                bh := m
+                hv := px
+    hv
+
 // Auction quality at the extremes. A poor extreme was visited in two or more
 // 30-minute brackets with no tail. An excess extreme ended in a clean tail.
 f_profAuction(Profile p) =>
@@ -137,6 +153,11 @@ f_engNew() =>
     e.lv.push(f_lvl("GAMMA FLIP", 0, 0.7, 5))
     e.lv.push(f_lvl("CALL WALL", 1, 0.85, 5))
     e.lv.push(f_lvl("PUT WALL", -1, 0.85, 5))
+    e.lv.push(f_lvl("HVN 2", 0, 0.62, 4))
+    e.lv.push(f_lvl("HVN 3", 0, 0.58, 4))
+    e.lv.push(f_lvl("ON POC", 0, 0.62, 4))
+    for i = 1 to 6
+        e.lv.push(f_lvl("MINE " + str.tostring(i), 0, 0.75, 5))
     e
 
 f_setLvl(Eng e, int i, float p, int bi) =>
@@ -160,8 +181,8 @@ f_emit(Eng e, int kind, int dir, string msg, float pw, float p1, float p2) =>
 f_addSwing(Eng e, float p, int side, int bi, float atr) =>
     bool hit = false
     int n = e.lv.size()
-    if not na(p) and n > 26
-        for i = 26 to n - 1
+    if not na(p) and n > NFIX
+        for i = NFIX to n - 1
             Level L = e.lv.get(i)
             if L.side == side and L.state <= 1 and math.abs(L.p - p) <= 0.12 * atr
                 hit := true
@@ -170,8 +191,8 @@ f_addSwing(Eng e, float p, int side, int bi, float atr) =>
                 L.p := side > 0 ? math.max(L.p, p) : math.min(L.p, p)
     if not na(p) and not hit
         e.lv.push(Level.new(side > 0 ? "SWING H" : "SWING L", p, side, 0.55, 2, true, bi))
-        if e.lv.size() > 42
-            e.lv.remove(26)
+        if e.lv.size() > NFIX + 16
+            e.lv.remove(NFIX)
     e.lv.size()
 
 // Tracks each excursion through a level and classifies how it resolves:

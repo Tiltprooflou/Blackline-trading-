@@ -65,4 +65,4 @@ The scanner runs **four complete engines** side by side: NQ, ES, YM and GC by de
 
 ## Performance choices
 
-The scanner reads 3,000 bars and the Indicator 8,000. The level book is capped at 42 levels, live setups at 60. In testing the heaviest single bar took about 1,700 loop steps.
+The scanner reads 3,000 bars and the Indicator 8,000. The level book is capped at 51 levels, live setups at 60. In testing the heaviest single bar took about 1,700 loop steps.
